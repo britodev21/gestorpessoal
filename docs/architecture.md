@@ -179,7 +179,7 @@ gestorpessoal/
 ### 6.2 Contexto do tenant em cada requisição
 
 1. A requisição chega com `Authorization: Bearer <jwt>` e o header `X-Tenant-Id`.
-2. Após autenticar, um filtro confere em `tenant_members` se o usuário tem vínculo `ACTIVE` com aquele tenant e se o tenant está `ACTIVE`. Se não, responde **403**. O valor do header nunca é usado sem essa validação.
+2. Após autenticar, um filtro confere em `tenant_members` se o usuário tem vínculo `ACTIVE` com aquele tenant e se o tenant está `ACTIVE`. Se não, responde **403**. Header ausente ou que não é UUID → **400**. O valor do header nunca é usado sem essa validação.
 3. O resultado vai para um `TenantContext` da requisição (tenantId, userId, papel).
 4. Endpoints que não dependem de tenant (`/auth/**`, `/me`, `/me/tenants`) não exigem o header.
 5. **Toda** transação de banco que acessa tabelas com RLS executa, antes do primeiro acesso a elas:

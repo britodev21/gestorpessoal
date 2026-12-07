@@ -1,19 +1,28 @@
 package tech.brunobrito.gestorpessoal.tenant.application;
 
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tech.brunobrito.gestorpessoal.category.application.CategoryService;
+import tech.brunobrito.gestorpessoal.shared.tenant.TenantAccessVerifier;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantDatabaseContext;
 import tech.brunobrito.gestorpessoal.tenant.domain.Tenant;
+import tech.brunobrito.gestorpessoal.tenant.domain.MemberStatus;
 import tech.brunobrito.gestorpessoal.tenant.domain.TenantMember;
+import tech.brunobrito.gestorpessoal.tenant.domain.TenantRole;
 import tech.brunobrito.gestorpessoal.tenant.infrastructure.TenantMemberRepository;
 import tech.brunobrito.gestorpessoal.tenant.infrastructure.TenantRepository;
 
 /** Interface pública do módulo de espaços financeiros. */
 @Service
-public class TenantService {
+public class TenantService implements TenantAccessVerifier {
 
     private static final String PERSONAL_PREFIX = "Finanças de ";
     private static final int NAME_MAX = 100;
@@ -43,6 +52,37 @@ public class TenantService {
         tenantDatabaseContext.applyToCurrentTransaction(tenant.getId());
         categoryService.copyDefaultCategories(tenant.getId());
         return new TenantSummary(tenant.getId(), tenant.getName());
+    }
+
+    /** Espaços em que o usuário tem vínculo ativo e que estão ativos, ordenados por nome. */
+    @Transactional(readOnly = true)
+    public List<TenantMembershipView> listActiveTenantsForUser(UUID userId) {
+        List<TenantMember> memberships = memberRepository.findByUserIdAndStatus(userId, MemberStatus.ACTIVE);
+        Map<UUID, Tenant> tenants = tenantRepository.findAllById(memberships.stream().map(TenantMember::getTenantId).toList())
+                .stream().filter(Tenant::isActive).collect(Collectors.toMap(Tenant::getId, Function.identity()));
+        return memberships.stream()
+                .filter(member -> tenants.containsKey(member.getTenantId()))
+                .map(member -> new TenantMembershipView(member.getTenantId(), tenants.get(member.getTenantId()).getName(),
+                        member.getRole()))
+                .sorted(Comparator.comparing(TenantMembershipView::name))
+                .toList();
+    }
+
+    /** Papel do usuário no tenant, se o vínculo e o tenant estiverem ativos (RN-61). */
+    @Transactional(readOnly = true)
+    public Optional<TenantRole> findActiveRole(UUID userId, UUID tenantId) {
+        boolean tenantActive = tenantRepository.findById(tenantId).map(Tenant::isActive).orElse(false);
+        if (!tenantActive) {
+            return Optional.empty();
+        }
+        return memberRepository.findByTenantIdAndUserId(tenantId, userId)
+                .filter(TenantMember::isActive)
+                .map(TenantMember::getRole);
+    }
+
+    @Override
+    public boolean hasActiveAccess(UUID userId, UUID tenantId) {
+        return findActiveRole(userId, tenantId).isPresent();
     }
 
     static String personalTenantName(String ownerName) {
