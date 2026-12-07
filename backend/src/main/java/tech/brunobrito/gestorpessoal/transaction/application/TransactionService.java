@@ -2,6 +2,7 @@ package tech.brunobrito.gestorpessoal.transaction.application;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -43,16 +44,18 @@ public class TransactionService {
     private final CategoryService categoryService;
     private final TenantService tenantService;
     private final AuditLog auditLog;
+    private final Clock clock;
 
     public TransactionService(FinancialTransactionRepository repository, TransactionTotalsQuery totalsQuery,
                               AccountService accountService, CategoryService categoryService,
-                              TenantService tenantService, AuditLog auditLog) {
+                              TenantService tenantService, AuditLog auditLog, Clock clock) {
         this.repository = repository;
         this.totalsQuery = totalsQuery;
         this.accountService = accountService;
         this.categoryService = categoryService;
         this.tenantService = tenantService;
         this.auditLog = auditLog;
+        this.clock = clock;
     }
 
     /**
@@ -95,6 +98,65 @@ public class TransactionService {
         repository.save(transaction);
         auditLog.record(ENTITY_TYPE, transaction.getId(), "CREATE", null, snapshot(transaction));
         return TransactionResponse.from(transaction);
+    }
+
+    /**
+     * Substitui os dados da movimentação (RN-09, movimentação comum) e audita antes e depois (RN-70).
+     * Cancelada não muda; se envolve conta arquivada, também não (RN-01). Manter a categoria atual,
+     * mesmo arquivada, é aceito.
+     */
+    @Transactional
+    public TransactionResponse updateTransaction(UUID id, TransactionCommand command) {
+        FinancialTransaction transaction = findForUpdate(id);
+        if (transaction.isCanceled()) {
+            throw TransactionException.canceled();
+        }
+        Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(
+                Stream.concat(accountIdsOf(transaction), accountIdsOf(command)));
+        requireActiveAccounts(transaction, accounts);
+        LocalDate date = validate(transaction.getTenantId(), command, accounts, transaction.getCategoryId());
+        Map<String, Object> before = snapshot(transaction);
+        transaction.update(command.type(), command.accountId(), command.destinationAccountId(), command.categoryId(),
+                scaled(command.amount()), date, command.description(), command.paymentMethod(), command.notes());
+        auditLog.record(ENTITY_TYPE, id, "UPDATE", before, snapshot(transaction));
+        return TransactionResponse.from(transaction);
+    }
+
+    /**
+     * Cancela a movimentação: sai do saldo e dos totais, com data, autor e motivo, e não pode ser desfeito
+     * (RN-08). Cancelar de novo é recusado; movimentação de conta arquivada também (RN-01).
+     */
+    @Transactional
+    public TransactionResponse cancelTransaction(UUID id, UUID userId, String reason) {
+        FinancialTransaction transaction = findForUpdate(id);
+        if (transaction.isCanceled()) {
+            throw TransactionException.alreadyCanceled();
+        }
+        requireActiveAccounts(transaction, lockAccounts(accountIdsOf(transaction)));
+        transaction.cancel(clock.instant(), userId, reason);
+        auditLog.record(ENTITY_TYPE, id, "CANCEL", Map.of("status", "POSTED"),
+                Map.of("status", "CANCELED", "cancelReason", reason));
+        return TransactionResponse.from(transaction);
+    }
+
+    /** Para alterar: trava a linha, para que cliques duplos e abas paralelas decidam um de cada vez. */
+    private FinancialTransaction findForUpdate(UUID id) {
+        return repository.findByIdForUpdate(id).orElseThrow(TransactionException::notFound);
+    }
+
+    /** As contas que a movimentação já usa precisam estar ativas para ela mudar (RN-01). */
+    private static void requireActiveAccounts(FinancialTransaction transaction,
+                                              Map<UUID, Optional<AccountSummary>> accounts) {
+        boolean archived = accountIdsOf(transaction).filter(Objects::nonNull)
+                .map(accounts::get)
+                .anyMatch(account -> account == null || account.isEmpty() || !account.get().active());
+        if (archived) {
+            throw TransactionException.archivedAccount();
+        }
+    }
+
+    private static Stream<UUID> accountIdsOf(FinancialTransaction transaction) {
+        return Stream.of(transaction.getAccountId(), transaction.getDestinationAccountId());
     }
 
     /** As contas que a movimentação usa: a de origem e, na transferência, a de destino. */

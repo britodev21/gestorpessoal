@@ -16,6 +16,24 @@ public class TransactionException extends ApiException {
                 Map.of());
     }
 
+    /** Editar uma movimentação cancelada (RN-08, RN-09). */
+    static TransactionException canceled() {
+        return new TransactionException(HttpStatus.CONFLICT, "Movimentação cancelada",
+                "Uma movimentação cancelada não pode ser alterada.", Map.of());
+    }
+
+    /** Cancelar de novo: o segundo motivo seria perdido em silêncio (docs/architecture.md §12, item 41). */
+    static TransactionException alreadyCanceled() {
+        return new TransactionException(HttpStatus.CONFLICT, "Movimentação cancelada",
+                "Esta movimentação já foi cancelada.", Map.of());
+    }
+
+    /** A movimentação envolve uma conta arquivada: mudá-la mudaria o saldo da conta (RN-01). */
+    static TransactionException archivedAccount() {
+        return new TransactionException(HttpStatus.CONFLICT, "Conta arquivada",
+                "Reative a conta para alterar as movimentações dela.", Map.of());
+    }
+
     /** Erros de campo do corpo (conta, categoria, forma da transferência, data), todos de uma vez. */
     static TransactionException invalid(Map<String, String> fieldErrors) {
         return new TransactionException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.",

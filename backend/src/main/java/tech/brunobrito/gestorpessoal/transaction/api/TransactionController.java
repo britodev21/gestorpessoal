@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -57,6 +58,17 @@ public class TransactionController {
                                                @Valid @RequestBody TransactionRequest request) {
         TransactionResponse transaction = transactionService.createTransaction(userId(jwt), request.toCommand());
         return ResponseEntity.created(URI.create(BASE_PATH + "/" + transaction.id())).body(transaction);
+    }
+
+    @PutMapping("/{id}")
+    TransactionResponse update(@PathVariable UUID id, @Valid @RequestBody TransactionRequest request) {
+        return transactionService.updateTransaction(id, request.toCommand());
+    }
+
+    @PostMapping("/{id}/cancel")
+    TransactionResponse cancel(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt,
+                               @Valid @RequestBody CancelRequest request) {
+        return transactionService.cancelTransaction(id, userId(jwt), request.reason());
     }
 
     private static UUID userId(Jwt jwt) {
