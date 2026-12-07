@@ -21,6 +21,14 @@ public interface FinancialAccountRepository extends JpaRepository<FinancialAccou
     @Query("select a from FinancialAccount a where a.id = :id")
     Optional<FinancialAccount> findByIdForUpdate(@Param("id") UUID id);
 
+    /**
+     * Lê a conta com trava compartilhada ({@code FOR SHARE}) até o fim da transação: lançamentos na
+     * mesma conta não se bloqueiam, mas arquivar (que trava para alterar) espera por eles, e vice-versa.
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select a from FinancialAccount a where a.id = :id")
+    Optional<FinancialAccount> findByIdForShare(@Param("id") UUID id);
+
     boolean existsByNameIgnoreCase(String name);
 
     boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);

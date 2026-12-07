@@ -6,9 +6,11 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tech.brunobrito.gestorpessoal.account.domain.FinancialAccount;
 import tech.brunobrito.gestorpessoal.account.infrastructure.FinancialAccountRepository;
@@ -116,6 +118,16 @@ public class AccountService {
             throw AccountException.inUse();
         }
         auditLog.record(ENTITY_TYPE, id, "DELETE", snapshot, null);
+    }
+
+    /**
+     * Trava a conta para lançar nela (movimentações) e diz se existe no tenant e se está ativa. A trava
+     * dura até o fim da transação de quem chama: arquivar a conta espera o lançamento, e o lançamento
+     * espera um arquivamento em andamento, então a conta nunca fica arquivada com saldo (RN-01).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<AccountSummary> lockForMovement(UUID id) {
+        return repository.findByIdForShare(id).map(account -> new AccountSummary(account.getId(), account.isActive()));
     }
 
     /** Saldo atual (RN-03). Sem movimentações até a fase 2, é o saldo inicial. */

@@ -1,0 +1,166 @@
+package tech.brunobrito.gestorpessoal.transaction.application;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tech.brunobrito.gestorpessoal.account.application.AccountService;
+import tech.brunobrito.gestorpessoal.account.application.AccountSummary;
+import tech.brunobrito.gestorpessoal.category.application.CategoryService;
+import tech.brunobrito.gestorpessoal.category.application.CategorySummary;
+import tech.brunobrito.gestorpessoal.shared.audit.AuditLog;
+import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
+import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
+import tech.brunobrito.gestorpessoal.transaction.domain.FinancialTransaction;
+import tech.brunobrito.gestorpessoal.transaction.domain.TransactionType;
+import tech.brunobrito.gestorpessoal.transaction.infrastructure.FinancialTransactionRepository;
+
+/** Interface pública do módulo de movimentações. Todas as operações valem para o tenant ativo (RLS). */
+@Service
+public class TransactionService {
+
+    static final String ENTITY_TYPE = "TRANSACTION";
+
+    private final FinancialTransactionRepository repository;
+    private final AccountService accountService;
+    private final CategoryService categoryService;
+    private final TenantService tenantService;
+    private final AuditLog auditLog;
+
+    public TransactionService(FinancialTransactionRepository repository, AccountService accountService,
+                              CategoryService categoryService, TenantService tenantService, AuditLog auditLog) {
+        this.repository = repository;
+        this.accountService = accountService;
+        this.categoryService = categoryService;
+        this.tenantService = tenantService;
+        this.auditLog = auditLog;
+    }
+
+    @Transactional(readOnly = true)
+    public TransactionResponse getTransaction(UUID id) {
+        return TransactionResponse.from(repository.findById(id).orElseThrow(TransactionException::notFound));
+    }
+
+    /** Registra uma receita, despesa ou transferência (RN-04 a RN-07) e audita a criação (RN-70). */
+    @Transactional
+    public TransactionResponse createTransaction(UUID userId, TransactionCommand command) {
+        UUID tenantId = TenantContextHolder.require();
+        Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(accountIdsOf(command));
+        LocalDate date = validate(tenantId, command, accounts, null);
+        FinancialTransaction transaction = FinancialTransaction.create(tenantId, userId, command.type(),
+                command.accountId(), command.destinationAccountId(), command.categoryId(), scaled(command.amount()),
+                date, command.description(), command.paymentMethod(), command.notes());
+        repository.save(transaction);
+        auditLog.record(ENTITY_TYPE, transaction.getId(), "CREATE", null, snapshot(transaction));
+        return TransactionResponse.from(transaction);
+    }
+
+    /** As contas que a movimentação usa: a de origem e, na transferência, a de destino. */
+    private static Stream<UUID> accountIdsOf(TransactionCommand command) {
+        return Stream.of(command.accountId(),
+                command.type() == TransactionType.TRANSFER ? command.destinationAccountId() : null);
+    }
+
+    /**
+     * Trava as contas (em ordem de id, para duas operações nunca travarem em ordens opostas) e devolve o
+     * que se sabe de cada uma; vazio = não existe no tenant.
+     */
+    private Map<UUID, Optional<AccountSummary>> lockAccounts(Stream<UUID> ids) {
+        Map<UUID, Optional<AccountSummary>> accounts = new LinkedHashMap<>();
+        ids.filter(Objects::nonNull).distinct().sorted()
+                .forEach(id -> accounts.put(id, accountService.lockForMovement(id)));
+        return accounts;
+    }
+
+    /**
+     * Confere a forma da movimentação, as contas, a categoria e a data, e devolve a data efetiva. Todos
+     * os problemas vão juntos num 400 com erros por campo. {@code currentCategoryId} é a categoria que a
+     * movimentação já usa: ela pode continuar mesmo arquivada.
+     */
+    private LocalDate validate(UUID tenantId, TransactionCommand command, Map<UUID, Optional<AccountSummary>> accounts,
+                               UUID currentCategoryId) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        boolean transfer = command.type() == TransactionType.TRANSFER;
+
+        checkAccount("accountId", accounts.get(command.accountId()), errors);
+        if (transfer) {
+            if (command.destinationAccountId() == null) {
+                errors.put("destinationAccountId", "Escolha a conta de destino.");
+            } else if (command.destinationAccountId().equals(command.accountId())) {
+                errors.put("destinationAccountId", "Escolha uma conta diferente da de origem.");
+            } else {
+                checkAccount("destinationAccountId", accounts.get(command.destinationAccountId()), errors);
+            }
+            if (command.categoryId() != null) {
+                errors.put("categoryId", "Transferências não têm categoria.");
+            }
+        } else {
+            if (command.destinationAccountId() != null) {
+                errors.put("destinationAccountId", "Só transferências têm conta de destino.");
+            }
+            checkCategory(command, currentCategoryId, errors);
+        }
+
+        LocalDate today = tenantService.today(tenantId);
+        LocalDate date = command.date() == null ? today : command.date();
+        if (date.isAfter(today)) {
+            errors.put("date", "A data não pode estar no futuro.");
+        }
+        if (!errors.isEmpty()) {
+            throw TransactionException.invalid(errors);
+        }
+        return date;
+    }
+
+    private static void checkAccount(String field, Optional<AccountSummary> account, Map<String, String> errors) {
+        if (account == null || account.isEmpty()) {
+            errors.put(field, "Conta não encontrada.");
+        } else if (!account.get().active()) {
+            errors.put(field, "Esta conta está arquivada.");
+        }
+    }
+
+    /** Receita e despesa exigem categoria ativa do mesmo tipo (RN-06). */
+    private void checkCategory(TransactionCommand command, UUID currentCategoryId, Map<String, String> errors) {
+        if (command.categoryId() == null) {
+            errors.put("categoryId", "Escolha a categoria.");
+            return;
+        }
+        Optional<CategorySummary> category = categoryService.findForMovement(command.categoryId());
+        if (category.isEmpty()) {
+            errors.put("categoryId", "Categoria não encontrada.");
+        } else if (!category.get().active() && !command.categoryId().equals(currentCategoryId)) {
+            errors.put("categoryId", "Esta categoria está arquivada.");
+        } else if (!category.get().type().equals(command.type().name())) {
+            errors.put("categoryId", command.type() == TransactionType.INCOME
+                    ? "Escolha uma categoria de receita."
+                    : "Escolha uma categoria de despesa.");
+        }
+    }
+
+    private static BigDecimal scaled(BigDecimal value) {
+        return value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** Valores da movimentação para a auditoria (RN-70). */
+    static Map<String, Object> snapshot(FinancialTransaction t) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("type", t.getType().name());
+        values.put("accountId", t.getAccountId());
+        values.put("destinationAccountId", t.getDestinationAccountId());
+        values.put("categoryId", t.getCategoryId());
+        values.put("amount", TransactionResponse.money(t.getAmount()));
+        values.put("date", t.getDate().toString());
+        values.put("description", t.getDescription());
+        values.put("paymentMethod", t.getPaymentMethod() == null ? null : t.getPaymentMethod().name());
+        values.put("notes", t.getNotes());
+        return values;
+    }
+}

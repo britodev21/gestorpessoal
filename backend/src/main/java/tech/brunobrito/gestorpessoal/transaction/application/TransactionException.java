@@ -1,0 +1,24 @@
+package tech.brunobrito.gestorpessoal.transaction.application;
+
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import tech.brunobrito.gestorpessoal.shared.web.ApiException;
+
+/** Erros de negócio das movimentações (docs/architecture.md §10.3, RN-01, RN-05 a RN-08, RN-62). */
+public class TransactionException extends ApiException {
+
+    private TransactionException(HttpStatus status, String title, String detail, Map<String, String> fieldErrors) {
+        super(status, title, detail, fieldErrors);
+    }
+
+    static TransactionException notFound() {
+        return new TransactionException(HttpStatus.NOT_FOUND, "Movimentação não encontrada", "A movimentação não existe.",
+                Map.of());
+    }
+
+    /** Erros de campo do corpo (conta, categoria, forma da transferência, data), todos de uma vez. */
+    static TransactionException invalid(Map<String, String> fieldErrors) {
+        return new TransactionException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.",
+                fieldErrors);
+    }
+}

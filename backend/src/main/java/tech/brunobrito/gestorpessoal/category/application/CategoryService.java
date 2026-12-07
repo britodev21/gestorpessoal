@@ -3,6 +3,7 @@ package tech.brunobrito.gestorpessoal.category.application;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
@@ -102,6 +103,13 @@ public class CategoryService {
             throw CategoryException.inUse();
         }
         auditLog.record(ENTITY_TYPE, id, "DELETE", snapshot, null);
+    }
+
+    /** Categoria para uma movimentação: tipo e se está ativa; vazio se não existe no tenant (RN-06, RN-62). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<CategorySummary> findForMovement(UUID id) {
+        return repository.findById(id)
+                .map(category -> new CategorySummary(category.getId(), category.getType().name(), category.isActive()));
     }
 
     /** Copia as categorias padrão para o tenant (RN-60). Exige transação com o contexto do tenant aplicado. */
