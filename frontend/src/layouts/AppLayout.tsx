@@ -1,0 +1,54 @@
+import { NavLink, Outlet, useNavigate } from 'react-router'
+import { OfflineBanner } from '../components/OfflineBanner'
+import { useAuth } from '../contexts/useAuth'
+import styles from './AppLayout.module.css'
+
+export function AppLayout() {
+  const { user, tenants, activeTenant, selectTenant, logout } = useAuth()
+  const navigate = useNavigate()
+
+  async function handleLogout() {
+    await logout()
+    navigate('/entrar', { replace: true })
+  }
+
+  return (
+    <div className={styles.shell}>
+      <aside className={styles.sidebar}>
+        <div className={styles.brand}>
+          <span className={styles.mark} aria-hidden="true">G</span>
+          <span>Gestor Pessoal</span>
+        </div>
+        {tenants.length > 1 ? (
+          <select
+            className={styles.tenantSelect}
+            aria-label="Espaço financeiro"
+            value={activeTenant?.tenantId ?? ''}
+            onChange={(e) => selectTenant(e.target.value)}
+          >
+            {tenants.map((tenant) => (
+              <option key={tenant.tenantId} value={tenant.tenantId}>{tenant.name}</option>
+            ))}
+          </select>
+        ) : (
+          <p className={styles.tenantName}>{activeTenant?.name}</p>
+        )}
+        <nav className={styles.nav} aria-label="Principal">
+          <NavLink to="/" end className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
+            Visão geral
+          </NavLink>
+        </nav>
+      </aside>
+      <div className={styles.content}>
+        <OfflineBanner />
+        <header className={styles.topbar}>
+          <span className={styles.userName}>{user?.name}</span>
+          <button className={styles.logout} type="button" onClick={handleLogout}>Sair</button>
+        </header>
+        <main className={styles.main}>
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

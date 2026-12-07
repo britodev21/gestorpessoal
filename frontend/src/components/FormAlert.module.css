@@ -1,0 +1,23 @@
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+}
+
+.error {
+  background: #fbeae6;
+  color: var(--color-error);
+}
+
+.success {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.title {
+  display: block;
+}
+
+.detail {
+  margin: var(--space-1) 0 0;
+}
