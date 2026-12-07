@@ -5,11 +5,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
-/** Relógio de teste que pode ser avançado. */
+/** Relógio de teste que pode ser avançado. Resolução de microssegundos, como o relógio da aplicação. */
 public class MutableClock extends Clock {
 
-    private volatile Instant now = Instant.now();
+    private volatile Instant now = realNow();
 
     public void advance(Duration duration) {
         now = now.plus(duration);
@@ -17,7 +18,11 @@ public class MutableClock extends Clock {
 
     /** Volta para a hora real atual. */
     public void reset() {
-        now = Instant.now();
+        now = realNow();
+    }
+
+    private static Instant realNow() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     @Override
