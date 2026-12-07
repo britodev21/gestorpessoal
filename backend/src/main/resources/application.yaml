@@ -1,3 +1,31 @@
 spring:
   application:
     name: gestorpessoal
+  profiles:
+    default: dev
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_APP_USER}
+    password: ${DB_APP_PASSWORD}
+  flyway:
+    user: ${DB_OWNER_USER}
+    password: ${DB_OWNER_PASSWORD}
+    placeholders:
+      app_role: ${DB_APP_USER}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+
+app:
+  auth:
+    jwt-secret: ${JWT_SECRET}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    refresh-reuse-grace: 30s
+    password-reset-ttl: 1h
+    cookie-secure: true
+    frontend-base-url: ${FRONTEND_BASE_URL}

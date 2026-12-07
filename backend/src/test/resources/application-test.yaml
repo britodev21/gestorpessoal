@@ -1,0 +1,12 @@
+# Perfil de testes de integração: PostgreSQL real, banco gestorpessoal_test.
+DB_URL: jdbc:postgresql://localhost:5432/gestorpessoal_test
+DB_APP_USER: gestor_app
+DB_APP_PASSWORD: gestor_app_dev
+DB_OWNER_USER: gestor_owner
+DB_OWNER_PASSWORD: gestor_owner_dev
+JWT_SECRET: Xh3ZwYfm740L+iTt9B38+PNc6Z8jbu5Y7EKciqXSo/Y=
+FRONTEND_BASE_URL: http://localhost:5173
+
+spring:
+  flyway:
+    clean-disabled: false
