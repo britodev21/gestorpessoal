@@ -51,6 +51,29 @@ public class Category {
     protected Category() {
     }
 
+    public static Category create(UUID tenantId, String name, CategoryType type, String color, String icon) {
+        Category category = new Category();
+        category.tenantId = tenantId;
+        category.active = true;
+        category.update(name, type, color, icon);
+        return category;
+    }
+
+    public void update(String name, CategoryType type, String color, String icon) {
+        this.name = name;
+        this.type = type;
+        this.color = color;
+        this.icon = icon;
+    }
+
+    public void archive() {
+        active = false;
+    }
+
+    public void reactivate() {
+        active = true;
+    }
+
     public UUID getId() { return id; }
     public UUID getTenantId() { return tenantId; }
     public String getName() { return name; }

@@ -310,6 +310,7 @@ O menu lateral ganha "Contas" e "Categorias". Sem conexão, os botões que alter
 - Arquivar conta exige saldo atual zero (RN-01). Categoria arquiva sem condição.
 - Conta ou categoria arquivada não pode ser editada; é preciso reativá-la antes. Arquivar e reativar são idempotentes.
 - Na fase 1 o saldo atual é o saldo inicial, porque as movimentações só chegam na fase 2.
+- Na fase 1 o tipo de uma categoria sempre pode mudar, porque nada as referencia ainda. A checagem "tipo não muda com a categoria em uso" (RN-02) entra na fase 2, junto com a primeira tabela que referencia categorias.
 
 **Endpoints** (todos exigem `X-Tenant-Id`)
 

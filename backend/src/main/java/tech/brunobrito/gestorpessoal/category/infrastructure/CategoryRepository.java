@@ -6,8 +6,13 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import tech.brunobrito.gestorpessoal.category.domain.Category;
+import tech.brunobrito.gestorpessoal.category.domain.CategoryType;
 
 public interface CategoryRepository extends JpaRepository<Category, UUID> {
+
+    boolean existsByTypeAndNameIgnoreCase(CategoryType type, String name);
+
+    boolean existsByTypeAndNameIgnoreCaseAndIdNot(CategoryType type, String name, UUID id);
 
     /** Copia o catálogo padrão para o tenant (RN-60). Exige o contexto do tenant aplicado na transação. */
     @Modifying
