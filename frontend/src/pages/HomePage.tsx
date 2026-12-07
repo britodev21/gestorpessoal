@@ -38,6 +38,14 @@ export function HomePage() {
       )}
 
       {state.status === 'ready' && active.length > 0 && (
+        <nav className={styles.shortcuts} aria-label="Atalhos">
+          <Link to="/movimentacoes/nova?tipo=EXPENSE" className={ui.primary}>Nova despesa</Link>
+          <Link to="/movimentacoes/nova?tipo=INCOME" className={ui.secondary}>Nova receita</Link>
+          <Link to="/movimentacoes/nova?tipo=TRANSFER" className={ui.secondary}>Transferir</Link>
+        </nav>
+      )}
+
+      {state.status === 'ready' && active.length > 0 && (
         <div className={styles.grid}>
           <section className={ui.card}>
             <p className={ui.total}>

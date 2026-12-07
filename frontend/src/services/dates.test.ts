@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { currentMonthIn, formatDate, formatMonth, monthRange, shiftMonth, todayIn } from './dates'
+import { currentMonthIn, formatDate, formatInstantDate, formatMonth, monthRange, shiftMonth, todayIn } from './dates'
 
 describe('todayIn', () => {
   beforeEach(() => {
@@ -48,5 +48,10 @@ describe('meses e datas', () => {
   it('formatDate usa dd/MM/aaaa sem depender do fuso', () => {
     expect(formatDate('2026-12-07')).toBe('07/12/2026')
     expect(formatDate('2026-01-01')).toBe('01/01/2026')
+  })
+
+  it('formatInstantDate mostra o dia do instante no fuso do espaço', () => {
+    expect(formatInstantDate('2026-12-02T03:30:00Z')).toBe('01/12/2026')
+    expect(formatInstantDate('2026-12-02T03:30:00Z', 'America/Sao_Paulo')).toBe('02/12/2026')
   })
 })

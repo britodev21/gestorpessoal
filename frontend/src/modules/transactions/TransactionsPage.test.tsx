@@ -41,7 +41,7 @@ describe('TransactionsPage', () => {
     expect(expense).toHaveAttribute('href', '/movimentacoes/t1')
     expect(expense).toHaveTextContent(/−\sR\$\s230,00/)
     expect(expense).toHaveTextContent('Moradia')
-    expect(expense).toHaveTextContent('07/12/2026')
+    expect(expense).toHaveTextContent('04/12/2026')
     expect(within(list).getByRole('link', { name: /Salário/ })).toHaveTextContent(/\+\sR\$\s5\.000,00/)
     const transfer = within(list).getByRole('link', { name: /Saque/ })
     expect(transfer).toHaveTextContent('Nubank → Carteira')

@@ -54,6 +54,14 @@ export function formatMonth(month: string): string {
   return monthFormat.format(new Date(Date.UTC(year, monthNumber - 1, 1)))
 }
 
+/** O dia de um instante (ISO-8601) no fuso do espaço, como "dd/MM/aaaa". */
+export function formatInstantDate(instant: string, timeZone: string = DEFAULT_TIMEZONE): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date(instant))
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('day')}/${part('month')}/${part('year')}`
+}
+
 /** "2026-12-07" → "07/12/2026", sem passar por Date (o fuso não muda o dia). */
 export function formatDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-')

@@ -21,6 +21,14 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument()
   })
 
+  it('offers shortcuts to record transactions', async () => {
+    renderApp('/', (path) => (path === '/accounts' ? json(200, [nubank]) : undefined))
+
+    expect(await screen.findByRole('link', { name: 'Nova despesa' })).toHaveAttribute('href', '/movimentacoes/nova?tipo=EXPENSE')
+    expect(screen.getByRole('link', { name: 'Nova receita' })).toHaveAttribute('href', '/movimentacoes/nova?tipo=INCOME')
+    expect(screen.getByRole('link', { name: 'Transferir' })).toHaveAttribute('href', '/movimentacoes/nova?tipo=TRANSFER')
+  })
+
   it('shows the first-account call to action when there are none', async () => {
     renderApp('/', (path) => (path === '/accounts' ? json(200, []) : undefined))
 

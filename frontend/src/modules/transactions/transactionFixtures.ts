@@ -12,7 +12,7 @@ const base = {
 
 /** Movimentações de exemplo para os testes (contas de accountFixtures, categorias de categoryFixtures). */
 export const mercado: Transaction = {
-  ...base, id: 't1', type: 'EXPENSE', accountId: 'a1', categoryId: 'c1', amount: '230.00', date: '2026-12-07',
+  ...base, id: 't1', type: 'EXPENSE', accountId: 'a1', categoryId: 'c1', amount: '230.00', date: '2026-12-04',
   description: 'Mercado', paymentMethod: 'PIX',
 }
 

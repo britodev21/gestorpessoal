@@ -1,0 +1,343 @@
+import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { fieldErrorsOf, toFormError, type FormError } from '../../components/apiErrors'
+import { FormAlert } from '../../components/FormAlert'
+import { FormField } from '../../components/FormField'
+import { SelectField } from '../../components/SelectField'
+import { TextAreaField } from '../../components/TextAreaField'
+import ui from '../../components/ui.module.css'
+import { useAuth } from '../../contexts/useAuth'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { useTenantData } from '../../hooks/useTenantData'
+import { createAccountApi } from '../../services/accountApi'
+import { createCategoryApi } from '../../services/categoryApi'
+import { formatDate, formatInstantDate, todayIn } from '../../services/dates'
+import { formatMoneyInput, parseMoneyInput } from '../../services/money'
+import { createTransactionApi, type TransactionApi } from '../../services/transactionApi'
+import type {
+  Account, Category, PaymentMethod, Transaction, TransactionInput, TransactionType,
+} from '../../services/types'
+import {
+  PAYMENT_METHOD_LABELS, PAYMENT_METHOD_OPTIONS, TRANSACTION_TYPE_LABELS, TRANSACTION_TYPES, transactionTypeFromQuery,
+} from './transactionTypes'
+import styles from './Transactions.module.css'
+
+/** Lançar, editar ou cancelar uma movimentação (architecture.md §10.3). */
+export function TransactionFormPage() {
+  const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const { api } = useAuth()
+  const transactionApi = useMemo(() => createTransactionApi(api), [api])
+  const accountApi = useMemo(() => createAccountApi(api), [api])
+  const categoryApi = useMemo(() => createCategoryApi(api), [api])
+  const load = useCallback(() => Promise.all([
+    accountApi.listAccounts(),
+    categoryApi.listCategories(),
+    id ? transactionApi.getTransaction(id) : Promise.resolve(null),
+  ]), [accountApi, categoryApi, transactionApi, id])
+  const { state } = useTenantData(load)
+  const transaction = state.status === 'ready' ? state.data[2] : null
+  const title = !id ? 'Nova movimentação'
+    : transaction?.status === 'CANCELED' ? 'Movimentação cancelada' : 'Editar movimentação'
+
+  return (
+    <div className={`${ui.page} ${ui.narrow}`}>
+      <header className={ui.headerRow}>
+        <h1 className={ui.title}>{title}</h1>
+        <Link to="/movimentacoes">Voltar para movimentações</Link>
+      </header>
+      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'ready' && (
+        <TransactionForm key={transaction?.id ?? 'nova'} initial={transaction} accounts={state.data[0]}
+          categories={state.data[1]} initialType={transactionTypeFromQuery(searchParams.get('tipo'))}
+          transactionApi={transactionApi} />
+      )}
+    </div>
+  )
+}
+
+/** Volta para a lista no mês da movimentação. */
+function listPathFor(date: string) {
+  return `/movimentacoes?mes=${date.slice(0, 7)}`
+}
+
+interface TransactionFormProps {
+  initial: Transaction | null
+  accounts: Account[]
+  categories: Category[]
+  initialType: TransactionType | null
+  transactionApi: TransactionApi
+}
+
+function TransactionForm({ initial, accounts, categories, initialType, transactionApi }: TransactionFormProps) {
+  const navigate = useNavigate()
+  const online = useOnlineStatus()
+  const { activeTenant } = useAuth()
+  const timeZone = activeTenant?.timezone
+  const today = todayIn(timeZone)
+  const activeAccounts = accounts.filter((account) => account.active)
+
+  const [type, setType] = useState<TransactionType>(initial?.type ?? initialType ?? 'EXPENSE')
+  const [amount, setAmount] = useState(initial ? formatMoneyInput(initial.amount) : '')
+  const [date, setDate] = useState(initial?.date ?? today)
+  // Com uma conta só, ela já vem escolhida; com várias, a pessoa escolhe (evita lançar na conta errada).
+  const [accountId, setAccountId] = useState(
+    initial?.accountId ?? (activeAccounts.length === 1 ? activeAccounts[0].id : ''))
+  const [destinationId, setDestinationId] = useState(initial?.destinationAccountId ?? '')
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? '')
+  const [description, setDescription] = useState(initial?.description ?? '')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>(initial?.paymentMethod ?? '')
+  const [notes, setNotes] = useState(initial?.notes ?? '')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState<FormError | null>(null)
+  const [saving, setSaving] = useState(false)
+  const submitting = useRef(false)
+
+  const accountOf = (id: string | null) => accounts.find((account) => account.id === id)
+  const canceled = initial?.status === 'CANCELED'
+  const archivedAccount = initial
+    ? [initial.accountId, initial.destinationAccountId].map(accountOf).find((account) => account && !account.active)
+    : undefined
+  const readOnly = canceled || archivedAccount !== undefined
+  const transfer = type === 'TRANSFER'
+
+  const usedByInitial = (account: Account) =>
+    account.id === initial?.accountId || account.id === initial?.destinationAccountId
+  const accountOptions = accounts.filter((account) => account.active || usedByInitial(account))
+  const categoryOptions = categories.filter((category) =>
+    category.type === type && (category.active || category.id === initial?.categoryId))
+  const paymentOptions: PaymentMethod[] = initial?.paymentMethod === 'CREDIT_CARD'
+    ? [...PAYMENT_METHOD_OPTIONS, 'CREDIT_CARD'] : PAYMENT_METHOD_OPTIONS
+  const startsLater = [accountId, transfer ? destinationId : ''].map(accountOf)
+    .find((account) => account && date && date < account.initialBalanceDate)
+
+  function showError(error: unknown) {
+    const errors = fieldErrorsOf(error)
+    setFieldErrors(errors)
+    setFormError(Object.keys(errors).length > 0 ? null : toFormError(error))
+  }
+
+  function changeType(next: TransactionType) {
+    if (next !== type) setCategoryId('')
+    setType(next)
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    // O ref barra o segundo envio antes de o botão ser desabilitado na tela.
+    if (submitting.current) return
+    const errors: Record<string, string> = {}
+    const parsed = parseMoneyInput(amount)
+    if (!amount.trim()) errors.amount = 'Informe o valor.'
+    else if (parsed === null) errors.amount = 'Valor inválido. Use o formato 1.234,56.'
+    else if (parsed.startsWith('-') || parsed === '0.00') errors.amount = 'O valor deve ser maior que zero.'
+    if (!date) errors.date = 'Informe a data.'
+    else if (date > today) errors.date = 'A data não pode estar no futuro.'
+    if (!accountId) errors.accountId = 'Escolha a conta.'
+    if (transfer) {
+      if (!destinationId) errors.destinationAccountId = 'Escolha a conta de destino.'
+      else if (destinationId === accountId) errors.destinationAccountId = 'Escolha uma conta diferente da de origem.'
+    } else if (!categoryId) {
+      errors.categoryId = 'Escolha a categoria.'
+    }
+    if (!description.trim()) errors.description = 'Informe a descrição.'
+    setFieldErrors(errors)
+    setFormError(null)
+    if (Object.keys(errors).length > 0 || parsed === null) return
+
+    const input: TransactionInput = {
+      type,
+      accountId,
+      destinationAccountId: transfer ? destinationId : null,
+      categoryId: transfer ? null : categoryId,
+      amount: parsed,
+      date,
+      description: description.trim(),
+      paymentMethod: paymentMethod || null,
+      notes: notes.trim() || null,
+    }
+    submitting.current = true
+    setSaving(true)
+    try {
+      if (initial) {
+        await transactionApi.updateTransaction(initial.id, input)
+      } else {
+        await transactionApi.createTransaction(input)
+      }
+      navigate(listPathFor(date))
+    } catch (error) {
+      showError(error)
+      submitting.current = false
+      setSaving(false)
+    }
+  }
+
+  if (!initial && activeAccounts.length === 0) {
+    return (
+      <section className={`${ui.card} ${ui.empty}`}>
+        <p className={ui.muted}>Crie uma conta antes de lançar movimentações.</p>
+        <Link to="/contas/nova" className={ui.primary}>Criar conta</Link>
+      </section>
+    )
+  }
+
+  return (
+    <section className={ui.card}>
+      <form className={ui.form} onSubmit={handleSubmit} noValidate>
+        {canceled && initial?.canceledAt && (
+          <div className={ui.notice}>
+            <p className={ui.muted}>
+              Cancelada em {formatInstantDate(initial.canceledAt, timeZone)}. Motivo: {initial.cancelReason}
+            </p>
+          </div>
+        )}
+        {!canceled && archivedAccount && (
+          <div className={ui.notice}>
+            <p className={ui.muted}>
+              A conta {archivedAccount.name} está arquivada. Reative-a para alterar esta movimentação.
+            </p>
+          </div>
+        )}
+        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+
+        <fieldset className={styles.typeChoice} disabled={readOnly}>
+          <legend>Tipo</legend>
+          {TRANSACTION_TYPES.map((option) => (
+            <label key={option} className={styles.typeOption}>
+              <input type="radio" name="type" value={option} checked={type === option} onChange={() => changeType(option)} />
+              {TRANSACTION_TYPE_LABELS[option]}
+            </label>
+          ))}
+        </fieldset>
+
+        <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
+          placeholder="0,00" error={fieldErrors.amount} disabled={readOnly} autoComplete="off" />
+        <FormField label="Data" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)}
+          error={fieldErrors.date} disabled={readOnly} />
+        {startsLater && !readOnly && (
+          <p className={ui.notice}>
+            Esta data é anterior ao saldo inicial da conta ({formatDate(startsLater.initialBalanceDate)}). A
+            movimentação fica no histórico e não altera o saldo atual.
+          </p>
+        )}
+
+        <SelectField label={transfer ? 'De' : 'Conta'} value={accountId} onChange={(e) => setAccountId(e.target.value)}
+          error={fieldErrors.accountId} disabled={readOnly}>
+          <option value="">Escolha a conta</option>
+          {accountOptions.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.active ? account.name : `${account.name} (arquivada)`}
+            </option>
+          ))}
+        </SelectField>
+        {transfer && (
+          <SelectField label="Para" value={destinationId} onChange={(e) => setDestinationId(e.target.value)}
+            error={fieldErrors.destinationAccountId} disabled={readOnly}>
+            <option value="">Escolha a conta de destino</option>
+            {accountOptions.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.active ? account.name : `${account.name} (arquivada)`}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        {!transfer && (
+          <SelectField label="Categoria" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
+            error={fieldErrors.categoryId} disabled={readOnly}>
+            <option value="">Escolha a categoria</option>
+            {categoryOptions.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.active ? category.name : `${category.name} (arquivada)`}
+              </option>
+            ))}
+          </SelectField>
+        )}
+
+        <FormField label="Descrição" value={description} onChange={(e) => setDescription(e.target.value)}
+          maxLength={255} error={fieldErrors.description} disabled={readOnly} autoComplete="off" />
+        <SelectField label="Meio de pagamento" value={paymentMethod}
+          onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod | '')} error={fieldErrors.paymentMethod}
+          disabled={readOnly}>
+          <option value="">Não informado</option>
+          {paymentOptions.map((option) => (
+            <option key={option} value={option}>{PAYMENT_METHOD_LABELS[option]}</option>
+          ))}
+        </SelectField>
+        <TextAreaField label="Observações" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000}
+          error={fieldErrors.notes} disabled={readOnly} />
+
+        {!readOnly && (
+          <div className={ui.actions}>
+            <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+          </div>
+        )}
+      </form>
+
+      {initial && !readOnly && (
+        <CancelSection transaction={initial} transactionApi={transactionApi} onError={showError} />
+      )}
+    </section>
+  )
+}
+
+interface CancelSectionProps {
+  transaction: Transaction
+  transactionApi: TransactionApi
+  onError: (error: unknown) => void
+}
+
+/** Cancelar com motivo obrigatório; não pode ser desfeito (RN-08). */
+function CancelSection({ transaction, transactionApi, onError }: CancelSectionProps) {
+  const navigate = useNavigate()
+  const online = useOnlineStatus()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | undefined>()
+  const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
+
+  async function confirm() {
+    if (busyRef.current) return
+    if (!reason.trim()) {
+      setError('Informe o motivo.')
+      return
+    }
+    busyRef.current = true
+    setBusy(true)
+    setError(undefined)
+    try {
+      await transactionApi.cancelTransaction(transaction.id, reason.trim())
+      navigate(listPathFor(transaction.date))
+    } catch (cancelError) {
+      const fields = fieldErrorsOf(cancelError)
+      if (fields.reason) setError(fields.reason)
+      else onError(cancelError)
+      busyRef.current = false
+      setBusy(false)
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className={`${ui.actions} ${ui.dangerZone}`}>
+        <button type="button" className={ui.danger} onClick={() => setOpen(true)} disabled={!online}>
+          Cancelar movimentação
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className={ui.dangerZone} role="group" aria-label="Cancelar movimentação">
+      <TextAreaField label="Motivo do cancelamento" value={reason} onChange={(e) => setReason(e.target.value)}
+        maxLength={255} error={error} />
+      <p className={ui.muted}>A movimentação sai do saldo e dos totais. O cancelamento não pode ser desfeito.</p>
+      <div className={ui.actions}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={!online || busy}>
+          Confirmar cancelamento
+        </button>
+        <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>
+      </div>
+    </div>
+  )
+}
