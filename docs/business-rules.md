@@ -57,7 +57,7 @@ Status: **proposta para aprovação** — 2026-12-06
 
 ## Contas e categorias
 
-- **RN-01** — Uma conta só pode ser excluída enquanto nada a referencia (movimentações, lançamentos previstos, regras, cartões, importações). Depois disso, só pode ser arquivada (`is_active = false`), e **só com saldo atual zero**, para que o dinheiro não suma dos totais. Conta arquivada não aparece nas listas de seleção, não recebe movimentações novas, não pode ser editada e continua nos relatórios e no histórico. Pode ser reativada.
+- **RN-01** — Uma conta só pode ser excluída enquanto nada a referencia (movimentações, lançamentos previstos, regras, cartões, importações). Depois disso, só pode ser arquivada (`is_active = false`), e **só com saldo atual zero**, para que o dinheiro não suma dos totais. Conta arquivada não aparece nas listas de seleção, não recebe movimentações novas, não pode ser editada e continua nos relatórios e no histórico. As movimentações dela também não podem ser editadas nem canceladas, porque isso mudaria o saldo de uma conta arquivada. Pode ser reativada.
 - **RN-02** — Categorias seguem a mesma regra de exclusão e arquivamento, sem a condição de saldo. O tipo (`INCOME`/`EXPENSE`) de uma categoria em uso não pode ser alterado.
 
 ## Movimentações

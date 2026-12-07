@@ -406,6 +406,8 @@ CHECK ((transaction_type = 'TRANSFER') = (destination_account_id IS NOT NULL))
 CHECK (destination_account_id IS NULL OR destination_account_id <> financial_account_id)
 CHECK (transaction_type <> 'TRANSFER' OR category_id IS NULL)
 CHECK ((status = 'CANCELED') = (canceled_at IS NOT NULL))
+CHECK (status <> 'CANCELED' OR (canceled_by IS NOT NULL AND cancel_reason IS NOT NULL))
+CHECK (amount > 0)
 ```
 
 UQ `(tenant_id, id)` · UQ parcial `(tenant_id, import_fingerprint) WHERE import_fingerprint IS NOT NULL` (o fingerprint já inclui a conta do extrato, que numa transferência de entrada é o destino, não a origem).

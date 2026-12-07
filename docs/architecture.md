@@ -221,7 +221,7 @@ A aplicação **nunca** conecta como dono das tabelas: o dono ignora RLS (por is
 - **Valores monetários trafegam como string decimal** (`"1234.56"`), nunca como número de ponto flutuante. No Java, sempre `BigDecimal` com escala 2.
 - Datas no formato ISO (`2026-12-06`); instantes em ISO-8601 com fuso.
 - Erros no formato Problem Details (RFC 9457), nativo do Spring.
-- Listas paginadas com `page`, `size` e `sort`. Exceção: contas e categorias, que são listas pequenas e voltam inteiras.
+- Listas paginadas com `page`, `size` e `sort`. Exceção: contas e categorias, que são listas pequenas e voltam inteiras. A lista de movimentações (fase 2) tem ordem fixa e ainda não aceita `sort` (§10.3).
 - Validação de entrada com Bean Validation.
 - Documentação OpenAPI: recomendada, ferramenta a critério do implementador.
 
@@ -337,6 +337,56 @@ Erros: id inexistente ou de outro tenant → 404 (RN-62); nome repetido → 409 
 
 **Auditoria (RN-70):** excluir, arquivar e reativar contas e categorias, e alterar o saldo inicial ou a data dele, geram um registro em `audit_logs` com o usuário e os valores antes e depois. Arquivar ou reativar algo que já está nesse estado não gera registro.
 
+### 10.3 Fase 2 — Movimentações (alinhada em 2026-12-07)
+
+**Banco:** migração com a tabela `transactions` como em `database.md` §3.4, sem a coluna `import_fingerprint` (fase 7).
+
+**Telas**
+
+| Rota | Conteúdo |
+|---|---|
+| `/movimentacoes` | Movimentações de um mês, com navegação entre meses até o mês atual (padrão: o mês atual no fuso do espaço). No topo, receitas, despesas e o resultado do período (receitas − despesas; transferências ficam fora, RN-05). Filtros: conta, categoria, tipo e "Mostrar canceladas". O mês e os filtros ficam na URL (`?mes=2026-12&conta=…&categoria=…&tipo=…&canceladas=1`). Cada linha mostra data, descrição, categoria (ícone na cor dela) ou "Origem → Destino" na transferência, conta e valor: receita em verde com +, despesa em vermelho com −, transferência neutra. Canceladas aparecem riscadas, com a etiqueta "Cancelada". Carrega 50 por vez, com o botão "Carregar mais". Botão "Nova movimentação" |
+| `/movimentacoes/nova` | Formulário em página própria. No topo, o tipo: Despesa, Receita ou Transferência (padrão: Despesa; `?tipo=` pré-seleciona). Campos: valor, data (padrão: hoje no fuso do espaço; nunca no futuro), conta (na transferência, "De" e "Para"), categoria do tipo escolhido (não aparece na transferência), descrição, meio de pagamento (opcional) e observações (opcional). Só contas e categorias ativas aparecem para escolher. Sem nenhuma conta ativa, o formulário mostra um atalho para criar uma |
+| `/movimentacoes/:id` | O mesmo formulário para editar, e a seção "Cancelar movimentação", com motivo obrigatório e confirmação na própria página. Uma movimentação cancelada aparece só para leitura, com a data e o motivo do cancelamento |
+| `/` (Visão geral) | Ganha os atalhos "Nova despesa", "Nova receita" e "Transferir" |
+| `/contas/:id` | Ganha o link "Ver movimentações", que abre a lista filtrada pela conta |
+
+O menu lateral ganha "Movimentações". Sem conexão, os botões que alteram dados ficam desabilitados (§8).
+
+Quando a data é anterior à data do saldo inicial da conta, o formulário avisa que a movimentação fica no histórico e não altera o saldo atual (RN-03). O meio de pagamento oferece Pix, Boleto, Cartão de débito, Dinheiro, Transferência bancária, Débito automático e Outro. "Cartão de crédito" só aparece na fase 5, quando a compra no cartão passa a ser uma despesa na conta do cartão (RN-91). Antes disso, lançar o gasto na conta bancária com esse meio contaria o mesmo dinheiro de novo quando a fatura fosse paga.
+
+**Fluxos**
+
+- Receita e despesa exigem uma categoria ativa do mesmo tipo (RN-06). Transferência exige origem e destino diferentes e não tem categoria (RN-05).
+- Movimentação nova ou editada só usa contas ativas (RN-01). Categoria arquivada não pode ser escolhida, mas uma movimentação que já a usa pode ser editada mantendo-a.
+- A data nunca fica no futuro, no fuso do espaço (RN-07). Data anterior ao saldo inicial da conta é aceita e vira histórico (RN-03).
+- Editar: tudo pode mudar, inclusive o tipo e as contas (RN-09, movimentação comum). Movimentação cancelada não pode ser editada.
+- Cancelar exige motivo, não pode ser desfeito e tira a movimentação do saldo e dos totais (RN-08). Cancelar uma movimentação já cancelada é recusado.
+- Movimentação que envolve uma conta arquivada não pode ser editada nem cancelada: isso mudaria o saldo de uma conta que só pôde ser arquivada porque estava zerada (RN-01). É preciso reativar a conta antes.
+- Movimentações não são excluídas, só canceladas.
+- Saldo atual de cada conta = saldo inicial + efeito das movimentações não canceladas com data igual ou posterior à data do saldo inicial (RN-03). Vale em todas as telas que já mostram saldo, e arquivar continua exigindo saldo zero.
+- A partir desta fase, o tipo de uma categoria usada por alguma movimentação, mesmo cancelada, não muda (RN-02). Conta ou categoria com movimentações, mesmo canceladas, não pode ser excluída, só arquivada (RN-01, RN-02).
+- Alterações concorrentes esperam a vez, como na fase 1: duas edições da mesma movimentação, ou lançar numa conta enquanto ela é arquivada. A conta nunca fica arquivada com saldo.
+- A sugestão de quitar um lançamento previsto parecido (RN-19) entra na fase 3, junto com os lançamentos previstos.
+
+**Endpoints** (todos exigem `X-Tenant-Id`)
+
+| Método e rota | Função |
+|---|---|
+| `GET /api/v1/transactions` | Lista paginada. Parâmetros opcionais: `from` e `to` (datas, inclusive), `accountId` (como origem ou destino), `categoryId`, `type`, `includeCanceled` (padrão `false`), `page` (padrão 0) e `size` (padrão 50, máximo 100). Ordem fixa: data mais recente primeiro e, no mesmo dia, a criada por último primeiro |
+| `POST /api/v1/transactions` | Cria. Corpo: `type` (`INCOME`, `EXPENSE`, `TRANSFER`), `accountId`, `destinationAccountId` (só na transferência), `categoryId` (só em receita e despesa), `amount` (string decimal maior que zero), `date` (opcional; padrão: hoje no fuso do tenant; nunca no futuro), `description` (até 255), `paymentMethod` (opcional), `notes` (opcional, até 1000). Responde 201 com a movimentação |
+| `GET /api/v1/transactions/{id}` | Uma movimentação |
+| `PUT /api/v1/transactions/{id}` | Substitui todos os campos do corpo de criação. 409 se cancelada ou se envolver conta arquivada |
+| `POST /api/v1/transactions/{id}/cancel` | Cancela. Corpo: `reason` (obrigatório, até 255). Responde 200 com a movimentação. 409 se já cancelada ou se envolver conta arquivada |
+
+Resposta da movimentação: `id`, `type`, `status` (`POSTED`, `CANCELED`), `accountId`, `destinationAccountId`, `categoryId`, `amount`, `date`, `description`, `paymentMethod`, `notes`, `canceledAt`, `cancelReason`. Contas e categorias vêm só pelo id; o frontend mostra nome, ícone e cor a partir das listas de contas e categorias que já carrega, que incluem as arquivadas.
+
+Resposta da lista: `items`, `page`, `size`, `totalItems`, `totalPages` e `totals`, com `income` e `expense`: a soma das receitas e das despesas não canceladas que atendem aos filtros, em todas as páginas.
+
+Erros: id inexistente ou de outro tenant no caminho → 404 (RN-62). Conta ou categoria do corpo inexistente, de outro tenant, arquivada ou de tipo errado → 400 com o erro no campo (`accountId`, `destinationAccountId`, `categoryId`). Data no futuro → 400 no campo `date`. Mudar o tipo de uma categoria em uso → 409 com o erro no campo `type`.
+
+**Auditoria (RN-70):** criar, editar e cancelar movimentações geram um registro em `audit_logs` com o usuário. A edição guarda os valores antes e depois; o cancelamento guarda o motivo.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5).
@@ -381,3 +431,18 @@ Decisões do alinhamento da fase 1 (2026-12-07), tomadas pelo implementador e ai
 31. Nome de conta repetido é recusado sem diferenciar maiúsculas; nome de categoria, dentro do mesmo tipo (as restrições únicas de `database.md` §3.3).
 32. O backend aceita qualquer nome de ícone no formato do Lucide, sem lista fechada; o frontend oferece uma grade curta e mostra um ícone genérico para nomes que não conhece.
 33. Alterações concorrentes na mesma conta ou categoria (clique duplo, duas abas) esperam a vez: o backend trava a linha durante editar, arquivar, reativar e excluir.
+
+Decisões do alinhamento da fase 2 (2026-12-07), tomadas pelo implementador e ainda não revisadas pelo usuário:
+
+34. Movimentação que envolve uma conta arquivada não pode ser editada nem cancelada; é preciso reativar a conta antes. Senão a conta arquivada voltaria a ter saldo, e o dinheiro sumiria dos totais (RN-01).
+35. Categoria arquivada não pode ser escolhida numa movimentação, mas a movimentação que já a usa pode ser editada mantendo-a.
+36. Conta ou categoria inválida no corpo (inexistente, de outro tenant, arquivada ou de tipo errado) é erro de validação (400 no campo). O 409 fica para o estado da própria movimentação (cancelada, conta arquivada).
+37. A lista tem ordem fixa (data mais recente primeiro) e não aceita `sort` nesta fase. A tela carrega 50 por vez com "Carregar mais", em vez de páginas numeradas, que funciona melhor no celular.
+38. A lista devolve os totais de receitas e despesas do filtro inteiro, para o resumo do mês não depender de quantas páginas foram carregadas.
+39. A movimentação traz conta e categoria só pelo id; o frontend usa as listas que já carrega.
+40. "Cartão de crédito" fica fora dos meios de pagamento na tela até a fase 5, para o gasto no cartão não ser lançado na conta bancária e contado duas vezes. A API aceita o valor, como em `database.md`.
+41. Cancelar uma movimentação já cancelada responde 409, e não "sucesso sem efeito": o segundo cancelamento traria outro motivo, que seria perdido em silêncio.
+42. O formulário avisa quando a data é anterior ao saldo inicial da conta, porque o saldo não vai mudar e isso parece um erro (RN-03).
+43. Atalhos "Nova despesa", "Nova receita" e "Transferir" na visão geral, e "Ver movimentações" na conta, enquanto o dashboard (fase 6) não chega.
+44. Lançar numa conta enquanto ela é arquivada: as duas operações esperam a vez, para a conta nunca ficar arquivada com saldo.
+45. O banco também exige autor e motivo em toda movimentação cancelada (`database.md` §3.4), além da data já exigida.
