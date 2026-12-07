@@ -61,4 +61,10 @@ describe('AppLayout', () => {
 
     expect(await screen.findByRole('button', { name: 'Sair' })).toBeDisabled()
   })
+  it('has links to accounts and categories', async () => {
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+
+    expect(await screen.findByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/contas')
+    expect(screen.getByRole('link', { name: 'Categorias' })).toHaveAttribute('href', '/categorias')
+  })
 })

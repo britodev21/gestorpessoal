@@ -19,6 +19,26 @@ export interface TenantMembership {
   role: TenantRole
 }
 
+export type AccountType = 'BANK' | 'WALLET' | 'CASH'
+
+/** Valores monetários como string decimal ("1234.56"), como a API envia. */
+export interface Account {
+  id: string
+  name: string
+  type: AccountType
+  initialBalance: string
+  initialBalanceDate: string
+  balance: string
+  active: boolean
+}
+
+export interface AccountInput {
+  name: string
+  type: AccountType
+  initialBalance: string
+  initialBalanceDate?: string
+}
+
 export type CategoryType = 'INCOME' | 'EXPENSE'
 
 export interface Category {
@@ -28,6 +48,13 @@ export interface Category {
   color: string
   icon: string
   active: boolean
+}
+
+export interface CategoryInput {
+  name: string
+  type: CategoryType
+  color: string
+  icon: string
 }
 
 /** Erro da API no formato Problem Details (RFC 9457). */

@@ -33,17 +33,14 @@ export interface ApiClient {
 export function createApiClient(deps: ApiClientDeps): ApiClient {
   const fetchImpl: typeof fetch = deps.fetchImpl ?? ((input, init) => fetch(input, init))
 
-  function send(path: string, options: RequestOptions, accessToken: string | null): Promise<Response> {
+  function send(path: string, options: RequestOptions, accessToken: string | null, tenantId: string | null): Promise<Response> {
     const { tenant = false, retryOnUnauthorized: _retry, authenticated = true, headers, ...init } = options
     const finalHeaders = new Headers(headers)
     if (authenticated && accessToken) {
       finalHeaders.set('Authorization', `Bearer ${accessToken}`)
     }
-    if (tenant) {
-      const tenantId = deps.getTenantId()
-      if (tenantId) {
-        finalHeaders.set('X-Tenant-Id', tenantId)
-      }
+    if (tenant && tenantId) {
+      finalHeaders.set('X-Tenant-Id', tenantId)
     }
     if (init.body !== undefined && !finalHeaders.has('Content-Type')) {
       finalHeaders.set('Content-Type', 'application/json')
@@ -53,7 +50,10 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
 
   return {
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-      let response = await send(path, options, deps.getAccessToken())
+      // O espaço é lido uma vez: a nova tentativa depois de um 401 vai para o mesmo espaço da original,
+      // mesmo que a pessoa troque de espaço enquanto a sessão é renovada.
+      const tenantId = options.tenant ? deps.getTenantId() : null
+      let response = await send(path, options, deps.getAccessToken(), tenantId)
 
       if (response.status === 401 && (options.retryOnUnauthorized ?? true)) {
         // null = sessão expirada; exceção = falha temporária (rede, 5xx), que não derruba a sessão
@@ -62,7 +62,7 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
           deps.onSessionExpired()
           throw await toApiError(response)
         }
-        response = await send(path, options, newToken)
+        response = await send(path, options, newToken, tenantId)
         if (response.status === 401) {
           deps.onSessionExpired()
         }

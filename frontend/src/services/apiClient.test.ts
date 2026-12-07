@@ -115,4 +115,21 @@ describe('apiClient', () => {
 
     await expect(client.request('/auth/logout', { method: 'POST' })).resolves.toBeUndefined()
   })
+  it('keeps the original tenant when retrying after 401', async () => {
+    let tenant = 'tenant-1'
+    const { client, fetchImpl } = setup({
+      getTenantId: () => tenant,
+      refresh: vi.fn(async () => {
+        tenant = 'tenant-2'
+        return 'token-2'
+      }),
+    })
+    fetchImpl.mockResolvedValueOnce(jsonResponse(401, { title: 'Unauthorized' }))
+    fetchImpl.mockResolvedValueOnce(jsonResponse(201, { id: 'a1' }))
+
+    await client.request('/accounts', { method: 'POST', body: '{}', tenant: true })
+
+    expect(headersOf(fetchImpl, 0).get('X-Tenant-Id')).toBe('tenant-1')
+    expect(headersOf(fetchImpl, 1).get('X-Tenant-Id')).toBe('tenant-1')
+  })
 })

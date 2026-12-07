@@ -50,6 +50,12 @@ export function AppLayout() {
           <NavLink to="/" end className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
             Visão geral
           </NavLink>
+          <NavLink to="/contas" className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
+            Contas
+          </NavLink>
+          <NavLink to="/categorias" className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
+            Categorias
+          </NavLink>
         </nav>
       </aside>
       <div className={styles.content}>
