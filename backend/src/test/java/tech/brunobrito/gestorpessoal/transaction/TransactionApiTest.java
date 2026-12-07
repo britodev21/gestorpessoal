@@ -256,6 +256,21 @@ class TransactionApiTest extends IntegrationTest {
     }
 
     @Test
+    void createWaitsForConcurrentCategoryChange() throws Exception {
+        Session s = newSession("Ana");
+        String nubank = account(s, "Nubank");
+        String food = category(s, "Alimentação");
+
+        // outra requisição está mudando o tipo da categoria e ainda não terminou (RN-02, RN-06)
+        MvcTestResult result = whileRowIsHeld(s.tenantId(), "update categories set category_type = 'INCOME' where id = ?",
+                UUID.fromString(food),
+                () -> send(s, HttpMethod.POST, TRANSACTIONS, movement("EXPENSE", nubank, null, food, "10.00")));
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(fieldError(result, "categoryId")).isEqualTo("Escolha uma categoria de despesa.");
+    }
+
+    @Test
     void createWaitsForConcurrentArchive() throws Exception {
         Session s = newSession("Ana");
         String nubank = account(s, "Nubank");

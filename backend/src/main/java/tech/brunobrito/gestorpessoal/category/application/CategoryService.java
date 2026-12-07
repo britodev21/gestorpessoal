@@ -107,10 +107,14 @@ public class CategoryService {
         auditLog.record(ENTITY_TYPE, id, "DELETE", snapshot, null);
     }
 
-    /** Categoria para uma movimentação: tipo e se está ativa; vazio se não existe no tenant (RN-06, RN-62). */
+    /**
+     * Categoria para uma movimentação: tipo e se está ativa; vazio se não existe no tenant (RN-06, RN-62).
+     * Trava a linha em modo compartilhado até o fim da transação de quem chama, para que uma mudança de
+     * tipo, um arquivamento ou uma exclusão em andamento termine antes da checagem (RN-02).
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<CategorySummary> findForMovement(UUID id) {
-        return repository.findById(id)
+        return repository.findByIdForShare(id)
                 .map(category -> new CategorySummary(category.getId(), category.getType().name(), category.isActive()));
     }
 

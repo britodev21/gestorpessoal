@@ -18,6 +18,14 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
     @Query("select c from Category c where c.id = :id")
     Optional<Category> findByIdForUpdate(@Param("id") UUID id);
 
+    /**
+     * Lê a categoria com trava compartilhada ({@code FOR SHARE}) até o fim da transação: lançamentos não
+     * se bloqueiam entre si, mas mudar o tipo, arquivar ou excluir a categoria espera por eles, e vice-versa.
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select c from Category c where c.id = :id")
+    Optional<Category> findByIdForShare(@Param("id") UUID id);
+
     boolean existsByTypeAndNameIgnoreCase(CategoryType type, String name);
 
     boolean existsByTypeAndNameIgnoreCaseAndIdNot(CategoryType type, String name, UUID id);
