@@ -446,4 +446,11 @@ Decisões do alinhamento da fase 2 (2026-12-07), propostas pelo implementador e 
 43. Atalhos "Nova despesa", "Nova receita" e "Transferir" na visão geral, e "Ver movimentações" na conta, enquanto o dashboard (fase 6) não chega.
 44. Lançar numa conta enquanto ela é arquivada: as duas operações esperam a vez, para a conta nunca ficar arquivada com saldo.
 45. O banco também exige autor e motivo em toda movimentação cancelada (`database.md` §3.4), além da data já exigida.
-46. Detecção do fuso (pedido do usuário: "detectar o fuso pelo wifi"): o navegador não lê o Wi-Fi, mas informa sem pedir permissão o fuso que o sistema do aparelho já acerta pela rede ou pela localização. É esse fuso que vai no cadastro. Só valem nomes da base IANA; deslocamentos fixos como "+03:00" são recusados porque não acompanham horário de verão. Pedir a localização (GPS) e consultar um serviço de fusos foi descartado: exige permissão e um serviço externo para chegar ao mesmo resultado. Mudar o fuso de um espaço já criado fica para uma tela de configurações futura.
+
+Decisões tomadas pelo implementador depois do alinhamento da fase 2, ainda não revisadas pelo usuário:
+
+46. Detecção do fuso. O pedido é do usuário ("detectar o fuso pelo wifi"); os detalhes abaixo são proposta do implementador.
+    - **O que vai no cadastro:** o navegador não lê o Wi-Fi, mas informa, sem pedir permissão, o fuso que o sistema do aparelho já acerta pela rede ou pela localização. É esse fuso que vai.
+    - **O que é aceito:** só nomes de lugar da base IANA ("Região/Cidade"). Deslocamentos fixos são recusados e viram o padrão: "+03:00", "UTC", "GMT" e os de `Etc/`. Eles não são o fuso de ninguém e não acompanham horário de verão. Navegadores com proteção de privacidade informam "UTC", e o "hoje" dessa pessoa ficaria horas adiantado.
+    - **Descartado:** pedir a localização (GPS) e consultar um serviço de fusos, que exigiria permissão e um serviço externo para chegar ao mesmo resultado.
+    - **Para depois:** mudar o fuso de um espaço já criado fica para uma tela de configurações futura.

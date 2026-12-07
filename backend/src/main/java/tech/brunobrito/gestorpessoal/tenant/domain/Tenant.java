@@ -57,12 +57,15 @@ public class Tenant {
     }
 
     /**
-     * O fuso pedido (o do aparelho de quem se cadastra), se for um nome da base IANA que o Java conhece e
-     * couber na coluna; senão, o padrão {@value #DEFAULT_TIMEZONE}. Deslocamentos fixos como "+03:00"
-     * não valem: não acompanham horário de verão.
+     * O fuso pedido (o do aparelho de quem se cadastra), se for o nome de um lugar na base IANA que o Java
+     * conhece ("Região/Cidade") e couber na coluna; senão, o padrão {@value #DEFAULT_TIMEZONE}.
+     * Deslocamentos fixos não valem, porque não são o fuso de ninguém nem acompanham horário de verão:
+     * "+03:00", nomes sem região ("UTC", "GMT") e os de {@code Etc/} e {@code SystemV/}. Navegadores com
+     * proteção de privacidade informam "UTC", e o "hoje" dessa pessoa ficaria horas adiantado para sempre.
      */
     public static String resolveTimezone(String requested) {
-        if (requested == null || requested.length() > MAX_TIMEZONE_LENGTH
+        if (requested == null || requested.length() > MAX_TIMEZONE_LENGTH || !requested.contains("/")
+                || requested.startsWith("Etc/") || requested.startsWith("SystemV/")
                 || !ZoneId.getAvailableZoneIds().contains(requested)) {
             return DEFAULT_TIMEZONE;
         }

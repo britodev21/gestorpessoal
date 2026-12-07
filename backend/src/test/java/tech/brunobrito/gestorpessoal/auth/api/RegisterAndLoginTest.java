@@ -77,6 +77,15 @@ class RegisterAndLoginTest extends IntegrationTest {
         assertThat(timezoneAfterRegistering(null)).isEqualTo("America/Campo_Grande");
     }
 
+    /** Navegadores com proteção de privacidade informam UTC; deslocamentos fixos não são o fuso de ninguém. */
+    @Test
+    void utcAndFixedOffsetNamesFallBackToCampoGrande() {
+        assertThat(timezoneAfterRegistering("UTC")).isEqualTo("America/Campo_Grande");
+        assertThat(timezoneAfterRegistering("Etc/UTC")).isEqualTo("America/Campo_Grande");
+        assertThat(timezoneAfterRegistering("Etc/GMT+3")).isEqualTo("America/Campo_Grande");
+        assertThat(timezoneAfterRegistering("GMT")).isEqualTo("America/Campo_Grande");
+    }
+
     @Test
     void emailIsNormalizedAndDuplicateIsRejectedRegardlessOfCase() {
         String local = "bia" + UUID.randomUUID().toString().substring(0, 8);
