@@ -10,3 +10,8 @@ FRONTEND_BASE_URL: http://localhost:5173
 spring:
   flyway:
     clean-disabled: false
+
+logging:
+  level:
+    root: WARN
+    tech.brunobrito: INFO
