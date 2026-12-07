@@ -1,0 +1,55 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { json } from '../../test/fakeApi'
+import { renderApp } from '../../test/renderApp'
+import type { Account } from '../../services/types'
+import { bancoAntigo, carteira, nubank } from './accountFixtures'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('AccountsPage', () => {
+  it('shows active accounts, total and archived section', async () => {
+    renderApp('/contas', (path) => (path === '/accounts' ? json(200, [nubank, carteira, bancoAntigo]) : undefined))
+
+    const active = await screen.findByRole('list', { name: 'Contas ativas' })
+    expect(within(active).getByRole('link', { name: /Nubank/ })).toHaveAttribute('href', '/contas/a1')
+    expect(within(active).getByText(/R\$\s2\.000,00/)).toBeInTheDocument()
+    expect(within(active).getByText(/-R\$\s150,50/)).toBeInTheDocument()
+    expect(within(active).queryByText('Banco antigo')).not.toBeInTheDocument()
+    expect(screen.getByText('Saldo total').parentElement).toHaveTextContent(/R\$\s1\.849,50/)
+    expect(screen.getByText('Arquivadas (1)')).toBeInTheDocument()
+  })
+
+  it('reactivates an archived account', async () => {
+    let accounts: Account[] = [nubank, bancoAntigo]
+    const fetchMock = renderApp('/contas', (path, init) => {
+      if (path === '/accounts') return json(200, accounts)
+      if (path === '/accounts/a3/reactivate' && init?.method === 'POST') {
+        accounts = [nubank, { ...bancoAntigo, active: true }]
+        return json(200, { ...bancoAntigo, active: true })
+      }
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByText('Arquivadas (1)'))
+    await user.click(screen.getByRole('button', { name: 'Reativar Banco antigo' }))
+
+    const active = await screen.findByRole('list', { name: 'Contas ativas' })
+    expect(await within(active).findByRole('link', { name: /Banco antigo/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Arquivadas/)).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([input, init]) =>
+      String(input) === '/api/v1/accounts/a3/reactivate' && init?.method === 'POST')).toBe(true)
+  })
+
+  it('shows empty state', async () => {
+    renderApp('/contas', (path) => (path === '/accounts' ? json(200, []) : undefined))
+
+    expect(await screen.findByText('Você ainda não tem contas.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Criar primeira conta' })).toHaveAttribute('href', '/contas/nova')
+  })
+})

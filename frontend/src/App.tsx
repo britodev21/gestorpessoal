@@ -3,6 +3,8 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider } from './contexts/AuthContext'
 import { AppLayout } from './layouts/AppLayout'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
+import { AccountFormPage } from './modules/accounts/AccountFormPage'
+import { AccountsPage } from './modules/accounts/AccountsPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -19,6 +21,9 @@ export function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="contas" element={<AccountsPage />} />
+          <Route path="contas/nova" element={<AccountFormPage />} />
+          <Route path="contas/:id" element={<AccountFormPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

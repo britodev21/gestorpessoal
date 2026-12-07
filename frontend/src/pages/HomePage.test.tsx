@@ -1,0 +1,29 @@
+import { screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { bancoAntigo, carteira, nubank } from '../modules/accounts/accountFixtures'
+import { json } from '../test/fakeApi'
+import { renderApp } from '../test/renderApp'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('HomePage', () => {
+  it('shows total and active accounts', async () => {
+    renderApp('/', (path) => (path === '/accounts' ? json(200, [nubank, carteira, bancoAntigo]) : undefined))
+
+    const list = await screen.findByRole('list', { name: 'Contas ativas' })
+    expect(within(list).getByRole('link', { name: /Nubank/ })).toHaveAttribute('href', '/contas/a1')
+    expect(within(list).getByRole('link', { name: /Carteira/ })).toHaveAttribute('href', '/contas/a2')
+    expect(within(list).queryByText('Banco antigo')).not.toBeInTheDocument()
+    expect(screen.getByText('Saldo total').parentElement).toHaveTextContent(/R\$\s1\.849,50/)
+    expect(screen.getByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument()
+  })
+
+  it('shows the first-account call to action when there are none', async () => {
+    renderApp('/', (path) => (path === '/accounts' ? json(200, []) : undefined))
+
+    expect(await screen.findByRole('link', { name: 'Criar primeira conta' })).toHaveAttribute('href', '/contas/nova')
+  })
+})
