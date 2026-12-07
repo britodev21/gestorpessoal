@@ -13,16 +13,19 @@ import org.springframework.web.bind.annotation.RestController;
 import tech.brunobrito.gestorpessoal.auth.application.AuthResult;
 import tech.brunobrito.gestorpessoal.auth.application.AuthService;
 import tech.brunobrito.gestorpessoal.auth.application.InvalidRefreshTokenException;
+import tech.brunobrito.gestorpessoal.auth.application.PasswordResetService;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
     private final RefreshCookieFactory cookies;
 
-    public AuthController(AuthService authService, RefreshCookieFactory cookies) {
+    public AuthController(AuthService authService, PasswordResetService passwordResetService, RefreshCookieFactory cookies) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
         this.cookies = cookies;
     }
 
@@ -57,6 +60,19 @@ public class AuthController {
             authService.logout(refreshToken);
         }
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookies.clear().toString()).build();
+    }
+
+    /** Sempre 202 sem corpo, exista ou não o e-mail. */
+    @PostMapping("/password/forgot")
+    ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest http) {
+        passwordResetService.requestReset(request.email(), http.getRemoteAddr());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/password/reset")
+    ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.token(), request.newPassword());
+        return ResponseEntity.noContent().build();
     }
 
     private ResponseEntity<AuthResponse> withSession(HttpStatus status, AuthResult result) {
