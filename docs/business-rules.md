@@ -19,7 +19,7 @@ Status: **proposta para aprovação** — 2026-12-06
 | Recorrência | Regra que gera lançamentos previstos periodicamente (aluguel, internet, salário) | `recurrence_rules` |
 | Parcelamento | Compromisso dividido em parcelas | `installment_plans`, `installments` |
 | Fatura | Conjunto das compras de um cartão que vencem numa mesma data | `invoices`, `invoice_items` |
-| Hoje | A data atual no fuso do tenant (`tenants.timezone`, padrão `America/Sao_Paulo`) | — |
+| Hoje | A data atual no fuso do tenant (`tenants.timezone`, padrão `America/Campo_Grande`) | — |
 
 ## Enums
 
@@ -127,7 +127,7 @@ Status: **proposta para aprovação** — 2026-12-06
   - Nenhuma ocorrência depois de `end_date`.
 - **RN-22** — A geração é **idempotente**: a unicidade `(recurrence_rule_id, recurrence_date)` impede duplicar uma ocorrência, inclusive em execuções simultâneas (inserção que ignora conflito). Ocorrência cancelada pelo usuário não é gerada de novo.
 - **RN-23** — `next_occurrence` avança após cada geração e fica nula quando a regra termina.
-- **RN-24** — A geração roda: (a) ao criar ou alterar uma regra; (b) em um job diário às 03:00 (`America/Sao_Paulo`). O job percorre os tenants ativos, cada um em sua própria transação com o contexto do tenant definido. A falha em um tenant não interrompe os outros e é registrada no log.
+- **RN-24** — A geração roda: (a) ao criar ou alterar uma regra; (b) em um job diário às 03:00 (`America/Campo_Grande`). O job percorre os tenants ativos, cada um em sua própria transação com o contexto do tenant definido. A falha em um tenant não interrompe os outros e é registrada no log.
 - **RN-25** — **Alterar a regra.** Podem mudar: descrição, valor, categoria, conta prevista e `end_date`. **Não** podem mudar: `direction`, `frequency`, `interval_count` e `start_date`; para mudar a agenda, encerra-se a regra e cria-se outra (a interface pode fazer os dois passos de uma vez). A alteração afeta as ocorrências ainda não geradas; o usuário pode optar por aplicá-la também aos lançamentos já gerados que estejam `PENDING`, sem quitações e com vencimento a partir de hoje.
 - **RN-26** — **Desativar a regra ou antecipar `end_date`** interrompe a geração e recalcula `next_occurrence`. O usuário escolhe se os lançamentos já gerados, `PENDING`, sem quitações e fora da nova vigência são cancelados (motivo: "Recorrência encerrada") ou mantidos.
 - **RN-27** — O usuário pode alterar o vencimento de uma ocorrência gerada (por exemplo, para o próximo dia útil) sem afetar a regra nem a unicidade. Ajuste automático para dias úteis e feriados fica fora do MVP.

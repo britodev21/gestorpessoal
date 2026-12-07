@@ -339,7 +339,7 @@ Erros: id inexistente ou de outro tenant → 404 (RN-62); nome repetido → 409 
 
 ### 10.3 Fase 2 — Movimentações (alinhada em 2026-12-07)
 
-**Banco:** migração com a tabela `transactions` como em `database.md` §3.4, sem a coluna `import_fingerprint` (fase 7).
+**Banco:** migração com a tabela `transactions` como em `database.md` §3.4, sem a coluna `import_fingerprint` (fase 7). Outra migração muda o fuso padrão dos espaços para `America/Campo_Grande` (UTC-4), decisão do usuário em 2026-12-07, e passa os espaços existentes que estavam no padrão antigo (`America/Sao_Paulo`) para o novo. Ainda não há espaços em produção.
 
 **Telas**
 
@@ -389,7 +389,7 @@ Erros: id inexistente ou de outro tenant no caminho → 404 (RN-62). Conta ou ca
 
 ## 11. Em aberto
 
-Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5).
+Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
 
 ## 12. Decisões desta proposta (para revisão)
 
@@ -432,7 +432,7 @@ Decisões do alinhamento da fase 1 (2026-12-07), tomadas pelo implementador e ai
 32. O backend aceita qualquer nome de ícone no formato do Lucide, sem lista fechada; o frontend oferece uma grade curta e mostra um ícone genérico para nomes que não conhece.
 33. Alterações concorrentes na mesma conta ou categoria (clique duplo, duas abas) esperam a vez: o backend trava a linha durante editar, arquivar, reativar e excluir.
 
-Decisões do alinhamento da fase 2 (2026-12-07), tomadas pelo implementador e ainda não revisadas pelo usuário:
+Decisões do alinhamento da fase 2 (2026-12-07), propostas pelo implementador e aprovadas pelo usuário junto com o alinhamento:
 
 34. Movimentação que envolve uma conta arquivada não pode ser editada nem cancelada; é preciso reativar a conta antes. Senão a conta arquivada voltaria a ter saldo, e o dinheiro sumiria dos totais (RN-01).
 35. Categoria arquivada não pode ser escolhida numa movimentação, mas a movimentação que já a usa pode ser editada mantendo-a.
