@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createRefreshCoordinator } from './refreshCoordinator'
+import { createRefreshCoordinator, type LockManagerLike } from './refreshCoordinator'
 import { ApiError, type AuthResponse } from './types'
 
 const session: AuthResponse = {
@@ -62,6 +62,22 @@ describe('refreshCoordinator', () => {
 
     await assertion
     expect(doRefresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('serializes refreshes across tabs with the Web Locks API when available', async () => {
+    const lockNames: string[] = []
+    const locks: LockManagerLike = {
+      request<T>(name: string, callback: () => Promise<T>) {
+        lockNames.push(name)
+        return callback()
+      },
+    }
+    const doRefresh = vi.fn(async () => session)
+    const coordinator = createRefreshCoordinator(doRefresh, 500, locks)
+
+    await expect(coordinator.refresh()).resolves.toBe(session)
+
+    expect(lockNames).toEqual(['gp-session-refresh'])
   })
 
   it('does not retry errors other than 401', async () => {

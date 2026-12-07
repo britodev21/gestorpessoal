@@ -72,6 +72,14 @@ describe('apiClient', () => {
     expect(deps.onSessionExpired).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the session when refresh fails for a temporary reason', async () => {
+    const { client, deps, fetchImpl } = setup({ refresh: vi.fn(async () => { throw new TypeError('Failed to fetch') }) })
+    fetchImpl.mockResolvedValue(jsonResponse(401, { title: 'Unauthorized' }))
+
+    await expect(client.request('/me')).rejects.toBeInstanceOf(TypeError)
+    expect(deps.onSessionExpired).not.toHaveBeenCalled()
+  })
+
   it('does not refresh when retryOnUnauthorized is false', async () => {
     const { client, deps, fetchImpl } = setup()
     fetchImpl.mockResolvedValue(jsonResponse(401, { title: 'E-mail ou senha inválidos' }))

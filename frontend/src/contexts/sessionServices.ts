@@ -1,6 +1,7 @@
 import { createApiClient, type ApiClient } from '../services/apiClient'
 import { createAuthApi, type AuthApi } from '../services/authApi'
 import { createRefreshCoordinator, type RefreshCoordinator } from '../services/refreshCoordinator'
+import { ApiError } from '../services/types'
 
 export interface SessionServices {
   api: ApiClient
@@ -34,8 +35,11 @@ export function createSessionServices(onSessionExpired: () => void): SessionServ
         const renewed = await coordinator!.refresh()
         accessToken = renewed.accessToken
         return accessToken
-      } catch {
-        return null
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          return null
+        }
+        throw error
       }
     },
     onSessionExpired: () => {

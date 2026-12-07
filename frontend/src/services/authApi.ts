@@ -22,7 +22,9 @@ export function createAuthApi(client: ApiClient) {
     resetPassword: (token: string, newPassword: string) =>
       client.request<void>('/auth/password/reset', post({ token, newPassword })),
     getMe: () => client.request<UserView>('/me'),
-    getMyTenants: () => client.request<TenantMembership[]>('/me/tenants'),
+    /** {@code accessToken}: usa este token em vez do da sessão (ao abrir a sessão). */
+    getMyTenants: (accessToken?: string) => client.request<TenantMembership[]>('/me/tenants',
+      accessToken ? { headers: { Authorization: `Bearer ${accessToken}` }, authenticated: false } : {}),
   }
 }
 

@@ -5,7 +5,10 @@ export const API_PREFIX = '/api/v1'
 export interface ApiClientDeps {
   getAccessToken(): string | null
   getTenantId(): string | null
-  /** Renova a sessão e devolve o novo token de acesso, ou null se não houver sessão. */
+  /**
+   * Renova a sessão e devolve o novo token de acesso. Devolve null quando a sessão acabou (401) e
+   * lança exceção em falhas temporárias (sem conexão, servidor indisponível).
+   */
   refresh(): Promise<string | null>
   onSessionExpired(): void
   fetchImpl?: typeof fetch
@@ -53,12 +56,8 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
       let response = await send(path, options, deps.getAccessToken())
 
       if (response.status === 401 && (options.retryOnUnauthorized ?? true)) {
-        let newToken: string | null = null
-        try {
-          newToken = await deps.refresh()
-        } catch {
-          newToken = null
-        }
+        // null = sessão expirada; exceção = falha temporária (rede, 5xx), que não derruba a sessão
+        const newToken = await deps.refresh()
         if (!newToken) {
           deps.onSessionExpired()
           throw await toApiError(response)

@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import { useEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi, json, sessionResponse } from '../test/fakeApi'
 import { AuthProvider } from './AuthContext'
-import { useAuth } from './useAuth'
+import { useAuth, type AuthContextValue } from './useAuth'
 
 const tenants = [
   { tenantId: 't1', name: 'Finanças de Ana', role: 'OWNER' },
@@ -18,6 +19,16 @@ function Probe() {
       <span data-testid="tenant">{activeTenant?.name ?? ''}</span>
     </div>
   )
+}
+
+const captured: { current: AuthContextValue | null } = { current: null }
+
+function Capture() {
+  const auth = useAuth()
+  useEffect(() => {
+    captured.current = auth
+  })
+  return null
 }
 
 function loggedInApi() {
@@ -69,5 +80,44 @@ describe('AuthContext', () => {
 
     expect(await screen.findByText('Finanças de Ana')).toBeInTheDocument()
     expect(localStorage.getItem('gp.tenantId')).toBe('t1')
+  })
+
+  it('waits instead of logging out when the network is down, and recovers when it comes back', async () => {
+    let networkUp = false
+    fakeApi((path) => {
+      if (!networkUp) throw new TypeError('Failed to fetch')
+      if (path === '/auth/refresh') return json(200, sessionResponse)
+      if (path === '/me/tenants') return json(200, tenants)
+      return undefined
+    })
+
+    render(<AuthProvider><Probe /></AuthProvider>)
+    expect(await screen.findByText('unavailable')).toBeInTheDocument()
+
+    networkUp = true
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+
+    expect(await screen.findByText('authenticated')).toBeInTheDocument()
+  })
+
+  it('keeps the session when logout fails', async () => {
+    let logoutFails = true
+    fakeApi((path) => {
+      if (path === '/auth/refresh') return json(200, sessionResponse)
+      if (path === '/me/tenants') return json(200, tenants)
+      if (path === '/auth/logout' && logoutFails) throw new TypeError('Failed to fetch')
+      return undefined
+    })
+    render(<AuthProvider><Probe /><Capture /></AuthProvider>)
+    expect(await screen.findByText('authenticated')).toBeInTheDocument()
+
+    await act(async () => {
+      await expect(captured.current!.logout()).rejects.toBeInstanceOf(TypeError)
+    })
+
+    expect(screen.getByTestId('status')).toHaveTextContent('authenticated')
+    logoutFails = false
   })
 })

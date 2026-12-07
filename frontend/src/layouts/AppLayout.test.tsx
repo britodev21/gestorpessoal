@@ -1,0 +1,64 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AuthProvider } from '../contexts/AuthContext'
+import { fakeApi, json, sessionResponse } from '../test/fakeApi'
+import { AppLayout } from './AppLayout'
+
+function renderLoggedIn(logout: () => Response) {
+  fakeApi((path) => {
+    if (path === '/auth/refresh') return json(200, sessionResponse)
+    if (path === '/me/tenants') return json(200, [{ tenantId: 't1', name: 'Finanças de Ana', role: 'OWNER' }])
+    if (path === '/auth/logout') return logout()
+    return undefined
+  })
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <AuthProvider>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<p>conteúdo</p>} />
+          </Route>
+          <Route path="/entrar" element={<p>tela de login</p>} />
+        </Routes>
+      </AuthProvider>
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('AppLayout', () => {
+  it('shows an error and keeps the user in when logout fails', async () => {
+    renderLoggedIn(() => {
+      throw new TypeError('Failed to fetch')
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Sair' }))
+
+    expect(await screen.findByText(/Não foi possível sair/)).toBeInTheDocument()
+    expect(screen.getByText('conteúdo')).toBeInTheDocument()
+  })
+
+  it('goes to the login page after a successful logout', async () => {
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Sair' }))
+
+    expect(await screen.findByText('tela de login')).toBeInTheDocument()
+  })
+
+  it('disables logout while offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+
+    expect(await screen.findByRole('button', { name: 'Sair' })).toBeDisabled()
+  })
+})

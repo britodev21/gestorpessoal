@@ -2,7 +2,8 @@ import { createContext, useContext } from 'react'
 import type { ApiClient } from '../services/apiClient'
 import type { TenantMembership, UserView } from '../services/types'
 
-export type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
+/** {@code unavailable}: não deu para conferir a sessão (sem conexão ou servidor fora); não é logout. */
+export type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'unavailable'
 
 export interface AuthContextValue {
   status: AuthStatus
@@ -11,7 +12,10 @@ export interface AuthContextValue {
   activeTenant: TenantMembership | null
   login(email: string, password: string): Promise<void>
   register(name: string, email: string, password: string): Promise<void>
+  /** Encerra a sessão no servidor. Se falhar, a sessão continua e o erro é lançado. */
   logout(): Promise<void>
+  /** Tenta restaurar a sessão de novo (status {@code unavailable}). */
+  retry(): Promise<void>
   selectTenant(tenantId: string): void
   api: ApiClient
 }

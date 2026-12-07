@@ -1,15 +1,28 @@
+import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { useAuth } from '../contexts/useAuth'
+import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import styles from './AppLayout.module.css'
 
 export function AppLayout() {
   const { user, tenants, activeTenant, selectTenant, logout } = useAuth()
   const navigate = useNavigate()
+  const online = useOnlineStatus()
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
 
   async function handleLogout() {
-    await logout()
-    navigate('/entrar', { replace: true })
+    setLoggingOut(true)
+    setLogoutError(null)
+    try {
+      await logout()
+      navigate('/entrar', { replace: true })
+    } catch {
+      setLogoutError('Não foi possível sair. Verifique sua conexão e tente de novo.')
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
   return (
@@ -42,8 +55,11 @@ export function AppLayout() {
       <div className={styles.content}>
         <OfflineBanner />
         <header className={styles.topbar}>
+          {logoutError && <span className={styles.logoutError} role="alert">{logoutError}</span>}
           <span className={styles.userName}>{user?.name}</span>
-          <button className={styles.logout} type="button" onClick={handleLogout}>Sair</button>
+          <button className={styles.logout} type="button" onClick={handleLogout} disabled={!online || loggingOut}>
+            Sair
+          </button>
         </header>
         <main className={styles.main}>
           <Outlet />

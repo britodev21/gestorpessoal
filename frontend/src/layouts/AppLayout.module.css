@@ -99,6 +99,16 @@
   cursor: pointer;
 }
 
+.logout:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.logoutError {
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+}
+
 .main {
   padding: 0 var(--space-8) var(--space-8);
 }
