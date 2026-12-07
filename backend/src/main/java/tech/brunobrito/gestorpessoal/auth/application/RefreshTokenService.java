@@ -51,6 +51,7 @@ public class RefreshTokenService {
                     && current.getRevokedAt().isAfter(now.minus(properties.refreshReuseGrace()));
             if (!raceBetweenTabs) {
                 repository.findByFamilyIdAndRevokedAtIsNull(current.getFamilyId()).forEach(token -> token.revoke(now));
+                AuthEvents.refreshTokenReuseDetected(current.getUserId(), current.getFamilyId());
             }
             throw new InvalidRefreshTokenException();
         }

@@ -4,6 +4,7 @@ import java.time.Duration;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tech.brunobrito.gestorpessoal.shared.ratelimit.RateLimitExceededException;
 import tech.brunobrito.gestorpessoal.shared.ratelimit.RateLimiter;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 import tech.brunobrito.gestorpessoal.user.application.UserCredentials;
@@ -43,22 +44,31 @@ public class AuthService {
         PasswordPolicy.validate(password);
         UserView user = userService.createUser(name.trim(), EmailNormalizer.normalize(email), passwordEncoder.encode(password));
         tenantService.createPersonalTenant(user.id(), user.name());
+        AuthEvents.registered(user.id());
         return issueTokens(user, userAgent);
     }
 
     @Transactional
     public AuthResult login(String email, String password, String clientIp, String userAgent) {
         String normalizedEmail = EmailNormalizer.normalize(email);
-        rateLimiter.check("login:ip:" + clientIp, LOGIN_MAX_PER_IP, LOGIN_WINDOW);
-        rateLimiter.check("login:email:" + normalizedEmail, LOGIN_MAX_PER_EMAIL, LOGIN_WINDOW);
+        try {
+            rateLimiter.check("login:ip:" + clientIp, LOGIN_MAX_PER_IP, LOGIN_WINDOW);
+            rateLimiter.check("login:email:" + normalizedEmail, LOGIN_MAX_PER_EMAIL, LOGIN_WINDOW);
+        } catch (RateLimitExceededException ex) {
+            AuthEvents.loginRateLimited(normalizedEmail, clientIp);
+            throw ex;
+        }
 
         UserCredentials credentials = userService.findCredentialsByEmail(normalizedEmail).orElse(null);
         String hashToCheck = credentials == null ? dummyPasswordHash : credentials.passwordHash();
         boolean passwordMatches = passwordEncoder.matches(password, hashToCheck);
         if (credentials == null || !passwordMatches || !credentials.active()) {
+            String reason = credentials == null ? "unknown_email" : !passwordMatches ? "wrong_password" : "blocked";
+            AuthEvents.loginFailed(reason, normalizedEmail, clientIp);
             throw new InvalidCredentialsException();
         }
         userService.recordLogin(credentials.id());
+        AuthEvents.loginSucceeded(credentials.id(), clientIp);
         return issueTokens(new UserView(credentials.id(), credentials.name(), credentials.email()), userAgent);
     }
 

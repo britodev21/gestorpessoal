@@ -174,7 +174,7 @@ gestorpessoal/
 - **Logout**: revoga o refresh token atual.
 - **Recuperação de senha**: token aleatório, guardado como hash, validade de 1 hora, uso único. A resposta é idêntica exista ou não o e-mail. Ao redefinir a senha, todos os refresh tokens do usuário são revogados. O e-mail é enviado por SMTP (`spring-boot-starter-mail`) configurado por variáveis de ambiente; em desenvolvimento o link é apenas registrado no log.
 - **Limite de tentativas** (em memória, por instância, janela fixa): login, 20 por IP e 10 por e-mail a cada 15 minutos; recuperação de senha, 10 por IP e 3 por e-mail por hora. Acima do limite, 429 com `Retry-After`, exceto na recuperação por e-mail, em que o excesso é ignorado em silêncio para não revelar se o e-mail existe.
-- **Eventos de autenticação** (login, falha de login, redefinição de senha) vão para o log estruturado da aplicação, não para `audit_logs`.
+- **Eventos de autenticação** vão para o log da aplicação, não para `audit_logs`: `auth.register.success`, `auth.login.success`, `auth.login.failure` (com o motivo), `auth.login.rate_limited`, `auth.password_reset.requested`, `auth.password_reset.completed` e `auth.refresh.reuse_detected` (possível roubo de sessão). Nunca registram senha nem e-mail: o e-mail vira uma referência curta (prefixo do SHA-256). Em produção, o log sai em JSON (`LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`), com esses dados como campos.
 
 ### 6.2 Contexto do tenant em cada requisição
 

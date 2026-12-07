@@ -61,11 +61,16 @@ public class PasswordResetService {
         try {
             rateLimiter.check("forgot:email:" + normalizedEmail, FORGOT_MAX_PER_EMAIL, FORGOT_WINDOW);
         } catch (RateLimitExceededException silent) {
+            AuthEvents.passwordResetRequested("rate_limited", normalizedEmail, clientIp);
             return;
         }
-        userService.findCredentialsByEmail(normalizedEmail)
+        UserCredentials user = userService.findCredentialsByEmail(normalizedEmail)
                 .filter(UserCredentials::active)
-                .ifPresent(this::issueAndNotify);
+                .orElse(null);
+        AuthEvents.passwordResetRequested(user == null ? "no_active_account" : "link_sent", normalizedEmail, clientIp);
+        if (user != null) {
+            issueAndNotify(user);
+        }
     }
 
     @Transactional
@@ -78,6 +83,7 @@ public class PasswordResetService {
         userService.updatePasswordHash(token.getUserId(), passwordEncoder.encode(newPassword));
         token.markUsed(now);
         refreshTokenService.revokeAllForUser(token.getUserId());
+        AuthEvents.passwordResetCompleted(token.getUserId());
     }
 
     private void issueAndNotify(UserCredentials user) {
