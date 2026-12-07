@@ -1,0 +1,283 @@
+# Arquitetura — Gestor Pessoal
+
+> **Documento de referência central.** Junto com [`database.md`](database.md) e [`business-rules.md`](business-rules.md), ele define o que existe no sistema. Nenhuma tabela, coluna, módulo ou regra nova entra no código sem antes estar descrita nestes documentos. Se a implementação precisar divergir, o documento é atualizado primeiro, no mesmo commit.
+
+Status: **proposta para aprovação** — 2026-12-06
+
+---
+
+## 1. Intenção
+
+SaaS de organização financeira pessoal, vendido por assinatura para pessoas físicas.
+
+O centro do produto é responder duas perguntas com confiança:
+
+1. **O que eu devo e quando vence?** Contas a pagar, parcelas e recorrências.
+2. **Quanto eu tenho de fato?** Saldo real de cada conta, calculado a partir das movimentações.
+
+O sistema é multitenant desde o primeiro dia. A unidade de isolamento é o **espaço financeiro (tenant)**, não o usuário, para que contas compartilhadas (família) possam ser ativadas no futuro sem reconstruir o banco.
+
+## 2. Objetivos, não-objetivos e anti-objetivos
+
+### Objetivos do MVP
+
+1. Cadastro, login e recuperação de senha.
+2. Multitenancy com isolamento garantido no banco (RLS).
+3. Contas financeiras e categorias.
+4. Contas a pagar com vencimento, pagamento parcial, juros e desconto.
+5. Receitas, despesas, transferências e saldo por conta.
+6. Recorrências e parcelamentos gerando contas a pagar automaticamente.
+7. Dashboard e agenda financeira.
+8. Importação de extratos CSV/XLSX com prévia, validação e confirmação.
+9. PWA instalável, responsiva, funcionando conectada.
+
+### Não-objetivos do MVP (previstos na modelagem, implementados depois)
+
+- Gestão de cartões de crédito e faturas.
+- Empréstimos e financiamentos.
+- Compartilhamento do espaço com outras pessoas (convites, papéis ADMIN/MEMBER).
+- Integração bancária automática (Open Finance).
+- Planos, assinaturas e cobrança.
+- Notificações (e-mail/push) de vencimento.
+- Alterações financeiras offline.
+- Múltiplas moedas (somente BRL).
+- Orçamentos, metas e subcategorias (aparecem nas imagens de referência, mas não estão no escopo).
+- Contas a receber / receitas previstas (ver §11).
+
+### Anti-objetivos (é falha, mesmo que "funcione")
+
+- Saldo de conta que não bate com saldo inicial + movimentações.
+- Dado de um tenant visível ou alterável a partir de outro, por qualquer caminho (API, job, importação, relatório).
+- Gasto contado duas vezes (conta a pagar + pagamento, ou compra no cartão + pagamento da fatura).
+- Histórico financeiro apagado fisicamente.
+- Importar o mesmo extrato duas vezes gerando lançamentos duplicados.
+- Estrutura (tabela, coluna, endpoint, regra) criada no código sem estar nestes documentos.
+
+## 3. Decisões de arquitetura
+
+| Decisão | Definição |
+|---|---|
+| Arquitetura | Monólito modular |
+| Backend | Java 21 + Spring Boot 4.2 (Maven), pacote base `tech.brunobrito.gestorpessoal` |
+| Frontend | React + Vite + TypeScript |
+| Estilo | CSS puro (CSS Modules + variáveis CSS), sem framework de CSS nem biblioteca de componentes |
+| Banco | PostgreSQL 18 |
+| Multitenancy | Banco compartilhado, isolamento lógico por `tenant_id` + Row Level Security |
+| Autenticação | Spring Security; JWT de acesso + refresh token em cookie HttpOnly |
+| API | REST, JSON |
+| Migrações | Flyway |
+| Deploy | Docker Compose em VPS |
+| Aplicação móvel | PWA (somente online) |
+| Testes de integração | Sempre contra PostgreSQL real (nunca H2), por causa do RLS |
+
+## 4. Abordagens consideradas
+
+### 4.1 Pagamento x movimentação (decidido em 2026-12-06)
+
+O rascunho original tinha uma tabela `payments` e uma tabela `transactions`, e cada pagamento gerava uma transação.
+
+| Abordagem | Como funciona | Trade-off |
+|---|---|---|
+| A) Separadas | `payments` + `payment_allocations`; cada pagamento gera uma `transaction` | O mesmo dinheiro fica registrado em duas tabelas que precisam bater. É a origem clássica de saldo inconsistente. |
+| **B) O pagamento é a transação** ✅ | Não existe `payments`. `payment_allocations` liga a `transaction` diretamente à `payable` | Uma única fonte para o dinheiro que saiu. Quando um pagamento quita contas de categorias diferentes, a categoria vem de cada conta quitada, não da transação. |
+
+**Escolhida: B**, pelo usuário. Coerente com o princípio do projeto de não manter valores derivados independentes que possam divergir.
+
+### 4.2 Transferências
+
+| Abordagem | Trade-off |
+|---|---|
+| **Uma linha com origem e destino** (`financial_account_id` + `destination_account_id`) ✅ | Atômica por natureza, nada a parear. O cálculo de saldo considera as duas pontas. |
+| Duas linhas ligadas (saída + entrada) | Pareamento pode quebrar; dobra o volume; mais regras para manter consistência. |
+
+**Escolhida: uma linha** (decisão desta proposta).
+
+### 4.3 Correção de lançamentos
+
+| Abordagem | Trade-off |
+|---|---|
+| **Cancelamento lógico** (status `CANCELED` + motivo + data, sem apagar) ✅ | Simples; o lançamento errado sai do saldo e dos relatórios do mês certo; o histórico fica preservado e auditado. |
+| Lançamento de estorno contrário | Fiel à contabilidade, mas na prática pessoal quase toda "exclusão" é correção de erro; gera ruído nas listas e exige regras de sinal nos relatórios. |
+
+**Escolhida: cancelamento lógico** (decisão desta proposta). Estorno real de compra (reembolso) fica para a fase de cartões.
+
+## 5. Estrutura do repositório
+
+```
+gestorpessoal/
+├── backend/                         Spring Boot
+│   └── src/main/java/tech/brunobrito/gestorpessoal/
+│       ├── auth/            cadastro, login, tokens, recuperação de senha
+│       ├── user/            dados do usuário
+│       ├── tenant/          espaços financeiros, membros, contexto do tenant
+│       ├── account/         contas financeiras e saldo
+│       ├── category/        categorias
+│       ├── transaction/     receitas, despesas, transferências
+│       ├── payable/         contas a pagar e alocações de pagamento
+│       ├── recurrence/      regras de recorrência e geração
+│       ├── installment/     parcelamentos
+│       ├── creditcard/      cartões (pós-MVP)
+│       ├── invoice/         faturas (pós-MVP)
+│       ├── loan/            empréstimos (pós-MVP)
+│       ├── importation/     importação CSV/XLSX
+│       ├── dashboard/       consultas de dashboard e agenda
+│       ├── notification/    notificações (pós-MVP)
+│       ├── subscription/    planos e assinaturas (pós-MVP)
+│       └── shared/          segurança, contexto de tenant, erros, auditoria, dinheiro, datas
+│   └── src/main/resources/db/migration/   migrações Flyway
+├── frontend/                        React + Vite
+│   └── src/
+│       ├── components/  layouts/  pages/  modules/
+│       ├── services/    hooks/    contexts/  styles/
+├── infrastructure/
+│   ├── db/              scripts de criação de papéis do banco
+│   └── docker/          Dockerfiles, docker-compose, nginx
+└── docs/
+    ├── architecture.md  database.md  business-rules.md
+    └── imagens-exemplo/ referências visuais
+```
+
+### 5.1 Organização interna de cada módulo do backend
+
+```
+<modulo>/
+├── api/             controllers REST + DTOs (records) de request/response
+├── application/     serviços de caso de uso (@Transactional), interface pública do módulo
+├── domain/          entidades, enums, regras de domínio
+└── infrastructure/  repositórios e consultas
+```
+
+**Regra de dependência:** um módulo usa outro **apenas** pelos serviços de `application/` dele. Nunca acessa repositórios ou entidades de outro módulo diretamente. `shared/` pode ser usado por todos e não depende de nenhum módulo. A forma de verificar isso automaticamente (Spring Modulith ou ArchUnit) fica a critério do implementador, mas **deve existir um teste** que falhe quando a regra for violada.
+
+## 6. Segurança
+
+### 6.1 Autenticação
+
+- **Cadastro**: nome, e-mail e senha. Numa única transação de banco cria `users`, `tenants`, `tenant_members` (OWNER) e copia as categorias padrão para o novo tenant. Verificação de e-mail fica fora do MVP.
+- **Senha**: `DelegatingPasswordEncoder` do Spring (bcrypt), mínimo de 8 caracteres.
+- **Token de acesso**: JWT assinado pelo próprio backend, validade de **15 minutos**, `sub` = id do usuário. Validado pelo `spring-boot-starter-security-oauth2-resource-server` (já no `pom.xml`). O tenant **não** vai no token. Algoritmo e gestão da chave ficam a critério do implementador; a chave vem de variável de ambiente.
+- **Refresh token**: valor aleatório opaco (256 bits), guardado no banco apenas como hash SHA-256, validade de **30 dias**, **rotacionado a cada uso**. Reuso de um token já rotacionado revoga toda a família (sinal de roubo). Enviado como cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`.
+- **No frontend**, o token de acesso fica só em memória. Ao recarregar a página, o frontend chama `/auth/refresh` para obter um novo.
+- **Logout**: revoga o refresh token atual.
+- **Recuperação de senha**: token aleatório, guardado como hash, validade de 1 hora, uso único. A resposta é idêntica exista ou não o e-mail. Ao redefinir a senha, todos os refresh tokens do usuário são revogados. O e-mail é enviado por SMTP (`spring-boot-starter-mail`) configurado por variáveis de ambiente; em desenvolvimento o link é apenas registrado no log.
+- **Limite de tentativas**: login e recuperação de senha devem ter limite por IP e por e-mail. O mecanismo fica a critério do implementador.
+- **Eventos de autenticação** (login, falha de login, redefinição de senha) vão para o log estruturado da aplicação, não para `audit_logs`.
+
+### 6.2 Contexto do tenant em cada requisição
+
+1. A requisição chega com `Authorization: Bearer <jwt>` e o header `X-Tenant-Id`.
+2. Após autenticar, um filtro confere em `tenant_members` se o usuário tem vínculo `ACTIVE` com aquele tenant e se o tenant está `ACTIVE`. Se não, responde **403**. O valor do header nunca é usado sem essa validação.
+3. O resultado vai para um `TenantContext` da requisição (tenantId, userId, papel).
+4. Endpoints que não dependem de tenant (`/auth/**`, `/me`, `/me/tenants`) não exigem o header.
+5. **Toda** transação de banco executa, antes de qualquer outro SQL:
+   ```sql
+   SELECT set_config('app.current_tenant', :tenantId, true);  -- true = vale só nesta transação
+   ```
+   O mecanismo (por exemplo, sobrescrever `doBegin` do `JpaTransactionManager`, ou um aspecto) fica a critério do implementador, desde que:
+   - o valor seja definido com escopo de transação (`is_local = true`), para nunca vazar entre conexões reaproveitadas pelo pool;
+   - `spring.jpa.open-in-view=false`;
+   - nenhum acesso ao banco aconteça fora de transação.
+6. Se o contexto não for definido, as políticas de RLS retornam **zero linhas** e recusam escritas. Esquecer de definir é seguro (falha fechada), nunca vaza.
+7. No frontend, após o login, `GET /api/v1/me/tenants`. Havendo um único tenant, ele é selecionado automaticamente. O id do tenant ativo fica em `localStorage`.
+
+### 6.3 Papéis no PostgreSQL
+
+| Papel | Uso | Permissões |
+|---|---|---|
+| `gestor_owner` | Dono do schema; usado **somente** pelo Flyway | DDL |
+| `gestor_app` | Usado pela aplicação em tempo de execução | `NOSUPERUSER NOBYPASSRLS`; DML conforme [`database.md` §5](database.md#5-permissões-do-papel-da-aplicação) |
+
+A aplicação **nunca** conecta como dono das tabelas: o dono ignora RLS (por isso também usamos `FORCE ROW LEVEL SECURITY`). A criação dos papéis é feita por script em `infrastructure/db/` (exige superusuário, portanto fora do Flyway). As permissões (`GRANT`) ficam nas migrações.
+
+**Jobs que atravessam tenants** (como a geração de recorrências) não usam papel com `BYPASSRLS`: listam os tenants ativos (tabela sem RLS) e processam cada um em sua própria transação com o contexto definido.
+
+### 6.4 Demais proteções
+
+- Identificadores UUID (v7).
+- Chaves estrangeiras compostas `(tenant_id, id)` entre tabelas do mesmo tenant ([`database.md` §1](database.md#1-convenções)).
+- Auditoria das operações financeiras ([`business-rules.md` RN-70](business-rules.md#auditoria)).
+- Backups diários com teste de restauração (§9).
+- Não armazenamos número de cartão, CVV nem dados bancários sensíveis.
+
+## 7. API REST
+
+- Prefixo: `/api/v1`.
+- JSON com nomes em camelCase.
+- **Valores monetários trafegam como string decimal** (`"1234.56"`), nunca como número de ponto flutuante. No Java, sempre `BigDecimal` com escala 2.
+- Datas no formato ISO (`2026-12-06`); instantes em ISO-8601 com fuso.
+- Erros no formato Problem Details (RFC 9457), nativo do Spring.
+- Listas paginadas com `page`, `size` e `sort`.
+- Validação de entrada com Bean Validation.
+- Documentação OpenAPI: recomendada, ferramenta a critério do implementador.
+
+## 8. Frontend
+
+- React + Vite + **TypeScript**, React Router.
+- **CSS puro**: CSS Modules por componente + tokens globais (cores, espaçamentos, tipografia) em variáveis CSS. Sem Tailwind e sem bibliotecas de componentes.
+- Gerenciamento de estado do servidor e biblioteca de gráficos: a critério do implementador (gráficos decididos na fase de dashboard).
+- Interface em pt-BR. Moeda formatada com `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`. Datas em `dd/MM/aaaa`.
+- Mobile-first e responsivo.
+- **Referência visual**: [`docs/imagens-exemplo/`](imagens-exemplo/). O painel verde "Money" é a direção para o dashboard: menu lateral, cartões de saldo/receitas/despesas, fluxo de caixa mensal em barras e lista de próximos pagamentos.
+- **PWA**: manifest + service worker cacheando apenas o *app shell* (HTML, JS, CSS, ícones). Respostas da API com dados financeiros **não** são cacheadas. Sem conexão, a aplicação mostra um aviso e bloqueia qualquer alteração.
+- Em desenvolvimento, o Vite faz proxy de `/api` para o backend (sem CORS). Em produção, frontend e API ficam na mesma origem via nginx.
+
+## 9. Infraestrutura
+
+### Desenvolvimento local
+
+- PostgreSQL 18 instalado na máquina (Docker não está instalado no momento).
+- Banco `gestorpessoal` com os papéis de §6.3, criados por `infrastructure/db/init-roles.sql`.
+- Testes de integração usam um banco de teste no PostgreSQL local. Quando houver Docker, o implementador pode migrar para Testcontainers, sem mudar os testes.
+
+### Produção (fase 7)
+
+- VPS com Docker Compose: `postgres:18`, backend (JRE 21) e nginx servindo o build do frontend e fazendo proxy de `/api`.
+- HTTPS obrigatório.
+- Backup diário com `pg_dump`, retenção de 14 dias, cópia fora da VPS e teste de restauração mensal.
+
+## 10. Fases de entrega
+
+Cada fase é uma **fatia vertical** (banco + backend + frontend + testes) e segue o ciclo: **planejar → implementar → testar → revisar → integrar**.
+
+| Fase | Entrega | Tabelas criadas |
+|---|---|---|
+| 0 — Fundação | Papéis do banco, Flyway, mecanismo de RLS e testes de isolamento, cadastro/login/refresh/logout/recuperação, criação do tenant no cadastro, esqueleto do frontend (rotas, layout, telas de auth, manifest PWA) | `users`, `tenants`, `tenant_members`, `refresh_tokens`, `password_reset_tokens`, `default_categories`, `categories`, `audit_logs` |
+| 1 — Contas e categorias | CRUD e arquivamento de contas; CRUD de categorias | `financial_accounts` |
+| 2 — Movimentações | Receitas, despesas, transferências, cancelamento, saldo por conta | `transactions` |
+| 3 — Contas a pagar | Cadastro, pagamento (parcial, juros, desconto, várias contas), atraso | `payables`, `payment_allocations` |
+| 4 — Recorrências e parcelamentos | Regras, job de geração, parcelamento em boleto/carnê | `recurrence_rules`, `installment_plans`, `installments` |
+| 5 — Dashboard e agenda | Visão geral e calendário financeiro | — |
+| 6 — Importação | Upload, mapeamento, prévia, deduplicação, confirmação | `import_batches`, `import_rows` |
+| 7 — PWA e deploy | Instalação, ajustes mobile, Docker, VPS, backups | — |
+| Pós-MVP | Cartões e faturas, empréstimos, compartilhamento, notificações, planos | `credit_cards`, `invoices`, `invoice_items`, `loan_contracts`, `plans`, `subscriptions`, `notifications` |
+
+Fluxo de trabalho:
+
+- Cada fase em uma branch própria (`fase-N-nome`), com commit a cada passo e push para o GitHub.
+- A fase só é integrada ao `main` depois de testes passando e revisão.
+- Migrações Flyway já integradas ao `main` **nunca** são editadas; mudanças entram em uma nova migração.
+- Cada fase cria só as tabelas e colunas que usa. Colunas que apontam para tabelas de fases futuras (por exemplo, `payables.invoice_id`) são adicionadas na fase que cria a tabela referenciada.
+- Detalhes de tela e de fluxo de cada fase são combinados no início da fase, antes do plano.
+
+## 11. Em aberto
+
+- **Receitas previstas / contas a receber.** O modelo atual só tem obrigações (`payables`). Salário e outras entradas futuras não aparecem na agenda nem no saldo projetado. Ainda falta decidir se isso entra no MVP.
+
+## 12. Decisões desta proposta (para revisão)
+
+Decisões tomadas ao detalhar o rascunho original. Não foram pedidas explicitamente:
+
+1. Transferência em uma linha só, com origem e destino (§4.2).
+2. Correção de lançamento por cancelamento lógico, não por lançamento de estorno (§4.3).
+3. `transaction_date` como `DATE`, e não `TIMESTAMP`: extratos só trazem a data, e o relatório mensal não muda por causa do fuso.
+4. Movimentação não pode ter data futura: o que é futuro é conta a pagar ou recorrência.
+5. Status `OVERDUE` calculado na leitura, não gravado.
+6. Juros e desconto registrados no momento do pagamento, por alocação.
+7. Categorias padrão copiadas para cada tenant no cadastro, e não compartilhadas globalmente.
+8. TypeScript no frontend.
+9. Tenant ativo enviado no header `X-Tenant-Id` e validado a cada requisição, e não embutido no token.
+10. Verificação de e-mail fora do MVP.
+11. UUID v7 gerado pelo banco (`uuidv7()`, nativo do PostgreSQL 18).
+12. Valores monetários como string no JSON.
+13. Centavos do arredondamento de parcelas ficam na 1ª parcela.
+14. Recorrências geradas com 60 dias de antecedência e com suporte a intervalo (a cada 2 meses, por exemplo).
