@@ -342,7 +342,8 @@ Conteúdo inicial (cores e ícones a critério do implementador):
 | tenant_id | UUID | não | |
 | name | VARCHAR(100) | não | |
 | account_type | VARCHAR(30) | não | `BANK`, `WALLET`, `CASH`, `CREDIT_CARD` |
-| initial_balance | NUMERIC(15,2) | não | padrão `0`; pode ser negativo |
+| initial_balance | NUMERIC(15,2) | não | padrão `0`; pode ser negativo; saldo no **início** do dia `initial_balance_date` |
+| initial_balance_date | DATE | não | padrão: data de criação da conta; ver [RN-03](business-rules.md#movimentações) |
 | currency | CHAR(3) | não | padrão `BRL`; `CHECK (currency = 'BRL')` |
 | is_active | BOOLEAN | não | padrão `true` |
 | created_at, updated_at | TIMESTAMPTZ | não | |
@@ -404,7 +405,7 @@ CHECK (transaction_type <> 'TRANSFER' OR category_id IS NULL)
 CHECK ((status = 'CANCELED') = (canceled_at IS NOT NULL))
 ```
 
-UQ `(tenant_id, id)` · UQ parcial `(tenant_id, financial_account_id, import_fingerprint) WHERE import_fingerprint IS NOT NULL`.
+UQ `(tenant_id, id)` · UQ parcial `(tenant_id, import_fingerprint) WHERE import_fingerprint IS NOT NULL` (o fingerprint já inclui a conta do extrato, que numa transferência de entrada é o destino, não a origem).
 
 Índices: `(tenant_id, transaction_date DESC)`, `(tenant_id, financial_account_id, transaction_date)`, `(tenant_id, destination_account_id) WHERE destination_account_id IS NOT NULL`, `(tenant_id, category_id)`.
 
@@ -460,7 +461,7 @@ Liga uma transação de pagamento às obrigações que ela quita. **Imutável**:
 | payable_id | UUID | não | FK composta `payables` |
 | amount | NUMERIC(15,2) | não | `> 0`; principal da obrigação quitado por esta alocação |
 | interest_amount | NUMERIC(15,2) | não | `>= 0`; padrão `0`; juros e multa pagos |
-| discount_amount | NUMERIC(15,2) | não | `>= 0`; padrão `0`; `CHECK (discount_amount <= amount)` |
+| discount_amount | NUMERIC(15,2) | não | `>= 0`; padrão `0`; `CHECK (discount_amount < amount)` — desconto de 100% não é pagamento, é cancelamento (RN-13) |
 | created_at | TIMESTAMPTZ | não | |
 
 UQ `(transaction_id, payable_id)` · índice `(tenant_id, payable_id)`.
@@ -507,12 +508,15 @@ UQ `(tenant_id, id)` · índice `(tenant_id, next_occurrence) WHERE is_active`.
 | loan_contract_id | UUID | sim | FK composta `loan_contracts`; UQ (fase de empréstimos) |
 | status | VARCHAR(30) | não | `ACTIVE`, `CANCELED`; padrão `ACTIVE` |
 | canceled_at | TIMESTAMPTZ | sim | |
+| cancel_reason | VARCHAR(255) | sim | obrigatório ao cancelar |
 | created_by | UUID | não | FK `users` |
 | created_at, updated_at | TIMESTAMPTZ | não | |
 
 UQ `(tenant_id, id)` · `CHECK (source_type <> 'MANUAL' OR category_id IS NOT NULL)` · `CHECK ((status = 'CANCELED') = (canceled_at IS NOT NULL))`.
 
 #### `installments`
+
+**Cronograma original e imutável** do parcelamento: o que foi contratado. O valor e o vencimento **vigentes** de cada parcela ficam na `payable` gerada, que pode ser editada (renegociação, mudança de data). `total_amount` do plano é a soma do cronograma original. O papel da aplicação tem apenas `SELECT` e `INSERT` nesta tabela.
 
 | Coluna | Tipo | Nulo | Regras |
 |---|---|---|---|
@@ -565,8 +569,11 @@ UQ `(tenant_id, id)` · UQ parcial `(tenant_id, financial_account_id, file_sha25
 | transaction_date | DATE | sim | valor interpretado |
 | description | VARCHAR(255) | sim | valor interpretado |
 | amount | NUMERIC(15,2) | sim | valor interpretado, sempre positivo |
-| transaction_type | VARCHAR(30) | sim | `INCOME`, `EXPENSE` |
-| category_id | UUID | sim | FK composta `categories`; sugerida ou escolhida na revisão |
+| direction | VARCHAR(10) | sim | `IN` (crédito no extrato) ou `OUT` (débito); interpretado do arquivo |
+| row_type | VARCHAR(30) | sim | `INCOME`, `EXPENSE`, `TRANSFER`, `PAYMENT`; sugerido pela direção, ajustável na revisão ([RN-52a](business-rules.md#importação)) |
+| category_id | UUID | sim | FK composta `categories`; para `INCOME`/`EXPENSE` |
+| counterpart_account_id | UUID | sim | FK composta `financial_accounts`; para `TRANSFER`: a outra conta própria |
+| payable_id | UUID | sim | FK composta `payables`; para `PAYMENT`: a obrigação quitada |
 | fingerprint | CHAR(64) | sim | |
 | status | VARCHAR(30) | não | `VALID`, `INVALID`, `DUPLICATE`, `IGNORED`, `IMPORTED` |
 | errors | JSONB | sim | lista de mensagens de validação |
@@ -574,6 +581,15 @@ UQ `(tenant_id, id)` · UQ parcial `(tenant_id, financial_account_id, file_sha25
 | created_at, updated_at | TIMESTAMPTZ | não | |
 
 UQ `(tenant_id, id)` · UQ `(import_batch_id, row_number)`.
+
+```sql
+CHECK (row_type IS NULL OR direction IS NOT NULL)
+CHECK (row_type IS DISTINCT FROM 'INCOME'   OR direction = 'IN')
+CHECK (row_type NOT IN ('EXPENSE', 'PAYMENT') OR row_type IS NULL OR direction = 'OUT')
+CHECK ((row_type = 'TRANSFER') = (counterpart_account_id IS NOT NULL))
+CHECK ((row_type = 'PAYMENT')  = (payable_id IS NOT NULL))
+CHECK (row_type NOT IN ('TRANSFER', 'PAYMENT') OR row_type IS NULL OR category_id IS NULL)
+```
 
 ### 3.7 Auditoria (fase 0)
 
@@ -713,7 +729,7 @@ Toda view criada sobre tabelas com RLS **deve** usar `WITH (security_invoker = t
 | Tabelas | `gestor_app` pode |
 |---|---|
 | `default_categories`, `plans` | SELECT |
-| `audit_logs`, `payment_allocations` | SELECT, INSERT |
+| `audit_logs`, `payment_allocations`, `installments` | SELECT, INSERT |
 | `refresh_tokens`, `password_reset_tokens` | SELECT, INSERT, UPDATE, DELETE (limpeza de expirados) |
 | `financial_accounts`, `categories` | SELECT, INSERT, UPDATE, DELETE (FKs bloqueiam a exclusão de registros em uso) |
 | Todas as demais | SELECT, INSERT, UPDATE |
@@ -724,7 +740,8 @@ Concedidas nas migrações, com `ALTER DEFAULT PRIVILEGES` na primeira migraçã
 
 | Valor | Fórmula |
 |---|---|
-| Saldo da conta | `initial_balance` + Σ INCOME na conta − Σ EXPENSE na conta − Σ TRANSFER saindo + Σ TRANSFER entrando, considerando só transações `POSTED` |
+| Saldo atual da conta | `initial_balance` + Σ efeitos das transações `POSTED` com `transaction_date >= initial_balance_date` (efeito: INCOME +, EXPENSE −, TRANSFER − na origem e + no destino) |
+| Saldo ao fim de um dia D anterior a `initial_balance_date` | `initial_balance` − Σ efeitos das transações `POSTED` com `D < transaction_date < initial_balance_date` |
 | Valor pago de uma obrigação | Σ `payment_allocations.amount` cujas transações estão `POSTED` |
 | Saldo devedor de uma obrigação | `payables.amount` − valor pago (zero se `CANCELED`) |
 | Situação efetiva da obrigação | ver [RN-12](business-rules.md#contas-a-pagar) |

@@ -169,10 +169,12 @@ gestorpessoal/
 2. Após autenticar, um filtro confere em `tenant_members` se o usuário tem vínculo `ACTIVE` com aquele tenant e se o tenant está `ACTIVE`. Se não, responde **403**. O valor do header nunca é usado sem essa validação.
 3. O resultado vai para um `TenantContext` da requisição (tenantId, userId, papel).
 4. Endpoints que não dependem de tenant (`/auth/**`, `/me`, `/me/tenants`) não exigem o header.
-5. **Toda** transação de banco executa, antes de qualquer outro SQL:
+5. **Toda** transação de banco que acessa tabelas com RLS executa, antes do primeiro acesso a elas:
    ```sql
    SELECT set_config('app.current_tenant', :tenantId, true);  -- true = vale só nesta transação
    ```
+   Transações que só tocam tabelas sem RLS (autenticação, filtro de vínculo, listagem de tenants pelo job) não definem contexto. No **cadastro** (RN-60), a ordem dentro da mesma transação é: inserir usuário e tenant → obter o id do tenant → `set_config` → copiar as categorias.
+
    O mecanismo (por exemplo, sobrescrever `doBegin` do `JpaTransactionManager`, ou um aspecto) fica a critério do implementador, desde que:
    - o valor seja definido com escopo de transação (`is_local = true`), para nunca vazar entre conexões reaproveitadas pelo pool;
    - `spring.jpa.open-in-view=false`;
@@ -257,11 +259,26 @@ Fluxo de trabalho:
 - A fase só é integrada ao `main` depois de testes passando e revisão.
 - Migrações Flyway já integradas ao `main` **nunca** são editadas; mudanças entram em uma nova migração.
 - Cada fase cria só as tabelas e colunas que usa. Colunas que apontam para tabelas de fases futuras (por exemplo, `payables.invoice_id`) são adicionadas na fase que cria a tabela referenciada.
-- Detalhes de tela e de fluxo de cada fase são combinados no início da fase, antes do plano.
+- **Cada fase começa com um alinhamento** que define telas, fluxos e endpoints da fase. O resultado é registrado nestes documentos e aprovado pelo usuário antes do plano. O implementador não aprova as próprias mudanças nos documentos.
+
+### 10.1 Endpoints da fase 0
+
+| Método e rota | Função |
+|---|---|
+| `POST /api/v1/auth/register` | Cadastro (RN-60); devolve token de acesso e define o cookie de refresh |
+| `POST /api/v1/auth/login` | Login; idem |
+| `POST /api/v1/auth/refresh` | Troca o refresh token (cookie) por um novo token de acesso, rotacionando o refresh |
+| `POST /api/v1/auth/logout` | Revoga o refresh token atual e apaga o cookie |
+| `POST /api/v1/auth/password/forgot` | Solicita a recuperação de senha (resposta sempre igual) |
+| `POST /api/v1/auth/password/reset` | Redefine a senha com o token recebido por e-mail |
+| `GET /api/v1/me` | Dados do usuário autenticado |
+| `GET /api/v1/me/tenants` | Tenants em que o usuário tem vínculo ativo, com o papel |
+| `GET /api/v1/categories` | Lista as categorias do tenant ativo. É a primeira rota com `X-Tenant-Id` e serve para provar o isolamento de ponta a ponta |
 
 ## 11. Em aberto
 
-- **Receitas previstas / contas a receber.** O modelo atual só tem obrigações (`payables`). Salário e outras entradas futuras não aparecem na agenda nem no saldo projetado. Ainda falta decidir se isso entra no MVP.
+- **Receitas previstas / contas a receber.** O modelo atual só tem obrigações (`payables`). Salário e outras entradas futuras não aparecem na agenda nem no saldo projetado. Ainda falta decidir se isso entra no MVP. Afeta as tabelas da fase 3, que não podem ser reescritas depois de integradas.
+- **Cartão de crédito no MVP.** Sem o módulo de cartões, o gasto no cartão só aparece quando a fatura é paga, como uma única despesa sem as categorias das compras. O documento original deixou em aberto antecipar o cadastro básico de cartões e faturas.
 
 ## 12. Decisões desta proposta (para revisão)
 
@@ -281,3 +298,9 @@ Decisões tomadas ao detalhar o rascunho original. Não foram pedidas explicitam
 12. Valores monetários como string no JSON.
 13. Centavos do arredondamento de parcelas ficam na 1ª parcela.
 14. Recorrências geradas com 60 dias de antecedência e com suporte a intervalo (a cada 2 meses, por exemplo).
+15. Saldo inicial com data de referência: o usuário informa "meu saldo era X em tal data". Movimentações anteriores a essa data viram histórico e não alteram o saldo atual. Assim é possível importar meses passados sem distorcer o saldo (RN-03).
+16. Conta só pode ser arquivada com saldo zero, para o dinheiro não sumir dos totais (RN-01).
+17. Recorrência criada com data de início no passado não gera as ocorrências passadas. A primeira gerada é a primeira a partir do dia da criação (RN-20).
+18. Frequência, intervalo e data de início de uma recorrência não mudam depois de criada. Para mudar a agenda, encerra-se a regra e cria-se outra (RN-25).
+19. `installments` guarda o cronograma original e imutável; a obrigação (`payables`) guarda o valor e o vencimento vigentes, que podem ser renegociados (RN-30).
+20. Na importação, cada linha pode virar receita, despesa, transferência entre contas próprias ou pagamento de uma conta a pagar já cadastrada. Isso evita contar o gasto duas vezes (RN-52a).
