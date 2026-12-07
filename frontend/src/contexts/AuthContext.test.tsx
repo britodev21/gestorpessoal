@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi, json, sessionResponse } from '../test/fakeApi'
@@ -95,11 +95,12 @@ describe('AuthContext', () => {
     expect(await screen.findByText('unavailable')).toBeInTheDocument()
 
     networkUp = true
-    act(() => {
+    // O listener de 'online' é registrado num efeito que roda depois da renderização; sob carga, o
+    // primeiro evento pode sair antes dele. Repetir o evento até a sessão voltar evita essa corrida.
+    await waitFor(() => {
       window.dispatchEvent(new Event('online'))
+      expect(screen.getByText('authenticated')).toBeInTheDocument()
     })
-
-    expect(await screen.findByText('authenticated')).toBeInTheDocument()
   })
 
   it('keeps the session when logout fails', async () => {
