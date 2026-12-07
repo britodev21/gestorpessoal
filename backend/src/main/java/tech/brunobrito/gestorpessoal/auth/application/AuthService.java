@@ -1,0 +1,68 @@
+package tech.brunobrito.gestorpessoal.auth.application;
+
+import java.time.Duration;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tech.brunobrito.gestorpessoal.shared.ratelimit.RateLimiter;
+import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
+import tech.brunobrito.gestorpessoal.user.application.UserCredentials;
+import tech.brunobrito.gestorpessoal.user.application.UserService;
+import tech.brunobrito.gestorpessoal.user.application.UserView;
+
+/** Cadastro e login. Ver docs/architecture.md §6.1 e RN-60, RN-63. */
+@Service
+public class AuthService {
+
+    private static final Duration LOGIN_WINDOW = Duration.ofMinutes(15);
+    private static final int LOGIN_MAX_PER_IP = 20;
+    private static final int LOGIN_MAX_PER_EMAIL = 10;
+
+    private final UserService userService;
+    private final TenantService tenantService;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtTokenService jwtTokenService;
+    private final RefreshTokenService refreshTokenService;
+    private final RateLimiter rateLimiter;
+    /** Hash usado quando o e-mail não existe, para o tempo de resposta não revelar isso. */
+    private final String dummyPasswordHash;
+
+    public AuthService(UserService userService, TenantService tenantService, PasswordEncoder passwordEncoder,
+                       JwtTokenService jwtTokenService, RefreshTokenService refreshTokenService, RateLimiter rateLimiter) {
+        this.userService = userService;
+        this.tenantService = tenantService;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtTokenService = jwtTokenService;
+        this.refreshTokenService = refreshTokenService;
+        this.rateLimiter = rateLimiter;
+        this.dummyPasswordHash = passwordEncoder.encode("senha-que-nunca-confere");
+    }
+
+    @Transactional
+    public AuthResult register(String name, String email, String password, String userAgent) {
+        PasswordPolicy.validate(password);
+        UserView user = userService.createUser(name.trim(), EmailNormalizer.normalize(email), passwordEncoder.encode(password));
+        tenantService.createPersonalTenant(user.id(), user.name());
+        return issueTokens(user, userAgent);
+    }
+
+    @Transactional
+    public AuthResult login(String email, String password, String clientIp, String userAgent) {
+        String normalizedEmail = EmailNormalizer.normalize(email);
+        rateLimiter.check("login:ip:" + clientIp, LOGIN_MAX_PER_IP, LOGIN_WINDOW);
+        rateLimiter.check("login:email:" + normalizedEmail, LOGIN_MAX_PER_EMAIL, LOGIN_WINDOW);
+
+        UserCredentials credentials = userService.findCredentialsByEmail(normalizedEmail).orElse(null);
+        String hashToCheck = credentials == null ? dummyPasswordHash : credentials.passwordHash();
+        boolean passwordMatches = passwordEncoder.matches(password, hashToCheck);
+        if (credentials == null || !passwordMatches || !credentials.active()) {
+            throw new InvalidCredentialsException();
+        }
+        userService.recordLogin(credentials.id());
+        return issueTokens(new UserView(credentials.id(), credentials.name(), credentials.email()), userAgent);
+    }
+
+    private AuthResult issueTokens(UserView user, String userAgent) {
+        return new AuthResult(user, jwtTokenService.issue(user.id()), refreshTokenService.issueNew(user.id(), userAgent));
+    }
+}

@@ -2,7 +2,13 @@ package tech.brunobrito.gestorpessoal.support;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -11,9 +17,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.transaction.support.TransactionTemplate;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 
@@ -38,6 +48,16 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected MutableClock clock;
+
+    @Autowired
+    protected JsonMapper jsonMapper;
+
+    public static final String PASSWORD = "segredo123";
+
+    /** Usuário cadastrado pela API, com os tokens devolvidos no cadastro. */
+    public record RegisteredUser(UUID id, String name, String email, String password, String accessToken,
+                                 String refreshToken) {
+    }
 
     @AfterEach
     void resetClock() {
@@ -88,5 +108,46 @@ public abstract class IntegrationTest {
 
     protected long countCategoriesWithoutContext() {
         return tx.execute(status -> jdbc.queryForObject("select count(*) from categories", Long.class));
+    }
+
+    /**
+     * POST com corpo JSON. Cada requisição sai de um IP aleatório, para que o limite de tentativas
+     * por IP (compartilhado por todo o contexto de teste) não interfira entre testes.
+     */
+    protected MvcTestResult postJson(String uri, Object body) {
+        return mvc.post().uri(uri)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(body))
+                .with(request -> {
+                    request.setRemoteAddr(randomIp());
+                    return request;
+                })
+                .exchange();
+    }
+
+    protected static String randomIp() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return "10." + random.nextInt(256) + "." + random.nextInt(256) + "." + random.nextInt(1, 255);
+    }
+
+    protected static String body(MvcTestResult result) {
+        try {
+            return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        } catch (java.io.UnsupportedEncodingException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    protected static <T> T json(MvcTestResult result, String path) {
+        return JsonPath.read(body(result), path);
+    }
+
+    /** Cadastra um usuário pela API com e-mail único e a senha {@link #PASSWORD}. */
+    protected RegisteredUser registerUser(String name) {
+        String email = "user+" + UUID.randomUUID() + "@x.com";
+        MvcTestResult result = postJson("/api/v1/auth/register", Map.of("name", name, "email", email, "password", PASSWORD));
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        return new RegisteredUser(UUID.fromString(json(result, "$.user.id")), name, email, PASSWORD,
+                json(result, "$.accessToken"), result.getResponse().getCookie("refresh_token").getValue());
     }
 }

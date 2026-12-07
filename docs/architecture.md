@@ -167,13 +167,13 @@ gestorpessoal/
 ### 6.1 Autenticação
 
 - **Cadastro**: nome, e-mail e senha. Numa única transação de banco cria `users`, `tenants`, `tenant_members` (OWNER) e copia as categorias padrão para o novo tenant. Verificação de e-mail fica fora do MVP.
-- **Senha**: `DelegatingPasswordEncoder` do Spring (bcrypt), mínimo de 8 caracteres.
+- **Senha**: `DelegatingPasswordEncoder` do Spring (bcrypt), mínimo de 8 caracteres e máximo de 72 bytes em UTF-8 (limite do bcrypt; senha mais longa é recusada com 400, nunca truncada).
 - **Token de acesso**: JWT assinado pelo próprio backend, validade de **15 minutos**, `sub` = id do usuário. Validado pelo `spring-boot-starter-security-oauth2-resource-server` (já no `pom.xml`). O tenant **não** vai no token. Algoritmo e gestão da chave ficam a critério do implementador; a chave vem de variável de ambiente.
 - **Refresh token**: valor aleatório opaco (256 bits), guardado no banco apenas como hash SHA-256, validade de **30 dias**, **rotacionado a cada uso**. Reuso de um token já rotacionado revoga toda a família (sinal de roubo). Exceção: reuso de um token rotacionado há menos de **30 segundos** é tratado como corrida entre abas. A resposta é 401, mas a família não é revogada, e o frontend tenta de novo uma vez com o cookie novo. Enviado como cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`.
 - **No frontend**, o token de acesso fica só em memória. Ao recarregar a página, o frontend chama `/auth/refresh` para obter um novo.
 - **Logout**: revoga o refresh token atual.
 - **Recuperação de senha**: token aleatório, guardado como hash, validade de 1 hora, uso único. A resposta é idêntica exista ou não o e-mail. Ao redefinir a senha, todos os refresh tokens do usuário são revogados. O e-mail é enviado por SMTP (`spring-boot-starter-mail`) configurado por variáveis de ambiente; em desenvolvimento o link é apenas registrado no log.
-- **Limite de tentativas**: login e recuperação de senha devem ter limite por IP e por e-mail. O mecanismo fica a critério do implementador.
+- **Limite de tentativas** (em memória, por instância, janela fixa): login, 20 por IP e 10 por e-mail a cada 15 minutos; recuperação de senha, 10 por IP e 3 por e-mail por hora. Acima do limite, 429 com `Retry-After`, exceto na recuperação por e-mail, em que o excesso é ignorado em silêncio para não revelar se o e-mail existe.
 - **Eventos de autenticação** (login, falha de login, redefinição de senha) vão para o log estruturado da aplicação, não para `audit_logs`.
 
 ### 6.2 Contexto do tenant em cada requisição
