@@ -16,6 +16,11 @@ export interface RequestOptions extends RequestInit {
   tenant?: boolean
   /** Em 401, tenta renovar a sessão e repetir uma vez. Falso nas rotas de autenticação. */
   retryOnUnauthorized?: boolean
+  /**
+   * Envia o token de acesso. Falso nas rotas de autenticação, cuja credencial é o cookie: um token
+   * expirado ali faria o backend recusar o refresh e o logout.
+   */
+  authenticated?: boolean
 }
 
 export interface ApiClient {
@@ -26,9 +31,9 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
   const fetchImpl: typeof fetch = deps.fetchImpl ?? ((input, init) => fetch(input, init))
 
   function send(path: string, options: RequestOptions, accessToken: string | null): Promise<Response> {
-    const { tenant = false, retryOnUnauthorized: _retry, headers, ...init } = options
+    const { tenant = false, retryOnUnauthorized: _retry, authenticated = true, headers, ...init } = options
     const finalHeaders = new Headers(headers)
-    if (accessToken) {
+    if (authenticated && accessToken) {
       finalHeaders.set('Authorization', `Bearer ${accessToken}`)
     }
     if (tenant) {

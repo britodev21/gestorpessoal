@@ -18,6 +18,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -43,10 +45,24 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**", "/actuator/health", "/error").permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .bearerTokenResolver(ignoringAuthRoutes())
+                        .jwt(Customizer.withDefaults()))
                 .addFilterAfter(new TenantContextFilter(tenantAccessVerifier, exceptionResolver),
                         BearerTokenAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * Nas rotas de autenticação o header Authorization é ignorado: a credencial delas é o cookie de
+     * refresh. Sem isso, um token de acesso expirado enviado junto faria o filtro do resource server
+     * responder 401 antes do controller, mesmo com permitAll, e o refresh e o logout falhariam.
+     */
+    static BearerTokenResolver ignoringAuthRoutes() {
+        DefaultBearerTokenResolver standard = new DefaultBearerTokenResolver();
+        return request -> request.getRequestURI().startsWith(request.getContextPath() + "/api/v1/auth/")
+                ? null
+                : standard.resolve(request);
     }
 
     @Bean

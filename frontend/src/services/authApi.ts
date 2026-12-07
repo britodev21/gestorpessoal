@@ -6,6 +6,7 @@ function post(body?: unknown): RequestOptions {
     method: 'POST',
     body: body === undefined ? undefined : JSON.stringify(body),
     retryOnUnauthorized: false,
+    authenticated: false,
   }
 }
 
