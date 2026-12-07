@@ -47,6 +47,12 @@ public class UserService {
                 .orElseThrow(() -> new IllegalStateException("Usuário inexistente: " + id));
     }
 
+    /** Usuário ativo com este id; vazio se não existir ou estiver bloqueado. */
+    @Transactional(readOnly = true)
+    public Optional<UserView> findActiveUser(UUID id) {
+        return repository.findById(id).filter(User::isActive).map(UserService::toView);
+    }
+
     @Transactional
     public void updatePasswordHash(UUID userId, String passwordHash) {
         repository.findById(userId).orElseThrow(() -> new IllegalStateException("Usuário inexistente: " + userId))

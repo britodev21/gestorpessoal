@@ -62,6 +62,26 @@ public class AuthService {
         return issueTokens(new UserView(credentials.id(), credentials.name(), credentials.email()), userAgent);
     }
 
+    /**
+     * Troca o refresh token por uma sessão nova. Se o usuário foi bloqueado, revoga todas as
+     * sessões dele. A revogação precisa ser gravada mesmo com a exceção, por isso {@code noRollbackFor}.
+     */
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+    public AuthResult refresh(String rawRefreshToken, String userAgent) {
+        RotationResult rotation = refreshTokenService.rotate(rawRefreshToken, userAgent);
+        UserView user = userService.findActiveUser(rotation.userId()).orElse(null);
+        if (user == null) {
+            refreshTokenService.revokeAllForUser(rotation.userId());
+            throw new InvalidRefreshTokenException();
+        }
+        return new AuthResult(user, jwtTokenService.issue(user.id()), rotation.next());
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        refreshTokenService.revoke(rawRefreshToken);
+    }
+
     private AuthResult issueTokens(UserView user, String userAgent) {
         return new AuthResult(user, jwtTokenService.issue(user.id()), refreshTokenService.issueNew(user.id(), userAgent));
     }
