@@ -1,4 +1,5 @@
 import type { ApiClient, RequestOptions } from './apiClient'
+import { deviceTimeZone } from './dates'
 import type { AuthResponse, TenantMembership, UserView } from './types'
 
 function post(body?: unknown): RequestOptions {
@@ -13,7 +14,7 @@ function post(body?: unknown): RequestOptions {
 export function createAuthApi(client: ApiClient) {
   return {
     register: (name: string, email: string, password: string) =>
-      client.request<AuthResponse>('/auth/register', post({ name, email, password })),
+      client.request<AuthResponse>('/auth/register', post({ name, email, password, timezone: deviceTimeZone() })),
     login: (email: string, password: string) =>
       client.request<AuthResponse>('/auth/login', post({ email, password })),
     refresh: () => client.request<AuthResponse>('/auth/refresh', post()),

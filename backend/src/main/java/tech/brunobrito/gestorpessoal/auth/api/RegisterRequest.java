@@ -13,7 +13,9 @@ public record RegisterRequest(
         @Size(max = 254, message = "E-mail longo demais.")
         String email,
         @NotBlank(message = "Informe a senha.")
-        String password) {
+        String password,
+        // Fuso do aparelho (IANA, ex.: "America/Campo_Grande"); opcional. Inválido vira o padrão (RN-60).
+        String timezone) {
 
     /** Espaços nas pontas do e-mail são removidos antes da validação (RN-63). */
     public RegisterRequest {

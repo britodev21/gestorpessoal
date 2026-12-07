@@ -3,6 +3,7 @@ package tech.brunobrito.gestorpessoal.auth.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.servlet.http.Cookie;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,35 @@ class RegisterAndLoginTest extends IntegrationTest {
         assertThat(member).containsEntry("role", "OWNER").containsEntry("status", "ACTIVE")
                 .containsEntry("name", "Finanças de Ana");
         assertThat(namesIn((UUID) member.get("tenant_id"))).hasSize(14);
+    }
+
+    /** Cadastra com o fuso informado (ou sem ele, se nulo) e devolve o fuso do espaço criado. */
+    private String timezoneAfterRegistering(String timezone) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", "Ana Souza");
+        body.put("email", "ana+" + UUID.randomUUID() + "@x.com");
+        body.put("password", "segredo123");
+        if (timezone != null) {
+            body.put("timezone", timezone);
+        }
+        MvcTestResult result = postJson(REGISTER, body);
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        UUID userId = UUID.fromString(json(result, "$.user.id"));
+        return jdbc.queryForObject("""
+                select t.timezone from tenant_members tm join tenants t on t.id = tm.tenant_id
+                where tm.user_id = ?""", String.class, userId);
+    }
+
+    @Test
+    void tenantUsesTheDeviceTimezone() {
+        assertThat(timezoneAfterRegistering("America/Manaus")).isEqualTo("America/Manaus");
+    }
+
+    @Test
+    void unknownOrMissingTimezoneFallsBackToCampoGrande() {
+        assertThat(timezoneAfterRegistering("Marte/Olympus")).isEqualTo("America/Campo_Grande");
+        assertThat(timezoneAfterRegistering("+03:00")).isEqualTo("America/Campo_Grande");
+        assertThat(timezoneAfterRegistering(null)).isEqualTo("America/Campo_Grande");
     }
 
     @Test

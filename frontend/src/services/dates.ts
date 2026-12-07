@@ -17,6 +17,18 @@ export function todayIn(timeZone: string = DEFAULT_TIMEZONE): string {
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
+/**
+ * O fuso do aparelho (IANA), que o sistema acerta sozinho pela rede ou pela localização. Vai no
+ * cadastro para o espaço novo nascer nesse fuso (RN-60); o backend usa o padrão se não reconhecer.
+ */
+export function deviceTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** O mês atual no fuso do espaço, no formato aaaa-mm. */
 export function currentMonthIn(timeZone?: string): string {
   return todayIn(timeZone).slice(0, 7)

@@ -47,12 +47,13 @@ public class TenantService implements TenantAccessVerifier {
     }
 
     /**
-     * Cria o espaço financeiro pessoal do usuário: tenant "Finanças de {primeiro nome}", vínculo
-     * OWNER e cópia das categorias padrão (RN-60). Roda dentro da transação do cadastro.
+     * Cria o espaço financeiro pessoal do usuário: tenant "Finanças de {primeiro nome}" no fuso do
+     * aparelho ({@code timezone}; desconhecido ou ausente → padrão), vínculo OWNER e cópia das categorias
+     * padrão (RN-60). Roda dentro da transação do cadastro.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public TenantSummary createPersonalTenant(UUID ownerUserId, String ownerName) {
-        Tenant tenant = tenantRepository.save(Tenant.create(personalTenantName(ownerName)));
+    public TenantSummary createPersonalTenant(UUID ownerUserId, String ownerName, String timezone) {
+        Tenant tenant = tenantRepository.save(Tenant.create(personalTenantName(ownerName), timezone));
         memberRepository.save(TenantMember.owner(tenant.getId(), ownerUserId));
         tenantRepository.flush();
         tenantDatabaseContext.applyToCurrentTransaction(tenant.getId());

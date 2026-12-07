@@ -31,7 +31,8 @@ public class AuthController {
 
     @PostMapping("/register")
     ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
-        AuthResult result = authService.register(request.name(), request.email(), request.password(), userAgent(http));
+        AuthResult result = authService.register(request.name(), request.email(), request.password(),
+                request.timezone(), userAgent(http));
         return withSession(HttpStatus.CREATED, result);
     }
 

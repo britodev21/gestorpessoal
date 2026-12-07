@@ -40,10 +40,10 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResult register(String name, String email, String password, String userAgent) {
+    public AuthResult register(String name, String email, String password, String timezone, String userAgent) {
         PasswordPolicy.validate(password);
         UserView user = userService.createUser(name.trim(), EmailNormalizer.normalize(email), passwordEncoder.encode(password));
-        tenantService.createPersonalTenant(user.id(), user.name());
+        tenantService.createPersonalTenant(user.id(), user.name(), timezone);
         AuthEvents.registered(user.id());
         return issueTokens(user, userAgent);
     }

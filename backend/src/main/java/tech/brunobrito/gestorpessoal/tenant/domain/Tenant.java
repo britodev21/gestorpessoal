@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -18,6 +19,8 @@ import org.hibernate.annotations.UuidGenerator;
 public class Tenant {
 
     public static final String DEFAULT_TIMEZONE = "America/Campo_Grande";
+    /** Tamanho da coluna {@code tenants.timezone}. */
+    private static final int MAX_TIMEZONE_LENGTH = 50;
 
     @Id
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
@@ -44,12 +47,26 @@ public class Tenant {
     protected Tenant() {
     }
 
-    public static Tenant create(String name) {
+    /** Cria o tenant no fuso pedido, se for um fuso válido (ver {@link #resolveTimezone}). */
+    public static Tenant create(String name, String requestedTimezone) {
         Tenant tenant = new Tenant();
         tenant.name = name;
         tenant.status = TenantStatus.ACTIVE;
-        tenant.timezone = DEFAULT_TIMEZONE;
+        tenant.timezone = resolveTimezone(requestedTimezone);
         return tenant;
+    }
+
+    /**
+     * O fuso pedido (o do aparelho de quem se cadastra), se for um nome da base IANA que o Java conhece e
+     * couber na coluna; senão, o padrão {@value #DEFAULT_TIMEZONE}. Deslocamentos fixos como "+03:00"
+     * não valem: não acompanham horário de verão.
+     */
+    public static String resolveTimezone(String requested) {
+        if (requested == null || requested.length() > MAX_TIMEZONE_LENGTH
+                || !ZoneId.getAvailableZoneIds().contains(requested)) {
+            return DEFAULT_TIMEZONE;
+        }
+        return requested;
     }
 
     public boolean isActive() {

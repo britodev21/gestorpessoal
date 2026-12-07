@@ -270,7 +270,7 @@ erDiagram
 | id | UUID | não | PK |
 | name | VARCHAR(100) | não | |
 | status | VARCHAR(30) | não | `ACTIVE`, `SUSPENDED`, `CLOSED`; padrão `ACTIVE` |
-| timezone | VARCHAR(50) | não | padrão `America/Campo_Grande` (até a fase 1, `America/Sao_Paulo`); define o "hoje" do tenant |
+| timezone | VARCHAR(50) | não | fuso do aparelho no cadastro (RN-60); padrão `America/Campo_Grande` (até a fase 1, `America/Sao_Paulo`); define o "hoje" do tenant |
 | created_at, updated_at | TIMESTAMPTZ | não | |
 
 #### `tenant_members`

@@ -280,7 +280,7 @@ Fluxo de trabalho:
 
 | Método e rota | Função |
 |---|---|
-| `POST /api/v1/auth/register` | Cadastro (RN-60); devolve token de acesso e define o cookie de refresh |
+| `POST /api/v1/auth/register` | Cadastro (RN-60); devolve token de acesso e define o cookie de refresh. Desde a fase 2, o corpo aceita `timezone` (fuso IANA do aparelho), que vira o fuso do espaço criado |
 | `POST /api/v1/auth/login` | Login; idem |
 | `POST /api/v1/auth/refresh` | Troca o refresh token (cookie) por um novo token de acesso, rotacionando o refresh |
 | `POST /api/v1/auth/logout` | Revoga o refresh token atual e apaga o cookie |
@@ -339,7 +339,7 @@ Erros: id inexistente ou de outro tenant → 404 (RN-62); nome repetido → 409 
 
 ### 10.3 Fase 2 — Movimentações (alinhada em 2026-12-07)
 
-**Banco:** migração com a tabela `transactions` como em `database.md` §3.4, sem a coluna `import_fingerprint` (fase 7). Outra migração muda o fuso padrão dos espaços para `America/Campo_Grande` (UTC-4), decisão do usuário em 2026-12-07, e passa os espaços existentes que estavam no padrão antigo (`America/Sao_Paulo`) para o novo. Ainda não há espaços em produção.
+**Banco:** migração com a tabela `transactions` como em `database.md` §3.4, sem a coluna `import_fingerprint` (fase 7). Outra migração muda o fuso padrão dos espaços para `America/Campo_Grande` (UTC-4), decisão do usuário em 2026-12-07, e passa os espaços existentes que estavam no padrão antigo (`America/Sao_Paulo`) para o novo. Ainda não há espaços em produção. Também a pedido do usuário, o cadastro passa a criar o espaço no fuso do aparelho (RN-60); o padrão só vale quando o fuso não vem ou não é reconhecido.
 
 **Telas**
 
@@ -446,3 +446,4 @@ Decisões do alinhamento da fase 2 (2026-12-07), propostas pelo implementador e 
 43. Atalhos "Nova despesa", "Nova receita" e "Transferir" na visão geral, e "Ver movimentações" na conta, enquanto o dashboard (fase 6) não chega.
 44. Lançar numa conta enquanto ela é arquivada: as duas operações esperam a vez, para a conta nunca ficar arquivada com saldo.
 45. O banco também exige autor e motivo em toda movimentação cancelada (`database.md` §3.4), além da data já exigida.
+46. Detecção do fuso (pedido do usuário: "detectar o fuso pelo wifi"): o navegador não lê o Wi-Fi, mas informa sem pedir permissão o fuso que o sistema do aparelho já acerta pela rede ou pela localização. É esse fuso que vai no cadastro. Só valem nomes da base IANA; deslocamentos fixos como "+03:00" são recusados porque não acompanham horário de verão. Pedir a localização (GPS) e consultar um serviço de fusos foi descartado: exige permissão e um serviço externo para chegar ao mesmo resultado. Mudar o fuso de um espaço já criado fica para uma tela de configurações futura.

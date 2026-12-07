@@ -50,7 +50,7 @@ Status: **proposta para aprovação** — 2026-12-06
 
 ## Acesso e multitenancy
 
-- **RN-60** — Todo cadastro cria, na mesma transação de banco: o usuário, um tenant chamado "Finanças de {primeiro nome}", o vínculo `OWNER` e a cópia de `default_categories` para `categories` do novo tenant.
+- **RN-60** — Todo cadastro cria, na mesma transação de banco: o usuário, um tenant chamado "Finanças de {primeiro nome}", o vínculo `OWNER` e a cópia de `default_categories` para `categories` do novo tenant. O tenant nasce no fuso do aparelho de quem se cadastra, que o navegador informa (o sistema do aparelho o acerta pela rede ou pela localização). Um fuso ausente ou desconhecido vira o padrão `America/Campo_Grande`.
 - **RN-61** — Um usuário só acessa um tenant com vínculo `ACTIVE` em `tenant_members` e tenant `ACTIVE`. O tenant ativo vem do header `X-Tenant-Id` e é validado em toda requisição; caso contrário, 403.
 - **RN-62** — Todo registro referenciado por outro pertence ao mesmo tenant (FK composta + RLS). Um id de outro tenant se comporta como inexistente (404), nunca como "sem permissão", para não revelar que existe.
 - **RN-63** — O e-mail é único na plataforma, sem diferenciar maiúsculas e minúsculas (gravado em minúsculas).

@@ -28,6 +28,17 @@ describe('authApi', () => {
     expect(authorizationOf(fetchImpl)).toBeNull()
   })
 
+  // O espaço criado no cadastro nasce no fuso do aparelho (RN-60), que o sistema acerta pela rede.
+  it('sends the device time zone when registering', async () => {
+    const { authApi, fetchImpl } = setup()
+
+    await authApi.register('Ana', 'ana@x.com', 'segredo123').catch(() => undefined)
+
+    const body = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))
+    expect(body.timezone).toBeTruthy()
+    expect(body.timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  })
+
   it('does not send the access token when logging out', async () => {
     const { authApi, fetchImpl } = setup()
 
