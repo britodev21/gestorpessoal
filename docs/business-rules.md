@@ -57,8 +57,8 @@ Status: **proposta para aprovação** — 2026-12-06
 
 ## Contas e categorias
 
-- **RN-01** — Uma conta só pode ser excluída enquanto nada a referencia (movimentações, lançamentos previstos, regras, cartões, importações). Depois disso, só pode ser arquivada (`is_active = false`), e **só com saldo atual zero**, para que o dinheiro não suma dos totais. Conta arquivada não aparece nas listas de seleção, não recebe movimentações novas e continua nos relatórios e no histórico. Pode ser reativada.
-- **RN-02** — Categorias seguem a mesma regra de exclusão e arquivamento. O tipo (`INCOME`/`EXPENSE`) de uma categoria em uso não pode ser alterado.
+- **RN-01** — Uma conta só pode ser excluída enquanto nada a referencia (movimentações, lançamentos previstos, regras, cartões, importações). Depois disso, só pode ser arquivada (`is_active = false`), e **só com saldo atual zero**, para que o dinheiro não suma dos totais. Conta arquivada não aparece nas listas de seleção, não recebe movimentações novas, não pode ser editada e continua nos relatórios e no histórico. Pode ser reativada.
+- **RN-02** — Categorias seguem a mesma regra de exclusão e arquivamento, sem a condição de saldo. O tipo (`INCOME`/`EXPENSE`) de uma categoria em uso não pode ser alterado.
 
 ## Movimentações
 
@@ -67,6 +67,7 @@ Status: **proposta para aprovação** — 2026-12-06
   - **Saldo atual** = saldo inicial + efeitos das movimentações com data ≥ `initial_balance_date`.
   - Movimentações anteriores a `initial_balance_date` são **histórico**: já estão contidas no saldo informado e não alteram o saldo atual. Servem para relatórios e para calcular o saldo em datas passadas.
   - Assim, quem informa "hoje tenho R$ 2.000" e depois importa os 3 meses anteriores continua com o saldo atual correto.
+  - A data do saldo inicial não pode estar no futuro (no fuso do tenant).
   - Alterar o saldo inicial ou a data dele é permitido e auditado (RN-70).
   - O saldo nunca é gravado; é sempre calculado.
 - **RN-04** — Valores são sempre positivos. A direção vem do tipo.

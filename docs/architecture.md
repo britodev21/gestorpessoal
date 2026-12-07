@@ -221,7 +221,7 @@ A aplicação **nunca** conecta como dono das tabelas: o dono ignora RLS (por is
 - **Valores monetários trafegam como string decimal** (`"1234.56"`), nunca como número de ponto flutuante. No Java, sempre `BigDecimal` com escala 2.
 - Datas no formato ISO (`2026-12-06`); instantes em ISO-8601 com fuso.
 - Erros no formato Problem Details (RFC 9457), nativo do Spring.
-- Listas paginadas com `page`, `size` e `sort`.
+- Listas paginadas com `page`, `size` e `sort`. Exceção: contas e categorias, que são listas pequenas e voltam inteiras.
 - Validação de entrada com Bean Validation.
 - Documentação OpenAPI: recomendada, ferramenta a critério do implementador.
 
@@ -229,6 +229,7 @@ A aplicação **nunca** conecta como dono das tabelas: o dono ignora RLS (por is
 
 - React + Vite + **TypeScript**, React Router.
 - **CSS puro**: CSS Modules por componente + tokens globais (cores, espaçamentos, tipografia) em variáveis CSS. Sem Tailwind e sem bibliotecas de componentes.
+- **Ícones**: `lucide-react` (só ícones SVG, sem componentes de interface). Os nomes gravados em `categories.icon` são nomes de ícones do Lucide; um nome desconhecido aparece com um ícone genérico.
 - Gerenciamento de estado do servidor e biblioteca de gráficos: a critério do implementador (gráficos decididos na fase de dashboard).
 - Interface em pt-BR. Moeda formatada com `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`. Datas em `dd/MM/aaaa`.
 - Mobile-first e responsivo.
@@ -289,6 +290,52 @@ Fluxo de trabalho:
 | `GET /api/v1/me/tenants` | Tenants em que o usuário tem vínculo ativo, com o papel |
 | `GET /api/v1/categories` | Lista as categorias do tenant ativo. É a primeira rota com `X-Tenant-Id` e serve para provar o isolamento de ponta a ponta |
 
+### 10.2 Fase 1 — Contas e categorias (alinhada em 2026-12-07)
+
+**Telas**
+
+| Rota | Conteúdo |
+|---|---|
+| `/` (Visão geral) | Saldo total das contas ativas e a lista delas, com atalho para criar a primeira conta. Substitui a lista de categorias da fase 0 até o dashboard da fase 6 |
+| `/contas` | Saldo total no topo, contas ativas (nome, tipo, saldo atual) e botão "Nova conta". As arquivadas ficam numa seção recolhida "Arquivadas (n)", com opção de reativar |
+| `/contas/nova`, `/contas/:id` | Formulário em página própria: nome, tipo (Conta bancária, Carteira digital, Dinheiro), saldo inicial (pode ser negativo) e a data desse saldo (padrão: hoje). Na edição, botões para arquivar e excluir, com confirmação na própria página |
+| `/categorias` | Abas Despesas e Receitas; cada categoria com ícone na sua cor; botão "Nova categoria"; arquivadas recolhidas, com opção de reativar |
+| `/categorias/nova`, `/categorias/:id` | Nome, tipo, cor (paleta de 12) e ícone (grade de ícones); na edição, arquivar e excluir |
+
+O menu lateral ganha "Contas" e "Categorias". Sem conexão, os botões que alteram dados ficam desabilitados (§8).
+
+**Fluxos**
+
+- Excluir conta ou categoria só é possível enquanto nada a referencia (RN-01, RN-02). Na fase 1 nada referencia ainda; a regra já vale para as fases seguintes. Quando a exclusão é recusada, a mensagem sugere arquivar.
+- Arquivar conta exige saldo atual zero (RN-01). Categoria arquiva sem condição.
+- Conta ou categoria arquivada não pode ser editada; é preciso reativá-la antes. Arquivar e reativar são idempotentes.
+- Na fase 1 o saldo atual é o saldo inicial, porque as movimentações só chegam na fase 2.
+
+**Endpoints** (todos exigem `X-Tenant-Id`)
+
+| Método e rota | Função |
+|---|---|
+| `GET /api/v1/accounts` | Todas as contas do tenant (ativas e arquivadas), por nome, com o saldo atual |
+| `POST /api/v1/accounts` | Cria. Corpo: `name`, `type` (`BANK`, `WALLET`, `CASH`), `initialBalance` (string decimal, pode ser negativo), `initialBalanceDate` (opcional; padrão: hoje no fuso do tenant; nunca no futuro). Responde 201 com a conta |
+| `GET /api/v1/accounts/{id}` | Uma conta, com o saldo atual |
+| `PUT /api/v1/accounts/{id}` | Substitui nome, tipo, saldo inicial e data. 409 se a conta estiver arquivada |
+| `POST /api/v1/accounts/{id}/archive` | Arquiva. 409 se o saldo atual não for zero |
+| `POST /api/v1/accounts/{id}/reactivate` | Reativa |
+| `DELETE /api/v1/accounts/{id}` | Exclui. 409 se algo a referencia |
+| `GET /api/v1/categories` | Todas as categorias (ativas e arquivadas), por tipo e nome |
+| `POST /api/v1/categories` | Cria. Corpo: `name`, `type` (`INCOME`, `EXPENSE`), `color` (`#RRGGBB`), `icon` (nome do ícone: letras minúsculas, números e hífen, até 50) |
+| `GET /api/v1/categories/{id}` | Uma categoria |
+| `PUT /api/v1/categories/{id}` | Substitui nome, tipo, cor e ícone. 409 se arquivada, ou se o tipo mudar com a categoria em uso (RN-02) |
+| `POST /api/v1/categories/{id}/archive` | Arquiva |
+| `POST /api/v1/categories/{id}/reactivate` | Reativa |
+| `DELETE /api/v1/categories/{id}` | Exclui. 409 se algo a referencia |
+
+Resposta da conta: `id`, `name`, `type`, `initialBalance`, `initialBalanceDate`, `balance` (saldo atual), `active`. Resposta da categoria: `id`, `name`, `type`, `color`, `icon`, `active`. Arquivar e reativar respondem 200 com o recurso atualizado; excluir responde 204.
+
+Erros: id inexistente ou de outro tenant → 404 (RN-62); nome repetido → 409 com o erro no campo `name` (contas: sem diferenciar maiúsculas; categorias: dentro do mesmo tipo); dados inválidos → 400.
+
+**Auditoria (RN-70):** excluir, arquivar e reativar contas e categorias, e alterar o saldo inicial ou a data dele, geram um registro em `audit_logs` com o usuário e os valores antes e depois. Arquivar ou reativar algo que já está nesse estado não gera registro.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5).
@@ -324,3 +371,11 @@ Decisões tomadas ao detalhar o rascunho original. Não foram pedidas explicitam
 25. O valor do lançamento previsto da fatura acompanha sempre o total da fatura. Compras que cairiam em fatura já paga, ou cancelamentos que deixariam a fatura abaixo do valor pago, são recusados (RN-94, RN-97).
 26. Saldo total e saldo projetado não somam a conta do cartão: a dívida entra pelas faturas, para não ser contada duas vezes (RN-40, RN-42).
 27. Importação no MVP só para contas que não são cartão (RN-51).
+
+Decisões do alinhamento da fase 1 (2026-12-07), tomadas pelo implementador e ainda não revisadas pelo usuário:
+
+28. Conta ou categoria arquivada não pode ser editada: reativar primeiro. Impede que uma conta arquivada volte a ter saldo pela edição do saldo inicial (RN-01).
+29. A data do saldo inicial não pode estar no futuro (no fuso do tenant).
+30. Arquivar e reativar são idempotentes e só geram auditoria quando mudam algo.
+31. Nome de conta repetido é recusado sem diferenciar maiúsculas; nome de categoria, dentro do mesmo tipo (as restrições únicas de `database.md` §3.3).
+32. O backend aceita qualquer nome de ícone no formato do Lucide, sem lista fechada; o frontend oferece uma grade curta e mostra um ícone genérico para nomes que não conhece.

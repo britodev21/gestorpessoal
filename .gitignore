@@ -17,3 +17,6 @@ dist/
 .env.*
 !.env.example
 .claude/settings.local.json
+
+# Worktrees locais do Claude Code
+.claude/worktrees/
