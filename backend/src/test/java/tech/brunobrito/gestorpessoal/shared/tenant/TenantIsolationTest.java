@@ -36,6 +36,30 @@ class TenantIsolationTest extends IntegrationTest {
     }
 
     @Test
+    void updatingAnotherTenantsRowAffectsNothing() {
+        UUID a = newTenant();
+        UUID b = newTenant();
+        insertCategoryIn(b, "Mercado B");
+
+        Integer updated = TenantContextHolder.callInTenant(a, () -> tx.execute(status ->
+                jdbc.update("update categories set name = 'invadido' where name = 'Mercado B'")));
+
+        assertThat(updated).isZero();
+        assertThat(namesIn(b)).containsExactly("Mercado B");
+    }
+
+    @Test
+    void movingOwnRowToAnotherTenantIsRejected() {
+        UUID a = newTenant();
+        UUID b = newTenant();
+        insertCategoryIn(a, "Mercado A");
+
+        assertSqlState(INSUFFICIENT_PRIVILEGE, () -> TenantContextHolder.runInTenant(a, () ->
+                tx.executeWithoutResult(status -> jdbc.update("update categories set tenant_id = ?", b))));
+        assertThat(namesIn(a)).containsExactly("Mercado A");
+    }
+
+    @Test
     void noContextMeansNoRows() {
         UUID a = newTenant();
         insertCategoryIn(a, "Mercado A");
