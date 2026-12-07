@@ -24,6 +24,11 @@ public final class TenantContextHolder {
         return Optional.ofNullable(CURRENT.get());
     }
 
+    /** Tenant ativo; lança {@link IllegalStateException} se nenhum estiver definido. */
+    public static UUID require() {
+        return current().orElseThrow(() -> new IllegalStateException("Nenhum tenant no contexto"));
+    }
+
     public static void set(UUID tenantId) {
         CURRENT.set(Objects.requireNonNull(tenantId, "tenantId"));
     }

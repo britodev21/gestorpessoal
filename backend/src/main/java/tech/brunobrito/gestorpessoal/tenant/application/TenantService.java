@@ -1,5 +1,8 @@
 package tech.brunobrito.gestorpessoal.tenant.application;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -31,13 +34,16 @@ public class TenantService implements TenantAccessVerifier {
     private final TenantMemberRepository memberRepository;
     private final TenantDatabaseContext tenantDatabaseContext;
     private final CategoryService categoryService;
+    private final Clock clock;
 
     public TenantService(TenantRepository tenantRepository, TenantMemberRepository memberRepository,
-                         TenantDatabaseContext tenantDatabaseContext, CategoryService categoryService) {
+                         TenantDatabaseContext tenantDatabaseContext, CategoryService categoryService,
+                         Clock clock) {
         this.tenantRepository = tenantRepository;
         this.memberRepository = memberRepository;
         this.tenantDatabaseContext = tenantDatabaseContext;
         this.categoryService = categoryService;
+        this.clock = clock;
     }
 
     /**
@@ -78,6 +84,14 @@ public class TenantService implements TenantAccessVerifier {
         return memberRepository.findByTenantIdAndUserId(tenantId, userId)
                 .filter(TenantMember::isActive)
                 .map(TenantMember::getRole);
+    }
+
+    /** A data de hoje no fuso do tenant (RN-80). */
+    @Transactional(readOnly = true)
+    public LocalDate today(UUID tenantId) {
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new IllegalStateException("Tenant inexistente: " + tenantId));
+        return LocalDate.ofInstant(clock.instant(), ZoneId.of(tenant.getTimezone()));
     }
 
     @Override
