@@ -29,6 +29,7 @@ export function AccountFormPage() {
         <h1 className={ui.title}>{id ? 'Editar conta' : 'Nova conta'}</h1>
         <Link to="/contas">Voltar para contas</Link>
       </header>
+      {id && <Link to={`/movimentacoes?conta=${id}`}>Ver movimentações</Link>}
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
       {state.status === 'ready' && (

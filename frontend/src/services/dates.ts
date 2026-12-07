@@ -16,3 +16,46 @@ export function todayIn(timeZone: string = DEFAULT_TIMEZONE): string {
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
 }
+
+/** O mês atual no fuso do espaço, no formato aaaa-mm. */
+export function currentMonthIn(timeZone?: string): string {
+  return todayIn(timeZone).slice(0, 7)
+}
+
+/** Diz se o texto é um mês no formato aaaa-mm. */
+export function isMonth(value: string | null): value is string {
+  return value !== null && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
+}
+
+function monthParts(month: string): [number, number] {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return [year, monthNumber]
+}
+
+/** Primeiro e último dia do mês (aaaa-mm), no formato da API. */
+export function monthRange(month: string): { from: string; to: string } {
+  const [year, monthNumber] = monthParts(month)
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` }
+}
+
+/** O mês {@code delta} meses antes (negativo) ou depois (positivo). */
+export function shiftMonth(month: string, delta: number): string {
+  const [year, monthNumber] = monthParts(month)
+  const shifted = new Date(Date.UTC(year, monthNumber - 1 + delta, 1))
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/** "2026-12" → "dezembro de 2026". */
+export function formatMonth(month: string): string {
+  const [year, monthNumber] = monthParts(month)
+  return monthFormat.format(new Date(Date.UTC(year, monthNumber - 1, 1)))
+}
+
+/** "2026-12-07" → "07/12/2026", sem passar por Date (o fuso não muda o dia). */
+export function formatDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-')
+  return `${day}/${month}/${year}`
+}

@@ -66,5 +66,6 @@ describe('AppLayout', () => {
 
     expect(await screen.findByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/contas')
     expect(screen.getByRole('link', { name: 'Categorias' })).toHaveAttribute('href', '/categorias')
+    expect(screen.getByRole('link', { name: 'Movimentações' })).toHaveAttribute('href', '/movimentacoes')
   })
 })

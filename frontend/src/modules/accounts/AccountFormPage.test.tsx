@@ -83,6 +83,13 @@ describe('AccountFormPage', () => {
     expect(screen.queryByText('Conta arquivada. Reative para editar.')).not.toBeInTheDocument()
   })
 
+  it('links to the account transactions when editing', async () => {
+    renderApp('/contas/a1', (path) => (path === '/accounts/a1' ? json(200, nubank) : undefined))
+
+    expect(await screen.findByRole('link', { name: 'Ver movimentações' }))
+      .toHaveAttribute('href', '/movimentacoes?conta=a1')
+  })
+
   it('deletes after confirmation', async () => {
     const fetchMock = renderApp('/contas/a1', (path, init) => {
       if (path === '/accounts/a1' && init?.method === 'DELETE') return new Response(null, { status: 204 })

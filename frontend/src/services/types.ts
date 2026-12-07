@@ -59,6 +59,64 @@ export interface CategoryInput {
   icon: string
 }
 
+export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER'
+
+export type TransactionStatus = 'POSTED' | 'CANCELED'
+
+export type PaymentMethod =
+  | 'PIX' | 'BOLETO' | 'DEBIT_CARD' | 'CREDIT_CARD' | 'CASH' | 'BANK_TRANSFER' | 'AUTO_DEBIT' | 'OTHER'
+
+/** Movimentação como a API devolve; valor em string decimal, conta e categoria só pelo id. */
+export interface Transaction {
+  id: string
+  type: TransactionType
+  status: TransactionStatus
+  accountId: string
+  destinationAccountId: string | null
+  categoryId: string | null
+  amount: string
+  date: string
+  description: string
+  paymentMethod: PaymentMethod | null
+  notes: string | null
+  canceledAt: string | null
+  cancelReason: string | null
+}
+
+export interface TransactionInput {
+  type: TransactionType
+  accountId: string
+  destinationAccountId: string | null
+  categoryId: string | null
+  amount: string
+  date?: string
+  description: string
+  paymentMethod: PaymentMethod | null
+  notes: string | null
+}
+
+/** Filtros da lista; todos opcionais. */
+export interface TransactionFilters {
+  from?: string
+  to?: string
+  accountId?: string
+  categoryId?: string
+  type?: TransactionType
+  includeCanceled?: boolean
+  page?: number
+  size?: number
+}
+
+export interface TransactionPage {
+  items: Transaction[]
+  page: number
+  size: number
+  totalItems: number
+  totalPages: number
+  /** Receitas e despesas não canceladas de todas as páginas do filtro. */
+  totals: { income: string; expense: string }
+}
+
 /** Erro da API no formato Problem Details (RFC 9457). */
 export class ApiError extends Error {
   readonly status: number
