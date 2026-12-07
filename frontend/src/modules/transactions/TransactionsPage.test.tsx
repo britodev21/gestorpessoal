@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { json, type Handler } from '../../test/fakeApi'
+import { delayed, json, type Handler } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
 import type { TransactionPage } from '../../services/types'
 import { bancoAntigo, carteira, nubank } from '../accounts/accountFixtures'
@@ -61,7 +61,9 @@ describe('TransactionsPage', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'Mostrar canceladas' }))
 
-    const canceled = await within(list).findByRole('link', { name: /Uber/ })
+    // a lista sai da tela enquanto o novo filtro carrega; a que volta é outra
+    const canceled = await screen.findByRole('link', { name: /Uber/ })
+    expect(screen.getByRole('list', { name: 'Movimentações do mês' })).toContainElement(canceled)
     expect(canceled).toHaveTextContent('Cancelada')
     expect(transactionRequests(fetchMock).at(-1)).toContain('includeCanceled=true')
   })
@@ -75,6 +77,28 @@ describe('TransactionsPage', () => {
 
     expect(await screen.findByText('novembro de 2026')).toBeInTheDocument()
     await waitFor(() => expect(transactionRequests(fetchMock).at(-1)).toContain('from=2026-11-01&to=2026-11-30'))
+  })
+
+  it('não mostra as linhas nem o resumo do mês anterior enquanto o novo carrega', async () => {
+    renderApp('/movimentacoes?mes=2026-12', (path) => {
+      if (path === '/accounts') return json(200, [nubank, carteira, bancoAntigo])
+      if (path === '/categories') return json(200, [moradia, salario, antiga])
+      if (path.includes('from=2026-11-01')) {
+        return delayed(json(200, pageOf([saque], { totals: { income: '0.00', expense: '0.00' } })), 300)
+      }
+      if (path.startsWith('/transactions?')) return json(200, pageOf([mercado]))
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    await screen.findByRole('link', { name: /Mercado/ })
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+
+    expect(await screen.findByText('novembro de 2026')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Mercado/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Receitas')).not.toBeInTheDocument()
+    expect(screen.getByText('Carregando movimentações…')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Saque/ })).toBeInTheDocument()
   })
 
   it('não avança além do mês atual', async () => {
