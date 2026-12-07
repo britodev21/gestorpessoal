@@ -13,13 +13,6 @@ import tech.brunobrito.gestorpessoal.support.IntegrationTest;
 
 class TenantRequestIsolationTest extends IntegrationTest {
 
-    private String tenantOf(RegisteredUser user) {
-        MvcTestResult result = mvc.get().uri("/api/v1/me/tenants")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + user.accessToken()).exchange();
-        assertThat(result).hasStatus(HttpStatus.OK);
-        return json(result, "$[0].tenantId");
-    }
-
     private MvcTestResult getCategories(RegisteredUser user, String tenantHeader) {
         MockMvcRequestBuilder request = mvc.get().uri("/api/v1/categories")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + user.accessToken());

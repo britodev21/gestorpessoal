@@ -17,11 +17,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MockMvcTester.MockMvcRequestBuilder;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.json.JsonMapper;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -140,6 +143,31 @@ public abstract class IntegrationTest {
 
     protected static <T> T json(MvcTestResult result, String path) {
         return JsonPath.read(body(result), path);
+    }
+
+    /** Id do espaço financeiro pessoal do usuário (o único que ele tem). */
+    protected String tenantOf(RegisteredUser user) {
+        MvcTestResult result = mvc.get().uri("/api/v1/me/tenants")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + user.accessToken()).exchange();
+        assertThat(result).hasStatus(HttpStatus.OK);
+        return json(result, "$[0].tenantId");
+    }
+
+    /** Requisição autenticada no espaço {@code tenantId}, com corpo JSON opcional. */
+    protected MvcTestResult call(HttpMethod method, String uri, RegisteredUser user, String tenantId, Object body) {
+        MockMvcRequestBuilder request = mvc.method(method).uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + user.accessToken())
+                .header("X-Tenant-Id", tenantId);
+        if (body != null) {
+            request = request.contentType(MediaType.APPLICATION_JSON).content(jsonMapper.writeValueAsString(body));
+        }
+        return request.exchange();
+    }
+
+    /** Ações de auditoria registradas para a entidade, na ordem em que aconteceram. */
+    protected List<String> auditActions(UUID tenantId, UUID entityId) {
+        return TenantContextHolder.callInTenant(tenantId, () -> tx.execute(status -> jdbc.queryForList(
+                "select action from audit_logs where entity_id = ? order by created_at, id", String.class, entityId)));
     }
 
     /** Cadastra um usuário pela API com e-mail único e a senha {@link #PASSWORD}. */
