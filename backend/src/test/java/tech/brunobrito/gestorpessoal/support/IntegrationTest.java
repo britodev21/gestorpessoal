@@ -3,6 +3,8 @@ package tech.brunobrito.gestorpessoal.support;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.SQLException;
+import java.util.List;
+import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.support.TransactionTemplate;
+import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 
 /**
  * Base dos testes de integração: PostgreSQL real (banco gestorpessoal_test),
@@ -47,5 +50,28 @@ public abstract class IntegrationTest {
                     org.assertj.core.api.Assertions.assertThat(((SQLException) root).getSQLState())
                             .isEqualTo(expectedState);
                 });
+    }
+
+    /** Cria um tenant diretamente na tabela (sem RLS) e devolve o id. */
+    protected UUID newTenant() {
+        return jdbc.queryForObject("insert into tenants (name) values (?) returning id", UUID.class,
+                "Tenant " + UUID.randomUUID());
+    }
+
+    /** Insere uma categoria de despesa no tenant, dentro de uma transação com o contexto do tenant. */
+    protected void insertCategoryIn(UUID tenantId, String name) {
+        TenantContextHolder.runInTenant(tenantId, () -> tx.executeWithoutResult(status -> jdbc.update(
+                "insert into categories (tenant_id, name, category_type, color, icon) values (?, ?, 'EXPENSE', '#000000', 'tag')",
+                tenantId, name)));
+    }
+
+    /** Nomes das categorias visíveis no contexto do tenant, em ordem alfabética. */
+    protected List<String> namesIn(UUID tenantId) {
+        return TenantContextHolder.callInTenant(tenantId, () -> tx.execute(status ->
+                jdbc.queryForList("select name from categories order by name", String.class)));
+    }
+
+    protected long countCategoriesWithoutContext() {
+        return tx.execute(status -> jdbc.queryForObject("select count(*) from categories", Long.class));
     }
 }
