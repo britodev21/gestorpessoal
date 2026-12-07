@@ -1,11 +1,11 @@
 package tech.brunobrito.gestorpessoal.transaction;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static tech.brunobrito.gestorpessoal.support.Movements.movement;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -48,22 +48,7 @@ class TransactionApiTest extends IntegrationTest {
 
     /** Id de uma categoria padrão do espaço (RN-60), pelo nome. */
     private String category(Session s, String name) {
-        List<String> ids = json(send(s, HttpMethod.GET, "/api/v1/categories", null),
-                "$[?(@.name == '" + name + "')].id");
-        assertThat(ids).hasSize(1);
-        return ids.get(0);
-    }
-
-    static Map<String, Object> movement(String type, String accountId, String destinationId, String categoryId,
-                                        String amount) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("type", type);
-        body.put("accountId", accountId);
-        body.put("destinationAccountId", destinationId);
-        body.put("categoryId", categoryId);
-        body.put("amount", amount);
-        body.put("description", "Mercado");
-        return body;
+        return categoryIdByName(s.user(), s.tenant(), name);
     }
 
     private LocalDate today() {

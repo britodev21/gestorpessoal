@@ -27,17 +27,24 @@ public class AccountService {
     private final FinancialAccountRepository repository;
     private final TenantService tenantService;
     private final AuditLog auditLog;
+    private final AccountMovements movements;
 
-    public AccountService(FinancialAccountRepository repository, TenantService tenantService, AuditLog auditLog) {
+    public AccountService(FinancialAccountRepository repository, TenantService tenantService, AuditLog auditLog,
+                          AccountMovements movements) {
         this.repository = repository;
         this.tenantService = tenantService;
         this.auditLog = auditLog;
+        this.movements = movements;
     }
 
-    /** Todas as contas (ativas e arquivadas), por nome, com o saldo atual. */
+    /** Todas as contas (ativas e arquivadas), por nome, com o saldo atual (uma consulta só para os saldos). */
     @Transactional(readOnly = true)
     public List<AccountResponse> listAccounts() {
-        return repository.findAllOrderedByName().stream().map(this::toResponse).toList();
+        List<FinancialAccount> accounts = repository.findAllOrderedByName();
+        Map<UUID, LocalDate> since = new LinkedHashMap<>();
+        accounts.forEach(account -> since.put(account.getId(), account.getInitialBalanceDate()));
+        Map<UUID, BigDecimal> effects = movements.netEffects(since);
+        return accounts.stream().map(account -> AccountResponse.from(account, balance(account, effects))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -130,9 +137,16 @@ public class AccountService {
         return repository.findByIdForShare(id).map(account -> new AccountSummary(account.getId(), account.isActive()));
     }
 
-    /** Saldo atual (RN-03). Sem movimentações até a fase 2, é o saldo inicial. */
+    /**
+     * Saldo atual (RN-03): saldo inicial + efeito das movimentações não canceladas com data igual ou
+     * posterior à data do saldo inicial. Nunca é gravado.
+     */
     BigDecimal currentBalance(FinancialAccount account) {
-        return account.getInitialBalance();
+        return balance(account, movements.netEffects(Map.of(account.getId(), account.getInitialBalanceDate())));
+    }
+
+    private static BigDecimal balance(FinancialAccount account, Map<UUID, BigDecimal> effects) {
+        return account.getInitialBalance().add(effects.getOrDefault(account.getId(), BigDecimal.ZERO));
     }
 
     private FinancialAccount find(UUID id) {

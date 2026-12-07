@@ -1,6 +1,7 @@
 package tech.brunobrito.gestorpessoal.category;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static tech.brunobrito.gestorpessoal.support.Movements.movement;
 
 import java.util.HashMap;
 import java.util.List;
@@ -56,6 +57,43 @@ class CategoryApiTest extends IntegrationTest {
         MvcTestResult result = send(s, HttpMethod.POST, CATEGORIES, category(name, type, "#3E7CB1", "tag"));
         assertThat(result).hasStatus(HttpStatus.CREATED);
         return json(result, "$.id");
+    }
+
+    /** Lança uma despesa de 10,00 com a categoria, numa conta nova. */
+    private void useInExpense(Session s, String categoryId) {
+        MvcTestResult account = send(s, HttpMethod.POST, "/api/v1/accounts",
+                Map.of("name", "Conta " + UUID.randomUUID(), "type", "BANK", "initialBalance", "0.00"));
+        MvcTestResult result = send(s, HttpMethod.POST, "/api/v1/transactions",
+                movement("EXPENSE", json(account, "$.id"), null, categoryId, "10.00"));
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+    }
+
+    @Test
+    void typeCannotChangeOnceUsed() {
+        Session s = newSession("Ana");
+        String id = create(s, "Pets", "EXPENSE");
+        useInExpense(s, id);
+
+        MvcTestResult changedType = send(s, HttpMethod.PUT, CATEGORIES + "/" + id, category("Pets", "INCOME", "#3E7CB1", "tag"));
+        assertThat(changedType).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(changedType, "$.title")).isEqualTo("Categoria em uso");
+        assertThat((String) json(changedType, "$.errors.type"))
+                .isEqualTo("Esta categoria já tem movimentações; o tipo não pode mudar.");
+
+        MvcTestResult renamed = send(s, HttpMethod.PUT, CATEGORIES + "/" + id, category("Bichos", "EXPENSE", "#3E7CB1", "tag"));
+        assertThat(renamed).hasStatus(HttpStatus.OK);
+    }
+
+    @Test
+    void categoryWithTransactionsCannotBeDeleted() {
+        Session s = newSession("Ana");
+        String id = create(s, "Pets", "EXPENSE");
+        useInExpense(s, id);
+
+        MvcTestResult result = send(s, HttpMethod.DELETE, CATEGORIES + "/" + id, null);
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(result, "$.title")).isEqualTo("Categoria em uso");
     }
 
     @Test

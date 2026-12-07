@@ -30,6 +30,12 @@ public class CategoryException extends ApiException {
         return of(HttpStatus.CONFLICT, "Categoria arquivada", "Reative a categoria para editá-la.");
     }
 
+    static CategoryException typeInUse() {
+        return new CategoryException(HttpStatus.CONFLICT, "Categoria em uso",
+                "O tipo de uma categoria com movimentações não pode mudar.",
+                Map.of("type", "Esta categoria já tem movimentações; o tipo não pode mudar."));
+    }
+
     static CategoryException inUse() {
         return of(HttpStatus.CONFLICT, "Categoria em uso", "Esta categoria já está em uso. Arquive-a em vez de excluir.");
     }

@@ -170,6 +170,14 @@ public abstract class IntegrationTest {
         return request.exchange();
     }
 
+    /** Id de uma categoria do espaço pelo nome (as padrão vêm da cópia do cadastro, RN-60). */
+    protected String categoryIdByName(RegisteredUser user, String tenantId, String name) {
+        List<String> ids = json(call(HttpMethod.GET, "/api/v1/categories", user, tenantId, null),
+                "$[?(@.name == '" + name + "')].id");
+        assertThat(ids).hasSize(1);
+        return ids.get(0);
+    }
+
     /** Ações de auditoria registradas para a entidade, na ordem em que aconteceram. */
     protected List<String> auditActions(UUID tenantId, UUID entityId) {
         return TenantContextHolder.callInTenant(tenantId, () -> tx.execute(status -> jdbc.queryForList(

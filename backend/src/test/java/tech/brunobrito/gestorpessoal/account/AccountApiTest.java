@@ -1,6 +1,7 @@
 package tech.brunobrito.gestorpessoal.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static tech.brunobrito.gestorpessoal.support.Movements.movement;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -73,6 +74,20 @@ class AccountApiTest extends IntegrationTest {
 
     private List<String> names(Session s) {
         return json(send(s, HttpMethod.GET, ACCOUNTS, null), "$[*].name");
+    }
+
+    @Test
+    void accountWithTransactionsCannotBeDeleted() {
+        Session s = newSession("Ana");
+        String id = create(s, "Nubank", "0.00");
+        String food = categoryIdByName(s.user(), s.tenant(), "Alimentação");
+        assertThat(send(s, HttpMethod.POST, "/api/v1/transactions", movement("EXPENSE", id, null, food, "10.00")))
+                .hasStatus(HttpStatus.CREATED);
+
+        MvcTestResult result = send(s, HttpMethod.DELETE, ACCOUNTS + "/" + id, null);
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(result, "$.title")).isEqualTo("Conta em uso");
     }
 
     @Test

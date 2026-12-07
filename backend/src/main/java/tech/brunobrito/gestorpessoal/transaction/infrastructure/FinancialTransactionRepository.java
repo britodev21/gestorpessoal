@@ -18,4 +18,7 @@ public interface FinancialTransactionRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from FinancialTransaction t where t.id = :id")
     Optional<FinancialTransaction> findByIdForUpdate(@Param("id") UUID id);
+
+    /** Alguma movimentação (mesmo cancelada) usa a categoria. */
+    boolean existsByCategoryId(UUID categoryId);
 }

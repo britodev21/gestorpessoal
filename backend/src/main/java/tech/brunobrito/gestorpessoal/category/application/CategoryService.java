@@ -23,10 +23,12 @@ public class CategoryService {
 
     private final CategoryRepository repository;
     private final AuditLog auditLog;
+    private final CategoryUsage usage;
 
-    public CategoryService(CategoryRepository repository, AuditLog auditLog) {
+    public CategoryService(CategoryRepository repository, AuditLog auditLog, CategoryUsage usage) {
         this.repository = repository;
         this.auditLog = auditLog;
+        this.usage = usage;
     }
 
     /** Categorias do tenant ativo (ativas e arquivadas), por tipo e nome. O filtro do tenant vem do RLS. */
@@ -52,15 +54,15 @@ public class CategoryService {
         return CategoryResponse.from(category);
     }
 
-    /**
-     * Substitui os dados da categoria. Nada referencia categorias na fase 1, então o tipo sempre pode
-     * mudar; a checagem de uso da RN-02 entra com a primeira tabela que as referencia (fase 2).
-     */
+    /** Substitui os dados da categoria. O tipo de uma categoria em uso não muda (RN-02). */
     @Transactional
     public CategoryResponse updateCategory(UUID id, CategoryCommand command) {
         Category category = findForUpdate(id);
         if (!category.isActive()) {
             throw CategoryException.archived();
+        }
+        if (command.type() != category.getType() && usage.isUsed(id)) {
+            throw CategoryException.typeInUse();
         }
         if (repository.existsByTypeAndNameIgnoreCaseAndIdNot(command.type(), command.name(), id)) {
             throw CategoryException.duplicateName(command.type());
