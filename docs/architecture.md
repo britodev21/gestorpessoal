@@ -12,7 +12,7 @@ SaaS de organização financeira pessoal, vendido por assinatura para pessoas f�
 
 O centro do produto é responder duas perguntas com confiança:
 
-1. **O que eu devo e quando vence?** Contas a pagar, parcelas e recorrências.
+1. **O que vai sair e entrar, e quando?** Contas a pagar, receitas previstas, parcelas, faturas de cartão e recorrências.
 2. **Quanto eu tenho de fato?** Saldo real de cada conta, calculado a partir das movimentações.
 
 O sistema é multitenant desde o primeiro dia. A unidade de isolamento é o **espaço financeiro (tenant)**, não o usuário, para que contas compartilhadas (família) possam ser ativadas no futuro sem reconstruir o banco.
@@ -24,16 +24,17 @@ O sistema é multitenant desde o primeiro dia. A unidade de isolamento é o **es
 1. Cadastro, login e recuperação de senha.
 2. Multitenancy com isolamento garantido no banco (RLS).
 3. Contas financeiras e categorias.
-4. Contas a pagar com vencimento, pagamento parcial, juros e desconto.
-5. Receitas, despesas, transferências e saldo por conta.
-6. Recorrências e parcelamentos gerando contas a pagar automaticamente.
-7. Dashboard e agenda financeira.
-8. Importação de extratos CSV/XLSX com prévia, validação e confirmação.
-9. PWA instalável, responsiva, funcionando conectada.
+4. Receitas, despesas, transferências e saldo por conta.
+5. Lançamentos previstos a pagar e a receber, com vencimento, quitação parcial, juros e desconto.
+6. Recorrências (inclusive salário) e parcelamentos gerando lançamentos previstos automaticamente.
+7. Cartão de crédito básico: compras à vista e parceladas com categoria, faturas e pagamento da fatura.
+8. Dashboard e agenda financeira com saldo projetado.
+9. Importação de extratos CSV/XLSX com prévia, validação e confirmação.
+10. PWA instalável, responsiva, funcionando conectada.
 
 ### Não-objetivos do MVP (previstos na modelagem, implementados depois)
 
-- Gestão de cartões de crédito e faturas.
+- Cartão além do básico: rotativo, juros e encargos, estornos, cartões adicionais, importação de fatura.
 - Empréstimos e financiamentos.
 - Compartilhamento do espaço com outras pessoas (convites, papéis ADMIN/MEMBER).
 - Integração bancária automática (Open Finance).
@@ -42,13 +43,13 @@ O sistema é multitenant desde o primeiro dia. A unidade de isolamento é o **es
 - Alterações financeiras offline.
 - Múltiplas moedas (somente BRL).
 - Orçamentos, metas e subcategorias (aparecem nas imagens de referência, mas não estão no escopo).
-- Contas a receber / receitas previstas (ver §11).
+- Parcelamentos a receber (valores a receber usam lançamento manual ou recorrência, RN-37).
 
 ### Anti-objetivos (é falha, mesmo que "funcione")
 
 - Saldo de conta que não bate com saldo inicial + movimentações.
 - Dado de um tenant visível ou alterável a partir de outro, por qualquer caminho (API, job, importação, relatório).
-- Gasto contado duas vezes (conta a pagar + pagamento, ou compra no cartão + pagamento da fatura).
+- Gasto ou receita contados duas vezes (lançamento previsto + quitação, compra no cartão + pagamento da fatura, salário previsto + salário do extrato).
 - Histórico financeiro apagado fisicamente.
 - Importar o mesmo extrato duas vezes gerando lançamentos duplicados.
 - Estrutura (tabela, coluna, endpoint, regra) criada no código sem estar nestes documentos.
@@ -79,7 +80,7 @@ O rascunho original tinha uma tabela `payments` e uma tabela `transactions`, e c
 | Abordagem | Como funciona | Trade-off |
 |---|---|---|
 | A) Separadas | `payments` + `payment_allocations`; cada pagamento gera uma `transaction` | O mesmo dinheiro fica registrado em duas tabelas que precisam bater. É a origem clássica de saldo inconsistente. |
-| **B) O pagamento é a transação** ✅ | Não existe `payments`. `payment_allocations` liga a `transaction` diretamente à `payable` | Uma única fonte para o dinheiro que saiu. Quando um pagamento quita contas de categorias diferentes, a categoria vem de cada conta quitada, não da transação. |
+| **B) O pagamento é a transação** ✅ | Não existe `payments`. `payment_allocations` liga a `transaction` diretamente ao lançamento previsto | Uma única fonte para o dinheiro que saiu. Quando um pagamento quita contas de categorias diferentes, a categoria vem de cada conta quitada, não da transação. |
 
 **Escolhida: B**, pelo usuário. Coerente com o princípio do projeto de não manter valores derivados independentes que possam divergir.
 
@@ -99,7 +100,20 @@ O rascunho original tinha uma tabela `payments` e uma tabela `transactions`, e c
 | **Cancelamento lógico** (status `CANCELED` + motivo + data, sem apagar) ✅ | Simples; o lançamento errado sai do saldo e dos relatórios do mês certo; o histórico fica preservado e auditado. |
 | Lançamento de estorno contrário | Fiel à contabilidade, mas na prática pessoal quase toda "exclusão" é correção de erro; gera ruído nas listas e exige regras de sinal nos relatórios. |
 
-**Escolhida: cancelamento lógico** (decisão desta proposta). Estorno real de compra (reembolso) fica para a fase de cartões.
+**Escolhida: cancelamento lógico** (decisão desta proposta). Estorno real de compra (reembolso) fica para depois do MVP.
+
+### 4.4 Receitas previstas (decidido em 2026-12-06)
+
+O rascunho original só tinha obrigações (`payables`). O usuário decidiu que receitas previstas (salário, freela, aluguel a receber) entram no MVP.
+
+| Abordagem | Trade-off |
+|---|---|
+| **Uma tabela com direção** (`scheduled_entries.direction` = `OUT`/`IN`) ✅ | Recorrência, quitação parcial, atraso, agenda e importação funcionam igual para os dois lados. A tabela foi renomeada de `payables` para `scheduled_entries` para o nome não mentir. |
+| Tabela `receivables` separada | Duplica regras, telas e consultas da agenda e do saldo projetado. |
+
+### 4.5 Cartão de crédito no MVP (decidido em 2026-12-06)
+
+O usuário decidiu antecipar o **cartão básico** para o MVP (fase 5): sem ele, o gasto no cartão só aparecia como uma despesa única no pagamento da fatura, sem categorias. O modelo é o do documento original: compra = despesa na conta do cartão; pagamento da fatura = transferência. Rotativo, juros, estornos e importação de fatura ficam fora.
 
 ## 5. Estrutura do repositório
 
@@ -113,11 +127,10 @@ gestorpessoal/
 │       ├── account/         contas financeiras e saldo
 │       ├── category/        categorias
 │       ├── transaction/     receitas, despesas, transferências
-│       ├── payable/         contas a pagar e alocações de pagamento
+│       ├── schedule/        lançamentos previstos (a pagar e a receber) e alocações
 │       ├── recurrence/      regras de recorrência e geração
 │       ├── installment/     parcelamentos
-│       ├── creditcard/      cartões (pós-MVP)
-│       ├── invoice/         faturas (pós-MVP)
+│       ├── creditcard/      cartões, compras e faturas (fase 5)
 │       ├── loan/            empréstimos (pós-MVP)
 │       ├── importation/     importação CSV/XLSX
 │       ├── dashboard/       consultas de dashboard e agenda
@@ -231,7 +244,7 @@ A aplicação **nunca** conecta como dono das tabelas: o dono ignora RLS (por is
 - Banco `gestorpessoal` com os papéis de §6.3, criados por `infrastructure/db/init-roles.sql`.
 - Testes de integração usam um banco de teste no PostgreSQL local. Quando houver Docker, o implementador pode migrar para Testcontainers, sem mudar os testes.
 
-### Produção (fase 7)
+### Produção (fase 8)
 
 - VPS com Docker Compose: `postgres:18`, backend (JRE 21) e nginx servindo o build do frontend e fazendo proxy de `/api`.
 - HTTPS obrigatório.
@@ -246,19 +259,20 @@ Cada fase é uma **fatia vertical** (banco + backend + frontend + testes) e segu
 | 0 — Fundação | Papéis do banco, Flyway, mecanismo de RLS e testes de isolamento, cadastro/login/refresh/logout/recuperação, criação do tenant no cadastro, esqueleto do frontend (rotas, layout, telas de auth, manifest PWA) | `users`, `tenants`, `tenant_members`, `refresh_tokens`, `password_reset_tokens`, `default_categories`, `categories`, `audit_logs` |
 | 1 — Contas e categorias | CRUD e arquivamento de contas; CRUD de categorias | `financial_accounts` |
 | 2 — Movimentações | Receitas, despesas, transferências, cancelamento, saldo por conta | `transactions` |
-| 3 — Contas a pagar | Cadastro, pagamento (parcial, juros, desconto, várias contas), atraso | `payables`, `payment_allocations` |
-| 4 — Recorrências e parcelamentos | Regras, job de geração, parcelamento em boleto/carnê | `recurrence_rules`, `installment_plans`, `installments` |
-| 5 — Dashboard e agenda | Visão geral e calendário financeiro | — |
-| 6 — Importação | Upload, mapeamento, prévia, deduplicação, confirmação | `import_batches`, `import_rows` |
-| 7 — PWA e deploy | Instalação, ajustes mobile, Docker, VPS, backups | — |
-| Pós-MVP | Cartões e faturas, empréstimos, compartilhamento, notificações, planos | `credit_cards`, `invoices`, `invoice_items`, `loan_contracts`, `plans`, `subscriptions`, `notifications` |
+| 3 — Lançamentos previstos | A pagar e a receber: cadastro, quitação (parcial, juros, desconto, vários lançamentos), atraso, sugestão de quitação (RN-19) | `scheduled_entries`, `payment_allocations` |
+| 4 — Recorrências e parcelamentos | Regras (inclusive salário), job de geração, parcelamento em boleto/carnê | `recurrence_rules`, `installment_plans`, `installments` |
+| 5 — Cartão de crédito (básico) | Cartão, compras à vista e parceladas, faturas, pagamento da fatura | `credit_cards`, `invoices`, `invoice_items` |
+| 6 — Dashboard e agenda | Visão geral, calendário financeiro e saldo projetado | — |
+| 7 — Importação | Upload, mapeamento, prévia, deduplicação, quitação e transferência pela revisão, confirmação | `import_batches`, `import_rows` |
+| 8 — PWA e deploy | Instalação, ajustes mobile, Docker, VPS, backups | — |
+| Pós-MVP | Cartão avançado, empréstimos, compartilhamento, notificações, planos | `loan_contracts`, `plans`, `subscriptions`, `notifications` |
 
 Fluxo de trabalho:
 
 - Cada fase em uma branch própria (`fase-N-nome`), com commit a cada passo e push para o GitHub.
 - A fase só é integrada ao `main` depois de testes passando e revisão.
 - Migrações Flyway já integradas ao `main` **nunca** são editadas; mudanças entram em uma nova migração.
-- Cada fase cria só as tabelas e colunas que usa. Colunas que apontam para tabelas de fases futuras (por exemplo, `payables.invoice_id`) são adicionadas na fase que cria a tabela referenciada.
+- Cada fase cria só as tabelas e colunas que usa. Colunas que apontam para tabelas de fases futuras (por exemplo, `scheduled_entries.invoice_id`) são adicionadas na fase que cria a tabela referenciada.
 - **Cada fase começa com um alinhamento** que define telas, fluxos e endpoints da fase. O resultado é registrado nestes documentos e aprovado pelo usuário antes do plano. O implementador não aprova as próprias mudanças nos documentos.
 
 ### 10.1 Endpoints da fase 0
@@ -277,8 +291,7 @@ Fluxo de trabalho:
 
 ## 11. Em aberto
 
-- **Receitas previstas / contas a receber.** O modelo atual só tem obrigações (`payables`). Salário e outras entradas futuras não aparecem na agenda nem no saldo projetado. Ainda falta decidir se isso entra no MVP. Afeta as tabelas da fase 3, que não podem ser reescritas depois de integradas.
-- **Cartão de crédito no MVP.** Sem o módulo de cartões, o gasto no cartão só aparece quando a fatura é paga, como uma única despesa sem as categorias das compras. O documento original deixou em aberto antecipar o cadastro básico de cartões e faturas.
+Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5).
 
 ## 12. Decisões desta proposta (para revisão)
 
@@ -302,5 +315,12 @@ Decisões tomadas ao detalhar o rascunho original. Não foram pedidas explicitam
 16. Conta só pode ser arquivada com saldo zero, para o dinheiro não sumir dos totais (RN-01).
 17. Recorrência criada com data de início no passado não gera as ocorrências passadas. A primeira gerada é a primeira a partir do dia da criação (RN-20).
 18. Frequência, intervalo e data de início de uma recorrência não mudam depois de criada. Para mudar a agenda, encerra-se a regra e cria-se outra (RN-25).
-19. `installments` guarda o cronograma original e imutável; a obrigação (`payables`) guarda o valor e o vencimento vigentes, que podem ser renegociados (RN-30).
-20. Na importação, cada linha pode virar receita, despesa, transferência entre contas próprias ou pagamento de uma conta a pagar já cadastrada. Isso evita contar o gasto duas vezes (RN-52a).
+19. `installments` guarda o cronograma original e imutável; o lançamento previsto (`scheduled_entries`) guarda o valor e o vencimento vigentes, que podem ser renegociados (RN-30).
+20. Na importação, cada linha pode virar receita, despesa, transferência entre contas próprias ou quitação de um lançamento previsto já cadastrado (inclusive salário e fatura). Isso evita contar o mesmo dinheiro duas vezes (RN-52a).
+21. Tabela `payables` renomeada para `scheduled_entries` ("lançamentos previstos"), com coluna `direction` (§4.4). Os status mantêm os nomes do documento original (`PAID` aparece como "Recebido" quando é a receber).
+22. Ao registrar manualmente uma receita ou despesa parecida com um lançamento previsto aberto, a interface sugere quitá-lo (RN-19).
+23. Parcelamentos são sempre a pagar no MVP (RN-37).
+24. Datas da fatura: vence no `due_day` do mês de referência e fecha no `closing_day` do mesmo mês ou do anterior. Compra no dia do fechamento cai na fatura seguinte (RN-92, RN-93).
+25. O valor do lançamento previsto da fatura acompanha sempre o total da fatura. Compras que cairiam em fatura já paga, ou cancelamentos que deixariam a fatura abaixo do valor pago, são recusados (RN-94, RN-97).
+26. Saldo total e saldo projetado não somam a conta do cartão: a dívida entra pelas faturas, para não ser contada duas vezes (RN-40, RN-42).
+27. Importação no MVP só para contas que não são cartão (RN-51).

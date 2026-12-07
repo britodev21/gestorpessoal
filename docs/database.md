@@ -19,7 +19,7 @@ Status: **proposta para aprovação** — 2026-12-06 · PostgreSQL 18
 | Instantes do sistema | `TIMESTAMPTZ` (`created_at`, `updated_at`, `canceled_at`, ...) |
 | Auditoria de linha | `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`; `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()` nas tabelas editáveis (atualização a critério do implementador: Hibernate ou trigger) |
 | Enums | `VARCHAR(30)` + `CHECK (col IN (...))`; no Java, `@Enumerated(EnumType.STRING)` |
-| Exclusão | Movimentos financeiros (transações, obrigações, alocações, parcelamentos, recorrências, importações, auditoria) **nunca são apagados**: são cancelados ou desativados, e o papel da aplicação não tem permissão de DELETE neles. Contas e categorias podem ser excluídas só enquanto nada as referencia (as FKs impedem o resto); depois disso, são arquivadas (`is_active = false`). |
+| Exclusão | Movimentos financeiros (transações, lançamentos previstos, alocações, parcelamentos, recorrências, importações, auditoria) **nunca são apagados**: são cancelados ou desativados, e o papel da aplicação não tem permissão de DELETE neles. Contas e categorias podem ser excluídas só enquanto nada as referencia (as FKs impedem o resto); depois disso, são arquivadas (`is_active = false`). |
 | Moeda | `CHAR(3)` com `CHECK (currency = 'BRL')` enquanto só houver BRL. Liberar outras moedas será uma migração consciente. |
 
 Nas tabelas abaixo, "PK", "FK" e "UQ" indicam chave primária, estrangeira e unicidade. `tenant_id`, `created_at` e `updated_at` seguem as convenções acima.
@@ -110,18 +110,19 @@ erDiagram
     FINANCIAL_ACCOUNTS |o--o{ TRANSACTIONS : "destino (transferência)"
     CATEGORIES |o--o{ TRANSACTIONS : classifica
     TRANSACTIONS ||--o{ PAYMENT_ALLOCATIONS : quita
-    PAYABLES ||--o{ PAYMENT_ALLOCATIONS : "é quitada por"
-    CATEGORIES |o--o{ PAYABLES : classifica
-    FINANCIAL_ACCOUNTS |o--o{ PAYABLES : "conta prevista"
-    RECURRENCE_RULES |o--o{ PAYABLES : gera
+    SCHEDULED_ENTRIES ||--o{ PAYMENT_ALLOCATIONS : "é quitado por"
+    CATEGORIES |o--o{ SCHEDULED_ENTRIES : classifica
+    FINANCIAL_ACCOUNTS |o--o{ SCHEDULED_ENTRIES : "conta prevista"
+    RECURRENCE_RULES |o--o{ SCHEDULED_ENTRIES : gera
     CATEGORIES ||--o{ RECURRENCE_RULES : classifica
     FINANCIAL_ACCOUNTS |o--o{ RECURRENCE_RULES : "conta prevista"
     INSTALLMENT_PLANS ||--|{ INSTALLMENTS : contem
-    INSTALLMENTS |o--o| PAYABLES : gera
+    INSTALLMENTS |o--o| SCHEDULED_ENTRIES : gera
     CATEGORIES |o--o{ INSTALLMENT_PLANS : classifica
     FINANCIAL_ACCOUNTS ||--o{ IMPORT_BATCHES : recebe
     IMPORT_BATCHES ||--|{ IMPORT_ROWS : contem
     IMPORT_ROWS |o--o| TRANSACTIONS : origina
+    IMPORT_ROWS }o--o| SCHEDULED_ENTRIES : "quita"
 
     FINANCIAL_ACCOUNTS {
         uuid id PK
@@ -146,8 +147,9 @@ erDiagram
         numeric amount
         date transaction_date
     }
-    PAYABLES {
+    SCHEDULED_ENTRIES {
         uuid id PK
+        varchar direction
         varchar source_type
         varchar status
         uuid category_id FK
@@ -159,13 +161,14 @@ erDiagram
     PAYMENT_ALLOCATIONS {
         uuid id PK
         uuid transaction_id FK
-        uuid payable_id FK
+        uuid scheduled_entry_id FK
         numeric amount
         numeric interest_amount
         numeric discount_amount
     }
     RECURRENCE_RULES {
         uuid id PK
+        varchar direction
         varchar frequency
         int interval_count
         date start_date
@@ -200,7 +203,7 @@ erDiagram
     }
 ```
 
-### 2.3 Cartões e empréstimos (pós-MVP)
+### 2.3 Cartões (fase 5) e empréstimos (pós-MVP)
 
 ```mermaid
 erDiagram
@@ -209,7 +212,7 @@ erDiagram
     INVOICES ||--o{ INVOICE_ITEMS : contem
     TRANSACTIONS ||--o{ INVOICE_ITEMS : "lançada em"
     INSTALLMENTS |o--o| INVOICE_ITEMS : "parcela de"
-    INVOICES |o--o| PAYABLES : "cobrada por"
+    INVOICES |o--o| SCHEDULED_ENTRIES : "cobrada por"
     TRANSACTIONS |o--o| INSTALLMENT_PLANS : "compra parcelada"
     LOAN_CONTRACTS |o--o| INSTALLMENT_PLANS : agenda
 
@@ -226,7 +229,7 @@ erDiagram
         date reference_month
         date closing_date
         date due_date
-        varchar status
+        numeric total_amount
     }
     INVOICE_ITEMS {
         uuid id PK
@@ -352,7 +355,7 @@ UQ `(tenant_id, id)` · UQ `(tenant_id, lower(name))`.
 
 O saldo **não é armazenado**. Ver [RN-03](business-rules.md#movimentações).
 
-> `CREDIT_CARD` só passa a ser aceito na fase de cartões. Até lá, o CHECK lista apenas `BANK`, `WALLET` e `CASH`.
+> `CREDIT_CARD` só passa a ser aceito na fase 5 (cartões). Até lá, o CHECK lista apenas `BANK`, `WALLET` e `CASH`.
 
 #### `categories`
 
@@ -369,11 +372,11 @@ O saldo **não é armazenado**. Ver [RN-03](business-rules.md#movimentações).
 
 UQ `(tenant_id, id)` · UQ `(tenant_id, category_type, lower(name))`.
 
-### 3.4 Movimentações e obrigações
+### 3.4 Movimentações e lançamentos previstos
 
 #### `transactions`
 
-Movimentação efetiva de dinheiro. Com a abordagem B, **um pagamento de conta é uma transação** com alocações.
+Movimentação efetiva de dinheiro. Com a abordagem B, **uma quitação (pagamento ou recebimento) é uma transação** com alocações.
 
 | Coluna | Tipo | Nulo | Regras |
 |---|---|---|---|
@@ -389,7 +392,7 @@ Movimentação efetiva de dinheiro. Com a abordagem B, **um pagamento de conta �
 | description | VARCHAR(255) | não | |
 | payment_method | VARCHAR(30) | sim | `PIX`, `BOLETO`, `DEBIT_CARD`, `CREDIT_CARD`, `CASH`, `BANK_TRANSFER`, `AUTO_DEBIT`, `OTHER` |
 | notes | VARCHAR(1000) | sim | |
-| import_fingerprint | CHAR(64) | sim | criada na fase 6; ver [RN-54](business-rules.md#importação) |
+| import_fingerprint | CHAR(64) | sim | criada na fase 7; ver [RN-54](business-rules.md#importação-fase-7) |
 | created_by | UUID | não | FK `users` |
 | canceled_at | TIMESTAMPTZ | sim | |
 | canceled_by | UUID | sim | FK `users` |
@@ -409,26 +412,27 @@ UQ `(tenant_id, id)` · UQ parcial `(tenant_id, import_fingerprint) WHERE import
 
 Índices: `(tenant_id, transaction_date DESC)`, `(tenant_id, financial_account_id, transaction_date)`, `(tenant_id, destination_account_id) WHERE destination_account_id IS NOT NULL`, `(tenant_id, category_id)`.
 
-#### `payables`
+#### `scheduled_entries`
 
-Obrigação a ser quitada. Cadastrar uma obrigação **não** movimenta saldo.
+Valor com data prevista que ainda vai sair (a pagar, `OUT`) ou entrar (a receber, `IN`). Cadastrar um lançamento previsto **não** movimenta saldo.
 
 | Coluna | Tipo | Nulo | Regras |
 |---|---|---|---|
 | id | UUID | não | PK |
 | tenant_id | UUID | não | |
-| source_type | VARCHAR(30) | não | `MANUAL`, `RECURRENCE`, `INSTALLMENT` (+ `INVOICE` na fase de cartões) |
-| status | VARCHAR(30) | não | `PENDING`, `PARTIALLY_PAID`, `PAID`, `CANCELED`; padrão `PENDING`. `OVERDUE` **não** é gravado ([RN-12](business-rules.md#contas-a-pagar)) |
+| direction | VARCHAR(10) | não | `OUT` (a pagar), `IN` (a receber); nunca muda |
+| source_type | VARCHAR(30) | não | `MANUAL`, `RECURRENCE`, `INSTALLMENT` (+ `INVOICE` na fase 5) |
+| status | VARCHAR(30) | não | `PENDING`, `PARTIALLY_PAID`, `PAID`, `CANCELED`; padrão `PENDING`. `OVERDUE` **não** é gravado ([RN-12](business-rules.md#lançamentos-previstos-a-pagar-e-a-receber)) |
 | description | VARCHAR(255) | não | |
 | amount | NUMERIC(15,2) | não | `> 0` |
 | issue_date | DATE | sim | data de emissão |
 | due_date | DATE | não | |
-| category_id | UUID | sim | FK composta `categories`; nulo apenas quando `source_type = 'INVOICE'` |
-| financial_account_id | UUID | sim | FK composta `financial_accounts`; conta prevista para o pagamento |
+| category_id | UUID | sim | FK composta `categories`, do tipo da direção (RN-18); nulo apenas quando `source_type = 'INVOICE'` |
+| financial_account_id | UUID | sim | FK composta `financial_accounts`; conta prevista para a quitação |
 | recurrence_rule_id | UUID | sim | FK composta `recurrence_rules` (fase 4) |
 | recurrence_date | DATE | sim | data da ocorrência na regra (fase 4) |
 | installment_id | UUID | sim | FK composta `installments`; UQ (fase 4) |
-| invoice_id | UUID | sim | FK composta `invoices`; UQ (fase de cartões) |
+| invoice_id | UUID | sim | FK composta `invoices`; UQ (fase 5) |
 | notes | VARCHAR(1000) | sim | |
 | created_by | UUID | não | FK `users` |
 | canceled_at | TIMESTAMPTZ | sim | |
@@ -443,30 +447,31 @@ CHECK ((source_type = 'RECURRENCE') = (recurrence_rule_id IS NOT NULL AND recurr
 CHECK ((source_type = 'INSTALLMENT') = (installment_id IS NOT NULL))
 CHECK ((source_type = 'INVOICE') = (invoice_id IS NOT NULL))
 CHECK ((source_type = 'INVOICE') = (category_id IS NULL))
+CHECK (source_type NOT IN ('INSTALLMENT', 'INVOICE') OR direction = 'OUT')
 ```
 
 UQ `(tenant_id, id)` · UQ parcial `(recurrence_rule_id, recurrence_date) WHERE recurrence_rule_id IS NOT NULL` (impede gerar duas vezes a mesma ocorrência).
 
-Índices: `(tenant_id, due_date) WHERE status IN ('PENDING', 'PARTIALLY_PAID')`, `(tenant_id, status, due_date)`, `(tenant_id, category_id)`.
+Índices: `(tenant_id, due_date) WHERE status IN ('PENDING', 'PARTIALLY_PAID')`, `(tenant_id, direction, status, due_date)`, `(tenant_id, category_id)`.
 
 #### `payment_allocations`
 
-Liga uma transação de pagamento às obrigações que ela quita. **Imutável**: o papel da aplicação só tem `SELECT` e `INSERT`.
+Liga uma quitação (transação) aos lançamentos previstos que ela quita. **Imutável**: o papel da aplicação só tem `SELECT` e `INSERT`.
 
 | Coluna | Tipo | Nulo | Regras |
 |---|---|---|---|
 | id | UUID | não | PK |
 | tenant_id | UUID | não | |
 | transaction_id | UUID | não | FK composta `transactions` |
-| payable_id | UUID | não | FK composta `payables` |
-| amount | NUMERIC(15,2) | não | `> 0`; principal da obrigação quitado por esta alocação |
-| interest_amount | NUMERIC(15,2) | não | `>= 0`; padrão `0`; juros e multa pagos |
+| scheduled_entry_id | UUID | não | FK composta `scheduled_entries` |
+| amount | NUMERIC(15,2) | não | `> 0`; principal do lançamento quitado por esta alocação |
+| interest_amount | NUMERIC(15,2) | não | `>= 0`; padrão `0`; juros e multa pagos ou recebidos |
 | discount_amount | NUMERIC(15,2) | não | `>= 0`; padrão `0`; `CHECK (discount_amount < amount)` — desconto de 100% não é pagamento, é cancelamento (RN-13) |
 | created_at | TIMESTAMPTZ | não | |
 
-UQ `(transaction_id, payable_id)` · índice `(tenant_id, payable_id)`.
+UQ `(transaction_id, scheduled_entry_id)` · índice `(tenant_id, scheduled_entry_id)`.
 
-Valor em dinheiro da alocação = `amount + interest_amount - discount_amount`. Regras de soma em [RN-15](business-rules.md#contas-a-pagar).
+Valor em dinheiro da alocação = `amount + interest_amount - discount_amount`. Regras de soma em [RN-15](business-rules.md#lançamentos-previstos-a-pagar-e-a-receber).
 
 ### 3.5 Recorrências e parcelamentos (fase 4)
 
@@ -476,9 +481,10 @@ Valor em dinheiro da alocação = `amount + interest_amount - discount_amount`. 
 |---|---|---|---|
 | id | UUID | não | PK |
 | tenant_id | UUID | não | |
+| direction | VARCHAR(10) | não | `OUT`, `IN`; nunca muda |
 | description | VARCHAR(255) | não | |
 | amount | NUMERIC(15,2) | não | `> 0` |
-| category_id | UUID | não | FK composta `categories` (tipo EXPENSE) |
+| category_id | UUID | não | FK composta `categories`, do tipo da direção |
 | financial_account_id | UUID | sim | FK composta `financial_accounts`; conta prevista |
 | frequency | VARCHAR(30) | não | `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` |
 | interval_count | INTEGER | não | padrão `1`; `> 0` (2 + MONTHLY = bimestral) |
@@ -504,7 +510,7 @@ UQ `(tenant_id, id)` · índice `(tenant_id, next_occurrence) WHERE is_active`.
 | first_due_date | DATE | não | |
 | category_id | UUID | sim | FK composta `categories`; obrigatória para `MANUAL` e `LOAN` |
 | financial_account_id | UUID | sim | FK composta `financial_accounts`; conta prevista |
-| transaction_id | UUID | sim | FK composta `transactions`; UQ; compra no cartão (fase de cartões) |
+| transaction_id | UUID | sim | FK composta `transactions`; UQ; compra no cartão (fase 5) |
 | loan_contract_id | UUID | sim | FK composta `loan_contracts`; UQ (fase de empréstimos) |
 | status | VARCHAR(30) | não | `ACTIVE`, `CANCELED`; padrão `ACTIVE` |
 | canceled_at | TIMESTAMPTZ | sim | |
@@ -516,7 +522,7 @@ UQ `(tenant_id, id)` · `CHECK (source_type <> 'MANUAL' OR category_id IS NOT NU
 
 #### `installments`
 
-**Cronograma original e imutável** do parcelamento: o que foi contratado. O valor e o vencimento **vigentes** de cada parcela ficam na `payable` gerada, que pode ser editada (renegociação, mudança de data). `total_amount` do plano é a soma do cronograma original. O papel da aplicação tem apenas `SELECT` e `INSERT` nesta tabela.
+**Cronograma original e imutável** do parcelamento: o que foi contratado. O valor e o vencimento **vigentes** de cada parcela ficam no lançamento previsto (`scheduled_entries`) gerado, que pode ser editada (renegociação, mudança de data). `total_amount` do plano é a soma do cronograma original. O papel da aplicação tem apenas `SELECT` e `INSERT` nesta tabela.
 
 | Coluna | Tipo | Nulo | Regras |
 |---|---|---|---|
@@ -532,7 +538,7 @@ UQ `(tenant_id, id)` · `CHECK (source_type <> 'MANUAL' OR category_id IS NOT NU
 
 UQ `(tenant_id, id)` · UQ `(installment_plan_id, number)`.
 
-### 3.6 Importação (fase 6)
+### 3.6 Importação (fase 7)
 
 #### `import_batches`
 
@@ -570,10 +576,10 @@ UQ `(tenant_id, id)` · UQ parcial `(tenant_id, financial_account_id, file_sha25
 | description | VARCHAR(255) | sim | valor interpretado |
 | amount | NUMERIC(15,2) | sim | valor interpretado, sempre positivo |
 | direction | VARCHAR(10) | sim | `IN` (crédito no extrato) ou `OUT` (débito); interpretado do arquivo |
-| row_type | VARCHAR(30) | sim | `INCOME`, `EXPENSE`, `TRANSFER`, `PAYMENT`; sugerido pela direção, ajustável na revisão ([RN-52a](business-rules.md#importação)) |
+| row_type | VARCHAR(30) | sim | `INCOME`, `EXPENSE`, `TRANSFER`, `SETTLEMENT`; sugerido pela direção, ajustável na revisão ([RN-52a](business-rules.md#importação-fase-7)) |
 | category_id | UUID | sim | FK composta `categories`; para `INCOME`/`EXPENSE` |
 | counterpart_account_id | UUID | sim | FK composta `financial_accounts`; para `TRANSFER`: a outra conta própria |
-| payable_id | UUID | sim | FK composta `payables`; para `PAYMENT`: a obrigação quitada |
+| scheduled_entry_id | UUID | sim | FK composta `scheduled_entries`; para `SETTLEMENT`: o lançamento previsto quitado (mesma direção) |
 | fingerprint | CHAR(64) | sim | |
 | status | VARCHAR(30) | não | `VALID`, `INVALID`, `DUPLICATE`, `IGNORED`, `IMPORTED` |
 | errors | JSONB | sim | lista de mensagens de validação |
@@ -585,10 +591,10 @@ UQ `(tenant_id, id)` · UQ `(import_batch_id, row_number)`.
 ```sql
 CHECK (row_type IS NULL OR direction IS NOT NULL)
 CHECK (row_type IS DISTINCT FROM 'INCOME'   OR direction = 'IN')
-CHECK (row_type NOT IN ('EXPENSE', 'PAYMENT') OR row_type IS NULL OR direction = 'OUT')
-CHECK ((row_type = 'TRANSFER') = (counterpart_account_id IS NOT NULL))
-CHECK ((row_type = 'PAYMENT')  = (payable_id IS NOT NULL))
-CHECK (row_type NOT IN ('TRANSFER', 'PAYMENT') OR row_type IS NULL OR category_id IS NULL)
+CHECK (row_type IS DISTINCT FROM 'EXPENSE'  OR direction = 'OUT')
+CHECK ((row_type = 'TRANSFER')   = (counterpart_account_id IS NOT NULL))
+CHECK ((row_type = 'SETTLEMENT') = (scheduled_entry_id IS NOT NULL))
+CHECK (row_type NOT IN ('TRANSFER', 'SETTLEMENT') OR row_type IS NULL OR category_id IS NULL)
 ```
 
 ### 3.7 Auditoria (fase 0)
@@ -602,15 +608,15 @@ Somente inserção: o papel da aplicação tem apenas `SELECT` e `INSERT`.
 | id | UUID | não | PK |
 | tenant_id | UUID | não | |
 | user_id | UUID | sim | FK `users` (nulo em ações de jobs) |
-| action | VARCHAR(50) | não | ex.: `TRANSACTION_CREATED`, `PAYABLE_PAID`, `TRANSACTION_CANCELED` |
-| entity_type | VARCHAR(50) | não | ex.: `TRANSACTION`, `PAYABLE` |
+| action | VARCHAR(50) | não | ex.: `TRANSACTION_CREATED`, `ENTRY_SETTLED`, `TRANSACTION_CANCELED` |
+| entity_type | VARCHAR(50) | não | ex.: `TRANSACTION`, `SCHEDULED_ENTRY` |
 | entity_id | UUID | sim | |
 | changes | JSONB | sim | `{"before": {...}, "after": {...}}` |
 | created_at | TIMESTAMPTZ | não | |
 
 Índice `(tenant_id, entity_type, entity_id)`, `(tenant_id, created_at DESC)`.
 
-### 3.8 Pós-MVP (modelagem prevista; detalhes revistos na fase de cada módulo)
+### 3.8 Cartões de crédito (fase 5)
 
 #### `credit_cards`
 
@@ -638,11 +644,12 @@ O nome do cartão é o nome da conta. Nenhum número de cartão é armazenado.
 | reference_month | DATE | não | sempre dia 1: `CHECK (EXTRACT(DAY FROM reference_month) = 1)` |
 | closing_date | DATE | não | |
 | due_date | DATE | não | |
-| status | VARCHAR(30) | não | `OPEN`, `CLOSED` (a situação de pagamento fica na `payable` da fatura) |
-| total_amount | NUMERIC(15,2) | não | `>= 0`; soma dos itens, mantida pela aplicação |
+| total_amount | NUMERIC(15,2) | não | `>= 0`; soma dos itens cujas compras estão `POSTED`, mantida pela aplicação na mesma transação de banco |
 | created_at, updated_at | TIMESTAMPTZ | não | |
 
-UQ `(credit_card_id, reference_month)`.
+UQ `(tenant_id, id)` · UQ `(credit_card_id, reference_month)`.
+
+Aberta ou fechada é calculado pela data de fechamento ([RN-99](business-rules.md#cartões-de-crédito-fase-5--básico)); a situação de pagamento fica no lançamento previsto da fatura.
 
 #### `invoice_items`
 
@@ -656,7 +663,9 @@ UQ `(credit_card_id, reference_month)`.
 | amount | NUMERIC(15,2) | não | `> 0` |
 | created_at | TIMESTAMPTZ | não | |
 
-UQ parcial `(transaction_id) WHERE installment_id IS NULL`.
+UQ parcial `(transaction_id) WHERE installment_id IS NULL`. Itens nunca são apagados: quando a compra é cancelada, deixam de contar no total da fatura. O papel da aplicação tem apenas `SELECT` e `INSERT`.
+
+### 3.9 Pós-MVP (modelagem prevista; detalhes revistos na fase de cada módulo)
 
 #### `loan_contracts`
 
@@ -708,7 +717,7 @@ CREATE POLICY tenant_isolation ON <tabela>
   WITH CHECK (tenant_id = app_current_tenant());
 ```
 
-**Com RLS:** `categories`, `audit_logs`, `financial_accounts`, `transactions`, `payables`, `payment_allocations`, `recurrence_rules`, `installment_plans`, `installments`, `import_batches`, `import_rows`, `credit_cards`, `invoices`, `invoice_items`, `loan_contracts`, `subscriptions`, `notifications`.
+**Com RLS:** `categories`, `audit_logs`, `financial_accounts`, `transactions`, `scheduled_entries`, `payment_allocations`, `recurrence_rules`, `installment_plans`, `installments`, `import_batches`, `import_rows`, `credit_cards`, `invoices`, `invoice_items`, `loan_contracts`, `subscriptions`, `notifications`.
 
 **Sem RLS** (protegidas na aplicação; o login precisa lê-las antes de existir um tenant ativo): `users`, `tenants`, `tenant_members`, `refresh_tokens`, `password_reset_tokens`, `default_categories`, `plans`.
 
@@ -729,7 +738,7 @@ Toda view criada sobre tabelas com RLS **deve** usar `WITH (security_invoker = t
 | Tabelas | `gestor_app` pode |
 |---|---|
 | `default_categories`, `plans` | SELECT |
-| `audit_logs`, `payment_allocations`, `installments` | SELECT, INSERT |
+| `audit_logs`, `payment_allocations`, `installments`, `invoice_items` | SELECT, INSERT |
 | `refresh_tokens`, `password_reset_tokens` | SELECT, INSERT, UPDATE, DELETE (limpeza de expirados) |
 | `financial_accounts`, `categories` | SELECT, INSERT, UPDATE, DELETE (FKs bloqueiam a exclusão de registros em uso) |
 | Todas as demais | SELECT, INSERT, UPDATE |
@@ -742,8 +751,8 @@ Concedidas nas migrações, com `ALTER DEFAULT PRIVILEGES` na primeira migraçã
 |---|---|
 | Saldo atual da conta | `initial_balance` + Σ efeitos das transações `POSTED` com `transaction_date >= initial_balance_date` (efeito: INCOME +, EXPENSE −, TRANSFER − na origem e + no destino) |
 | Saldo ao fim de um dia D anterior a `initial_balance_date` | `initial_balance` − Σ efeitos das transações `POSTED` com `D < transaction_date < initial_balance_date` |
-| Valor pago de uma obrigação | Σ `payment_allocations.amount` cujas transações estão `POSTED` |
-| Saldo devedor de uma obrigação | `payables.amount` − valor pago (zero se `CANCELED`) |
-| Situação efetiva da obrigação | ver [RN-12](business-rules.md#contas-a-pagar) |
+| Valor quitado de um lançamento previsto | Σ `payment_allocations.amount` cujas transações estão `POSTED` |
+| Restante de um lançamento previsto | `scheduled_entries.amount` − valor quitado (zero se `CANCELED`) |
+| Situação efetiva do lançamento previsto | ver [RN-12](business-rules.md#lançamentos-previstos-a-pagar-e-a-receber) |
 
 Se forem implementados como views, valem as regras de §4.3.
