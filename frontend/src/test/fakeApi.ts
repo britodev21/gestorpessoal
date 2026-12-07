@@ -1,6 +1,11 @@
 import { vi } from 'vitest'
 
-export type Handler = (path: string, init: RequestInit | undefined) => Response | undefined
+export type Handler = (path: string, init: RequestInit | undefined) => Response | Promise<Response> | undefined
+
+/** Resposta que só chega depois de {@code ms} milissegundos (requisição em andamento). */
+export function delayed(response: Response, ms = 100): Promise<Response> {
+  return new Promise((resolve) => setTimeout(() => resolve(response), ms))
+}
 
 export function json(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {

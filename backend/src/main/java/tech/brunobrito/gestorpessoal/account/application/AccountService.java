@@ -60,7 +60,7 @@ public class AccountService {
     /** Substitui os dados da conta. Mudar o saldo inicial ou a data dele é auditado (RN-03, RN-70). */
     @Transactional
     public AccountResponse updateAccount(UUID id, AccountCommand command) {
-        FinancialAccount account = find(id);
+        FinancialAccount account = findForUpdate(id);
         if (!account.isActive()) {
             throw AccountException.archived();
         }
@@ -83,7 +83,7 @@ public class AccountService {
     /** Arquiva a conta; só com saldo atual zero (RN-01). Arquivar uma conta já arquivada não muda nada. */
     @Transactional
     public AccountResponse archiveAccount(UUID id) {
-        FinancialAccount account = find(id);
+        FinancialAccount account = findForUpdate(id);
         if (account.isActive()) {
             if (currentBalance(account).signum() != 0) {
                 throw AccountException.nonZeroBalance();
@@ -96,7 +96,7 @@ public class AccountService {
 
     @Transactional
     public AccountResponse reactivateAccount(UUID id) {
-        FinancialAccount account = find(id);
+        FinancialAccount account = findForUpdate(id);
         if (!account.isActive()) {
             account.reactivate();
             auditLog.record(ENTITY_TYPE, id, "REACTIVATE", Map.of("active", false), Map.of("active", true));
@@ -107,7 +107,7 @@ public class AccountService {
     /** Exclui a conta enquanto nada a referencia; as FKs recusam o resto (RN-01). */
     @Transactional
     public void deleteAccount(UUID id) {
-        FinancialAccount account = find(id);
+        FinancialAccount account = findForUpdate(id);
         Map<String, Object> snapshot = snapshot(account);
         repository.delete(account);
         try {
@@ -125,6 +125,11 @@ public class AccountService {
 
     private FinancialAccount find(UUID id) {
         return repository.findById(id).orElseThrow(AccountException::notFound);
+    }
+
+    /** Para alterar: trava a linha, para que cliques duplos e abas paralelas decidam um de cada vez. */
+    private FinancialAccount findForUpdate(UUID id) {
+        return repository.findByIdForUpdate(id).orElseThrow(AccountException::notFound);
     }
 
     private LocalDate resolveInitialBalanceDate(UUID tenantId, LocalDate requested) {

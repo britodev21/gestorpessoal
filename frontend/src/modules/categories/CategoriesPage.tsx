@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toFormError, type FormError } from '../../components/apiErrors'
 import { FormAlert } from '../../components/FormAlert'
@@ -29,13 +29,23 @@ export function CategoriesPage() {
   const activeType = categoryTypeFromQuery(searchParams.get('tipo'))
   const tab = TABS.find((option) => option.type === activeType) ?? TABS[0]
 
+  // Uma reativação por vez: o ref barra o segundo clique antes de o botão ser desabilitado na tela.
+  const reactivating = useRef(false)
+  const [pendingId, setPendingId] = useState<string | null>(null)
+
   async function reactivate(id: string) {
+    if (reactivating.current) return
+    reactivating.current = true
+    setPendingId(id)
     setActionError(null)
     try {
       await categoryApi.reactivateCategory(id)
       reload()
     } catch (error) {
       setActionError(toFormError(error))
+    } finally {
+      reactivating.current = false
+      setPendingId(null)
     }
   }
 
@@ -103,7 +113,7 @@ export function CategoriesPage() {
                   className={ui.secondary}
                   aria-label={`Reativar ${category.name}`}
                   onClick={() => reactivate(category.id)}
-                  disabled={!online}
+                  disabled={!online || pendingId !== null}
                 >
                   Reativar
                 </button>

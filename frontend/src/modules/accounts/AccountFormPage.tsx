@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { fieldErrorsOf, toFormError, type FormError } from '../../components/apiErrors'
 import { ConfirmAction } from '../../components/ConfirmAction'
@@ -54,6 +54,8 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<FormError | null>(null)
   const [saving, setSaving] = useState(false)
+  const reactivatingRef = useRef(false)
+  const [reactivating, setReactivating] = useState(false)
   const archived = account !== null && !account.active
   const locked = archived || !online || saving
 
@@ -110,12 +112,18 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
   }
 
   async function reactivate() {
-    if (!account) return
+    // O ref barra o segundo clique antes de o botão ser desabilitado na tela.
+    if (!account || reactivatingRef.current) return
+    reactivatingRef.current = true
+    setReactivating(true)
     try {
       setAccount(await accountApi.reactivateAccount(account.id))
       setFormError(null)
     } catch (error) {
       showError(error)
+    } finally {
+      reactivatingRef.current = false
+      setReactivating(false)
     }
   }
 
@@ -144,7 +152,8 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
         <div className={ui.actions}>
           <button type="submit" className={ui.primary} disabled={locked}>Salvar</button>
           {archived && (
-            <button type="button" className={ui.secondary} onClick={reactivate} disabled={!online}>Reativar</button>
+            <button type="button" className={ui.secondary} onClick={reactivate}
+              disabled={!online || reactivating}>Reativar</button>
           )}
         </div>
       </form>

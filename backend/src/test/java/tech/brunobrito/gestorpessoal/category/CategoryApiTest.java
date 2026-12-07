@@ -6,6 +6,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,6 +22,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.support.IntegrationTest;
 import tech.brunobrito.gestorpessoal.support.ReferencingTable;
 
@@ -202,5 +209,55 @@ class CategoryApiTest extends IntegrationTest {
                     .isEqualTo("Esta categoria já está em uso. Arquive-a em vez de excluir.");
             assertThat(send(s, HttpMethod.GET, CATEGORIES + "/" + id, null)).hasStatus(HttpStatus.OK);
         }
+    }
+
+    /**
+     * Outra transação muda a linha e segura o lock; a requisição concorrente só pode decidir depois
+     * que ela terminar. Espera até a requisição estar bloqueada num lock antes de liberar.
+     */
+    private MvcTestResult whileRowIsHeld(UUID tenant, String updateSql, UUID rowId, Callable<MvcTestResult> request)
+            throws Exception {
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> holder = pool.submit(() -> TenantContextHolder.runInTenant(tenant, () ->
+                    tx.executeWithoutResult(status -> {
+                        jdbc.update(updateSql, rowId);
+                        locked.countDown();
+                        try {
+                            release.await(10, TimeUnit.SECONDS);
+                        } catch (InterruptedException ex) {
+                            Thread.currentThread().interrupt();
+                        }
+                    })));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<MvcTestResult> result = pool.submit(request);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (jdbc.queryForObject("select count(*) from pg_locks where not granted", Long.class) == 0) {
+                assertThat(System.nanoTime()).as("requisição bloqueada no lock da linha").isLessThan(deadline);
+                Thread.sleep(20);
+            }
+            release.countDown();
+            holder.get(10, TimeUnit.SECONDS);
+            return result.get(10, TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void archiveWaitsForConcurrentChangeAndAuditsOnlyRealChanges() throws Exception {
+        Session s = newSession("Ana");
+        String id = create(s, "Assinaturas", "EXPENSE");
+
+        // outra requisição já arquivou a categoria e ainda não terminou (clique duplo, outra aba)
+        MvcTestResult result = whileRowIsHeld(s.tenantId(), "update categories set is_active = false where id = ?",
+                UUID.fromString(id), () -> send(s, HttpMethod.POST, CATEGORIES + "/" + id + "/archive", null));
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat((Boolean) json(result, "$.active")).isFalse();
+        assertThat(auditActions(s.tenantId(), UUID.fromString(id))).isEmpty();
     }
 }

@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { json } from '../../test/fakeApi'
+import { callsTo, delayed, json } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
 import type { Account } from '../../services/types'
 import { bancoAntigo, carteira, nubank } from './accountFixtures'
@@ -51,5 +51,21 @@ describe('AccountsPage', () => {
 
     expect(await screen.findByText('Você ainda não tem contas.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Criar primeira conta' })).toHaveAttribute('href', '/contas/nova')
+  })
+
+  it('sends a single reactivation on double click', async () => {
+    const fetchMock = renderApp('/contas', (path, init) => {
+      if (path === '/accounts') return json(200, [nubank, bancoAntigo])
+      if (path === '/accounts/a3/reactivate' && init?.method === 'POST') return delayed(json(200, { ...bancoAntigo, active: true }))
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByText('Arquivadas (1)'))
+    await user.dblClick(screen.getByRole('button', { name: 'Reativar Banco antigo' }))
+
+    await waitFor(() => expect(callsTo(fetchMock, '/accounts/a3/reactivate')).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(callsTo(fetchMock, '/accounts/a3/reactivate')).toHaveLength(1)
   })
 })

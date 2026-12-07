@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Category } from '../../services/types'
-import { json } from '../../test/fakeApi'
+import { callsTo, delayed, json } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
 import { antiga, misteriosa, moradia, salario } from './categoryFixtures'
 
@@ -61,5 +61,21 @@ describe('CategoriesPage', () => {
 
     const link = await screen.findByRole('link', { name: 'Misteriosa' })
     expect(link.querySelector('svg')?.getAttribute('data-icon')).toBe('tag')
+  })
+
+  it('sends a single reactivation on double click', async () => {
+    const fetchMock = renderApp('/categorias', (path, init) => {
+      if (path === '/categories') return json(200, [moradia, antiga])
+      if (path === '/categories/c3/reactivate' && init?.method === 'POST') return delayed(json(200, { ...antiga, active: true }))
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByText('Arquivadas (1)'))
+    await user.dblClick(screen.getByRole('button', { name: 'Reativar Antiga' }))
+
+    await waitFor(() => expect(callsTo(fetchMock, '/categories/c3/reactivate')).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(callsTo(fetchMock, '/categories/c3/reactivate')).toHaveLength(1)
   })
 })

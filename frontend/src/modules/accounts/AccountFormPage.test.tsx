@@ -1,7 +1,7 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { callsTo, json } from '../../test/fakeApi'
+import { callsTo, delayed, json } from '../../test/fakeApi'
 import { bodyOf, renderApp } from '../../test/renderApp'
 import { bancoAntigo, localToday, nubank } from './accountFixtures'
 
@@ -128,5 +128,19 @@ describe('AccountFormPage', () => {
     expect(await screen.findByRole('button', { name: 'Salvar' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Arquivar' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Excluir' })).toBeDisabled()
+  })
+
+  it('sends a single reactivation on double click', async () => {
+    const fetchMock = renderApp('/contas/a3', (path, init) => {
+      if (path === '/accounts/a3/reactivate' && init?.method === 'POST') return delayed(json(200, { ...bancoAntigo, active: true }))
+      if (path === '/accounts/a3') return json(200, bancoAntigo)
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    await user.dblClick(await screen.findByRole('button', { name: 'Reativar' }))
+
+    await waitFor(() => expect(screen.getByLabelText('Nome')).toBeEnabled())
+    expect(callsTo(fetchMock, '/accounts/a3/reactivate')).toHaveLength(1)
   })
 })

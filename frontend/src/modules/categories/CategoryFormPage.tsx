@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { fieldErrorsOf, toFormError, type FormError } from '../../components/apiErrors'
 import { ConfirmAction } from '../../components/ConfirmAction'
@@ -58,6 +58,8 @@ function CategoryForm({ initial, newType, categoryApi }: CategoryFormProps) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<FormError | null>(null)
   const [saving, setSaving] = useState(false)
+  const reactivatingRef = useRef(false)
+  const [reactivating, setReactivating] = useState(false)
   const archived = category !== null && !category.active
   const locked = archived || !online || saving
   // Uma cor fora da paleta (gravada por outro meio) continua selecionável.
@@ -119,12 +121,18 @@ function CategoryForm({ initial, newType, categoryApi }: CategoryFormProps) {
   }
 
   async function reactivate() {
-    if (!category) return
+    // O ref barra o segundo clique antes de o botão ser desabilitado na tela.
+    if (!category || reactivatingRef.current) return
+    reactivatingRef.current = true
+    setReactivating(true)
     try {
       setCategory(await categoryApi.reactivateCategory(category.id))
       setFormError(null)
     } catch (error) {
       showError(error)
+    } finally {
+      reactivatingRef.current = false
+      setReactivating(false)
     }
   }
 
@@ -176,7 +184,8 @@ function CategoryForm({ initial, newType, categoryApi }: CategoryFormProps) {
         <div className={ui.actions}>
           <button type="submit" className={ui.primary} disabled={locked}>Salvar</button>
           {archived && (
-            <button type="button" className={ui.secondary} onClick={reactivate} disabled={!online}>Reativar</button>
+            <button type="button" className={ui.secondary} onClick={reactivate}
+              disabled={!online || reactivating}>Reativar</button>
           )}
         </div>
       </form>

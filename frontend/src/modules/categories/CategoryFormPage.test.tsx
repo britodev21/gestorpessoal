@@ -1,7 +1,7 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { json } from '../../test/fakeApi'
+import { callsTo, delayed, json } from '../../test/fakeApi'
 import { bodyOf, renderApp } from '../../test/renderApp'
 import { moradia } from './categoryFixtures'
 
@@ -76,5 +76,20 @@ describe('CategoryFormPage', () => {
     expect(await screen.findByRole('heading', { name: 'Categorias' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([input, init]) =>
       String(input) === '/api/v1/categories/c1' && init?.method === 'DELETE')).toBe(true)
+  })
+
+  it('sends a single reactivation on double click', async () => {
+    const archived = { ...moradia, active: false }
+    const fetchMock = renderApp('/categorias/c1', (path, init) => {
+      if (path === '/categories/c1/reactivate' && init?.method === 'POST') return delayed(json(200, moradia))
+      if (path === '/categories/c1') return json(200, archived)
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    await user.dblClick(await screen.findByRole('button', { name: 'Reativar' }))
+
+    await waitFor(() => expect(screen.getByLabelText('Nome')).toBeEnabled())
+    expect(callsTo(fetchMock, '/categories/c1/reactivate')).toHaveLength(1)
   })
 })

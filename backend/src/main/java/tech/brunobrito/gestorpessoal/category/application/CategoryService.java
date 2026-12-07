@@ -57,7 +57,7 @@ public class CategoryService {
      */
     @Transactional
     public CategoryResponse updateCategory(UUID id, CategoryCommand command) {
-        Category category = find(id);
+        Category category = findForUpdate(id);
         if (!category.isActive()) {
             throw CategoryException.archived();
         }
@@ -72,7 +72,7 @@ public class CategoryService {
     /** Arquiva a categoria (RN-02). Arquivar uma categoria já arquivada não muda nada. */
     @Transactional
     public CategoryResponse archiveCategory(UUID id) {
-        Category category = find(id);
+        Category category = findForUpdate(id);
         if (category.isActive()) {
             category.archive();
             auditLog.record(ENTITY_TYPE, id, "ARCHIVE", Map.of("active", true), Map.of("active", false));
@@ -82,7 +82,7 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse reactivateCategory(UUID id) {
-        Category category = find(id);
+        Category category = findForUpdate(id);
         if (!category.isActive()) {
             category.reactivate();
             auditLog.record(ENTITY_TYPE, id, "REACTIVATE", Map.of("active", false), Map.of("active", true));
@@ -93,7 +93,7 @@ public class CategoryService {
     /** Exclui a categoria enquanto nada a referencia; as FKs recusam o resto (RN-02). */
     @Transactional
     public void deleteCategory(UUID id) {
-        Category category = find(id);
+        Category category = findForUpdate(id);
         Map<String, Object> snapshot = snapshot(category);
         repository.delete(category);
         try {
@@ -112,6 +112,11 @@ public class CategoryService {
 
     private Category find(UUID id) {
         return repository.findById(id).orElseThrow(CategoryException::notFound);
+    }
+
+    /** Para alterar: trava a linha, para que cliques duplos e abas paralelas decidam um de cada vez. */
+    private Category findForUpdate(UUID id) {
+        return repository.findByIdForUpdate(id).orElseThrow(CategoryException::notFound);
     }
 
     /** Grava agora para que o índice único de nome responda dentro deste método (corrida entre requisições). */
