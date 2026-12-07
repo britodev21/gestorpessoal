@@ -18,12 +18,12 @@ class TenantTodayTest extends IntegrationTest {
 
     @Test
     void todayUsesTenantTimezone() {
-        UUID tenant = newTenant(); // fuso padrão: America/Sao_Paulo (UTC-3)
-
-        clock.set(Instant.parse("2026-12-07T02:30:00Z"));
-        assertThat(tenantService.today(tenant)).isEqualTo(LocalDate.of(2026, 12, 6));
+        UUID tenant = newTenant(); // fuso padrão: America/Campo_Grande (UTC-4)
 
         clock.set(Instant.parse("2026-12-07T03:30:00Z"));
+        assertThat(tenantService.today(tenant)).isEqualTo(LocalDate.of(2026, 12, 6));
+
+        clock.set(Instant.parse("2026-12-07T04:30:00Z"));
         assertThat(tenantService.today(tenant)).isEqualTo(LocalDate.of(2026, 12, 7));
     }
 }

@@ -16,10 +16,10 @@ export const bancoAntigo: Account = {
   balance: '0.00', active: false,
 }
 
-/** A data de hoje em São Paulo (fuso padrão dos espaços), no formato da API (aaaa-mm-dd). */
-export function todayInSaoPaulo(): string {
+/** A data de hoje em Campo Grande (fuso padrão dos espaços), no formato da API (aaaa-mm-dd). */
+export function todayInCampoGrande(): string {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: 'America/Campo_Grande', year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(new Date())
   const part = (type: string) => parts.find((p) => p.type === type)?.value
   return `${part('year')}-${part('month')}-${part('day')}`

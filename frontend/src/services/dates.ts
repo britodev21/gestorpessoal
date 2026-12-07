@@ -1,5 +1,5 @@
 /** Fuso padrão dos espaços financeiros (tenants.timezone). */
-export const DEFAULT_TIMEZONE = 'America/Sao_Paulo'
+export const DEFAULT_TIMEZONE = 'America/Campo_Grande'
 
 /**
  * A data de hoje no fuso do espaço financeiro (RN-80), no formato da API (aaaa-mm-dd). Um fuso

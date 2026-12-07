@@ -36,7 +36,7 @@ class MeControllerTest extends IntegrationTest {
         assertThat((Integer) json(result, "$.length()")).isEqualTo(1);
         assertThat((String) json(result, "$[0].name")).isEqualTo("Finanças de Ana");
         assertThat((String) json(result, "$[0].role")).isEqualTo("OWNER");
-        assertThat((String) json(result, "$[0].timezone")).isEqualTo("America/Sao_Paulo");
+        assertThat((String) json(result, "$[0].timezone")).isEqualTo("America/Campo_Grande");
         assertThat((String) json(result, "$[0].tenantId")).isNotBlank();
     }
 }

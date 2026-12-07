@@ -68,7 +68,7 @@ class AccountApiTest extends IntegrationTest {
     }
 
     private LocalDate today() {
-        return LocalDate.ofInstant(clock.instant(), ZoneId.of("America/Sao_Paulo"));
+        return LocalDate.ofInstant(clock.instant(), ZoneId.of("America/Campo_Grande"));
     }
 
     /** Valor de um campo do JSON de auditoria ({@code changes -> side -> field}) da única linha da entidade. */

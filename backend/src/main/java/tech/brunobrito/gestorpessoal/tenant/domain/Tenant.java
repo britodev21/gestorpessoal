@@ -17,7 +17,7 @@ import org.hibernate.annotations.UuidGenerator;
 @Table(name = "tenants")
 public class Tenant {
 
-    public static final String DEFAULT_TIMEZONE = "America/Sao_Paulo";
+    public static final String DEFAULT_TIMEZONE = "America/Campo_Grande";
 
     @Id
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { callsTo, delayed, json } from '../../test/fakeApi'
 import { bodyOf, renderApp } from '../../test/renderApp'
-import { bancoAntigo, carteira, todayInSaoPaulo, nubank } from './accountFixtures'
+import { bancoAntigo, carteira, todayInCampoGrande, nubank } from './accountFixtures'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -29,7 +29,7 @@ describe('AccountFormPage', () => {
     const post = fetchMock.mock.calls.find(([input, init]) =>
       String(input) === '/api/v1/accounts' && init?.method === 'POST')
     expect(bodyOf(post?.[1])).toEqual({
-      name: 'Nubank', type: 'BANK', initialBalance: '1234.56', initialBalanceDate: todayInSaoPaulo(),
+      name: 'Nubank', type: 'BANK', initialBalance: '1234.56', initialBalanceDate: todayInCampoGrande(),
     })
   })
 
