@@ -287,7 +287,7 @@ Fluxo de trabalho:
 | `POST /api/v1/auth/password/forgot` | Solicita a recuperação de senha (resposta sempre igual) |
 | `POST /api/v1/auth/password/reset` | Redefine a senha com o token recebido por e-mail |
 | `GET /api/v1/me` | Dados do usuário autenticado |
-| `GET /api/v1/me/tenants` | Tenants em que o usuário tem vínculo ativo, com o papel |
+| `GET /api/v1/me/tenants` | Tenants em que o usuário tem vínculo ativo, com o papel e o fuso (`timezone`; desde a fase 1, para o frontend calcular "hoje" no fuso do espaço, RN-80) |
 | `GET /api/v1/categories` | Lista as categorias do tenant ativo. É a primeira rota com `X-Tenant-Id` e serve para provar o isolamento de ponta a ponta |
 
 ### 10.2 Fase 1 — Contas e categorias (alinhada em 2026-12-07)
@@ -298,7 +298,7 @@ Fluxo de trabalho:
 |---|---|
 | `/` (Visão geral) | Saldo total das contas ativas e a lista delas, com atalho para criar a primeira conta. Substitui a lista de categorias da fase 0 até o dashboard da fase 6 |
 | `/contas` | Saldo total no topo, contas ativas (nome, tipo, saldo atual) e botão "Nova conta". As arquivadas ficam numa seção recolhida "Arquivadas (n)", com opção de reativar |
-| `/contas/nova`, `/contas/:id` | Formulário em página própria: nome, tipo (Conta bancária, Carteira digital, Dinheiro), saldo inicial (pode ser negativo) e a data desse saldo (padrão: hoje). Na edição, botões para arquivar e excluir, com confirmação na própria página |
+| `/contas/nova`, `/contas/:id` | Formulário em página própria: nome, tipo (Conta bancária, Carteira digital, Dinheiro), saldo inicial e a data desse saldo (padrão: hoje no fuso do espaço). O saldo negativo é informado pela opção "Saldo negativo", porque o teclado numérico do celular não tem sinal de menos. Na edição, botões para arquivar e excluir, com confirmação na própria página |
 | `/categorias` | Abas Despesas e Receitas; cada categoria com ícone na sua cor; botão "Nova categoria"; arquivadas recolhidas, com opção de reativar |
 | `/categorias/nova`, `/categorias/:id` | Nome, tipo, cor (paleta de 12) e ícone (grade de ícones); na edição, arquivar e excluir |
 
@@ -380,3 +380,4 @@ Decisões do alinhamento da fase 1 (2026-12-07), tomadas pelo implementador e ai
 30. Arquivar e reativar são idempotentes e só geram auditoria quando mudam algo.
 31. Nome de conta repetido é recusado sem diferenciar maiúsculas; nome de categoria, dentro do mesmo tipo (as restrições únicas de `database.md` §3.3).
 32. O backend aceita qualquer nome de ícone no formato do Lucide, sem lista fechada; o frontend oferece uma grade curta e mostra um ícone genérico para nomes que não conhece.
+33. Alterações concorrentes na mesma conta ou categoria (clique duplo, duas abas) esperam a vez: o backend trava a linha durante editar, arquivar, reativar e excluir.

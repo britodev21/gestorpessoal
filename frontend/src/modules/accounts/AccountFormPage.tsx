@@ -10,7 +10,7 @@ import { useAuth } from '../../contexts/useAuth'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useTenantData } from '../../hooks/useTenantData'
 import { createAccountApi, type AccountApi } from '../../services/accountApi'
-import { todayIso } from '../../services/dates'
+import { todayIn } from '../../services/dates'
 import { formatMoneyInput, parseMoneyInput } from '../../services/money'
 import type { Account, AccountType } from '../../services/types'
 import { ACCOUNT_TYPES } from './accountTypes'
@@ -38,6 +38,12 @@ export function AccountFormPage() {
   )
 }
 
+/** Aplica a opção "Saldo negativo"; um valor digitado com "-" continua negativo. */
+function withSign(amount: string | null, negative: boolean): string | null {
+  if (amount === null || !negative || amount.startsWith('-') || amount === '0.00') return amount
+  return `-${amount}`
+}
+
 interface AccountFormProps {
   initial: Account | null
   accountApi: AccountApi
@@ -46,11 +52,16 @@ interface AccountFormProps {
 function AccountForm({ initial, accountApi }: AccountFormProps) {
   const navigate = useNavigate()
   const online = useOnlineStatus()
+  const { activeTenant } = useAuth()
+  const today = todayIn(activeTenant?.timezone)
   const [account, setAccount] = useState(initial)
   const [name, setName] = useState(initial?.name ?? '')
   const [type, setType] = useState<AccountType>(initial?.type ?? 'BANK')
-  const [initialBalance, setInitialBalance] = useState(initial ? formatMoneyInput(initial.initialBalance) : '0,00')
-  const [initialBalanceDate, setInitialBalanceDate] = useState(initial?.initialBalanceDate ?? todayIso())
+  // O teclado numérico do celular não tem sinal de menos: o valor é digitado sem sinal e o sinal vem da opção.
+  const [initialBalance, setInitialBalance] = useState(
+    initial ? formatMoneyInput(initial.initialBalance.replace(/^-/, '')) : '0,00')
+  const [negative, setNegative] = useState(initial?.initialBalance.startsWith('-') ?? false)
+  const [initialBalanceDate, setInitialBalanceDate] = useState(initial?.initialBalanceDate ?? today)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<FormError | null>(null)
   const [saving, setSaving] = useState(false)
@@ -68,7 +79,7 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const errors: Record<string, string> = {}
-    const amount = parseMoneyInput(initialBalance)
+    const amount = withSign(parseMoneyInput(initialBalance), negative)
     if (!name.trim()) errors.name = 'Informe o nome.'
     if (amount === null) errors.initialBalance = 'Valor inválido. Use o formato 1.234,56.'
     if (!initialBalanceDate) errors.initialBalanceDate = 'Informe a data do saldo.'
@@ -145,7 +156,11 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
         </SelectField>
         <FormField label="Saldo inicial" value={initialBalance} onChange={(e) => setInitialBalance(e.target.value)}
           inputMode="decimal" error={fieldErrors.initialBalance} disabled={archived} autoComplete="off" />
-        <FormField label="Saldo em" type="date" value={initialBalanceDate} max={todayIso()}
+        <label className={ui.checkbox}>
+          <input type="checkbox" checked={negative} onChange={(e) => setNegative(e.target.checked)} disabled={archived} />
+          Saldo negativo
+        </label>
+        <FormField label="Saldo em" type="date" value={initialBalanceDate} max={today}
           onChange={(e) => setInitialBalanceDate(e.target.value)} error={fieldErrors.initialBalanceDate}
           disabled={archived} />
 

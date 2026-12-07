@@ -68,8 +68,11 @@ public class TenantService implements TenantAccessVerifier {
                 .stream().filter(Tenant::isActive).collect(Collectors.toMap(Tenant::getId, Function.identity()));
         return memberships.stream()
                 .filter(member -> tenants.containsKey(member.getTenantId()))
-                .map(member -> new TenantMembershipView(member.getTenantId(), tenants.get(member.getTenantId()).getName(),
-                        member.getRole()))
+                .map(member -> {
+                    Tenant tenant = tenants.get(member.getTenantId());
+                    return new TenantMembershipView(member.getTenantId(), tenant.getName(), member.getRole(),
+                            tenant.getTimezone());
+                })
                 .sorted(Comparator.comparing(TenantMembershipView::name))
                 .toList();
     }

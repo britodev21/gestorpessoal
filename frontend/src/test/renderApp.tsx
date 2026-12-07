@@ -4,7 +4,7 @@ import { AppRoutes } from '../App'
 import { AuthProvider } from '../contexts/AuthContext'
 import { fakeApi, json, sessionResponse, type Handler } from './fakeApi'
 
-export const TENANT = { tenantId: 't1', name: 'Finanças de Ana', role: 'OWNER' } as const
+export const TENANT = { tenantId: 't1', name: 'Finanças de Ana', role: 'OWNER', timezone: 'America/Sao_Paulo' } as const
 
 /**
  * Renderiza a aplicação em {@code path} com a sessão restaurada (usuário Ana, espaço t1). As rotas

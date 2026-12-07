@@ -16,9 +16,11 @@ export const bancoAntigo: Account = {
   balance: '0.00', active: false,
 }
 
-/** A data de hoje no fuso do navegador, no formato da API (aaaa-mm-dd). */
-export function localToday(): string {
-  const now = new Date()
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+/** A data de hoje em São Paulo (fuso padrão dos espaços), no formato da API (aaaa-mm-dd). */
+export function todayInSaoPaulo(): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (type: string) => parts.find((p) => p.type === type)?.value
+  return `${part('year')}-${part('month')}-${part('day')}`
 }

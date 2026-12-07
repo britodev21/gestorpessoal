@@ -17,6 +17,8 @@ export interface TenantMembership {
   tenantId: string
   name: string
   role: TenantRole
+  /** Fuso do espaço (IANA); define o "hoje" (RN-80). */
+  timezone: string
 }
 
 export type AccountType = 'BANK' | 'WALLET' | 'CASH'

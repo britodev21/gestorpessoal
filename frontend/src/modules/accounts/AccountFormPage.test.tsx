@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { callsTo, delayed, json } from '../../test/fakeApi'
 import { bodyOf, renderApp } from '../../test/renderApp'
-import { bancoAntigo, localToday, nubank } from './accountFixtures'
+import { bancoAntigo, carteira, todayInSaoPaulo, nubank } from './accountFixtures'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -29,7 +29,7 @@ describe('AccountFormPage', () => {
     const post = fetchMock.mock.calls.find(([input, init]) =>
       String(input) === '/api/v1/accounts' && init?.method === 'POST')
     expect(bodyOf(post?.[1])).toEqual({
-      name: 'Nubank', type: 'BANK', initialBalance: '1234.56', initialBalanceDate: localToday(),
+      name: 'Nubank', type: 'BANK', initialBalance: '1234.56', initialBalanceDate: todayInSaoPaulo(),
     })
   })
 
@@ -142,5 +142,48 @@ describe('AccountFormPage', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Nome')).toBeEnabled())
     expect(callsTo(fetchMock, '/accounts/a3/reactivate')).toHaveLength(1)
+  })
+
+  it('creates a negative balance with the "Saldo negativo" option (no minus key on phone keypads)', async () => {
+    const fetchMock = renderApp('/contas/nova', (path, init) => {
+      if (path === '/accounts' && init?.method === 'POST') return json(201, carteira)
+      if (path === '/accounts') return json(200, [carteira])
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByLabelText('Nome'), 'Cheque especial')
+    await user.clear(screen.getByLabelText('Saldo inicial'))
+    await user.type(screen.getByLabelText('Saldo inicial'), '150,50')
+    await user.click(screen.getByRole('checkbox', { name: 'Saldo negativo' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await screen.findByRole('heading', { name: 'Contas' })
+    const post = fetchMock.mock.calls.find(([input, init]) =>
+      String(input) === '/api/v1/accounts' && init?.method === 'POST')
+    expect(bodyOf(post?.[1])).toMatchObject({ initialBalance: '-150.50' })
+  })
+
+  it('shows a negative balance as an amount with "Saldo negativo" checked', async () => {
+    renderApp('/contas/a2', (path) => (path === '/accounts/a2' ? json(200, carteira) : undefined))
+
+    expect(await screen.findByLabelText('Saldo inicial')).toHaveValue('150,50')
+    expect(screen.getByRole('checkbox', { name: 'Saldo negativo' })).toBeChecked()
+  })
+
+  it("defaults the balance date to today in the space's timezone, not the browser's", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-07T20:00:00Z')) // em Tóquio (UTC+9) já é 08/12
+    try {
+      renderApp('/contas/nova', (path) => (path === '/me/tenants'
+        ? json(200, [{ tenantId: 't1', name: 'Finanças de Ana', role: 'OWNER', timezone: 'Asia/Tokyo' }])
+        : undefined))
+
+      const date = await screen.findByLabelText('Saldo em')
+      expect(date).toHaveValue('2026-12-08')
+      expect(date).toHaveAttribute('max', '2026-12-08')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
