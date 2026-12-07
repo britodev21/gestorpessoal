@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -34,6 +35,20 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected TransactionTemplate tx;
+
+    @Autowired
+    protected MutableClock clock;
+
+    @AfterEach
+    void resetClock() {
+        clock.reset();
+    }
+
+    /** Cria um usuário diretamente na tabela e devolve o id. */
+    protected UUID newUser() {
+        return jdbc.queryForObject("insert into users (name, email, password_hash) values ('Ana', ?, 'x') returning id",
+                UUID.class, "ana+" + UUID.randomUUID() + "@x.com");
+    }
 
     /** SQLSTATE 42501: permissão negada ou violação de política de RLS. */
     protected static final String INSUFFICIENT_PRIVILEGE = "42501";
