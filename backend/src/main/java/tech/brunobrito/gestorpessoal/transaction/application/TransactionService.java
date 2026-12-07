@@ -9,6 +9,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tech.brunobrito.gestorpessoal.account.application.AccountService;
@@ -21,26 +25,57 @@ import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 import tech.brunobrito.gestorpessoal.transaction.domain.FinancialTransaction;
 import tech.brunobrito.gestorpessoal.transaction.domain.TransactionType;
 import tech.brunobrito.gestorpessoal.transaction.infrastructure.FinancialTransactionRepository;
+import tech.brunobrito.gestorpessoal.transaction.infrastructure.TransactionSpecifications;
+import tech.brunobrito.gestorpessoal.transaction.infrastructure.TransactionTotalsQuery;
 
 /** Interface pública do módulo de movimentações. Todas as operações valem para o tenant ativo (RLS). */
 @Service
 public class TransactionService {
 
     static final String ENTITY_TYPE = "TRANSACTION";
+    static final int MAX_PAGE_SIZE = 100;
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("date"), Sort.Order.desc("createdAt"),
+            Sort.Order.desc("id"));
 
     private final FinancialTransactionRepository repository;
+    private final TransactionTotalsQuery totalsQuery;
     private final AccountService accountService;
     private final CategoryService categoryService;
     private final TenantService tenantService;
     private final AuditLog auditLog;
 
-    public TransactionService(FinancialTransactionRepository repository, AccountService accountService,
-                              CategoryService categoryService, TenantService tenantService, AuditLog auditLog) {
+    public TransactionService(FinancialTransactionRepository repository, TransactionTotalsQuery totalsQuery,
+                              AccountService accountService, CategoryService categoryService,
+                              TenantService tenantService, AuditLog auditLog) {
         this.repository = repository;
+        this.totalsQuery = totalsQuery;
         this.accountService = accountService;
         this.categoryService = categoryService;
         this.tenantService = tenantService;
         this.auditLog = auditLog;
+    }
+
+    /**
+     * Uma página das movimentações que atendem ao filtro, da mais recente para a mais antiga (no mesmo
+     * dia, a criada por último primeiro), com os totais de receitas e despesas não canceladas de todas as
+     * páginas. {@code page} negativa vira 0; {@code size} fica entre 1 e {@value #MAX_PAGE_SIZE}.
+     */
+    @Transactional(readOnly = true)
+    public TransactionPage listTransactions(TransactionFilter filter, int page, int size) {
+        int pageNumber = Math.max(page, 0);
+        int pageSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
+        Page<FinancialTransaction> result = repository.findAll(specification(filter, filter.includeCanceled()),
+                PageRequest.of(pageNumber, pageSize, NEWEST_FIRST));
+        TransactionTotalsQuery.Sums sums = totalsQuery.sum(specification(filter, false));
+        return new TransactionPage(result.getContent().stream().map(TransactionResponse::from).toList(),
+                pageNumber, pageSize, result.getTotalElements(), result.getTotalPages(),
+                new TransactionPage.Totals(TransactionResponse.money(sums.income()),
+                        TransactionResponse.money(sums.expense())));
+    }
+
+    private static Specification<FinancialTransaction> specification(TransactionFilter filter, boolean includeCanceled) {
+        return TransactionSpecifications.matching(filter.from(), filter.to(), filter.accountId(), filter.categoryId(),
+                filter.type(), includeCanceled);
     }
 
     @Transactional(readOnly = true)
