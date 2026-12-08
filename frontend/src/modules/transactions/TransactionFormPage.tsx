@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { fieldErrorsOf, toFormError, type FormError } from '../../components/apiErrors'
 import { FormAlert } from '../../components/FormAlert'
@@ -11,11 +11,12 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useTenantData } from '../../hooks/useTenantData'
 import { createAccountApi } from '../../services/accountApi'
 import { createCategoryApi } from '../../services/categoryApi'
+import { createScheduleApi, type ScheduleApi } from '../../services/scheduleApi'
 import { formatDate, formatInstantDate, todayIn } from '../../services/dates'
 import { formatMoneyInput, parseMoneyInput, withSign } from '../../services/money'
 import { createTransactionApi, type TransactionApi } from '../../services/transactionApi'
 import type {
-  Account, Category, PaymentMethod, Transaction, TransactionInput, TransactionType,
+  Account, Category, PaymentMethod, ScheduledEntry, Transaction, TransactionInput, TransactionType,
 } from '../../services/types'
 import {
   PAYMENT_METHOD_LABELS, PAYMENT_METHOD_OPTIONS, TRANSACTION_TYPE_LABELS, TRANSACTION_TYPES, transactionTypeFromQuery,
@@ -30,6 +31,7 @@ export function TransactionFormPage() {
   const transactionApi = useMemo(() => createTransactionApi(api), [api])
   const accountApi = useMemo(() => createAccountApi(api), [api])
   const categoryApi = useMemo(() => createCategoryApi(api), [api])
+  const scheduleApi = useMemo(() => createScheduleApi(api), [api])
   const load = useCallback(() => Promise.all([
     accountApi.listAccounts(),
     categoryApi.listCategories(),
@@ -58,7 +60,7 @@ export function TransactionFormPage() {
       {state.status === 'ready' && !opening && (
         <TransactionForm key={transaction?.id ?? 'nova'} initial={transaction} accounts={state.data[0]}
           categories={state.data[1]} initialType={transactionTypeFromQuery(searchParams.get('tipo'))}
-          transactionApi={transactionApi} />
+          transactionApi={transactionApi} scheduleApi={scheduleApi} />
       )}
     </div>
   )
@@ -75,9 +77,17 @@ interface TransactionFormProps {
   categories: Category[]
   initialType: TransactionType | null
   transactionApi: TransactionApi
+  scheduleApi: ScheduleApi
 }
 
-function TransactionForm({ initial, accounts, categories, initialType, transactionApi }: TransactionFormProps) {
+/** "dd/mm" de uma data da API, para as frases curtas da sugestão. */
+function dayAndMonth(isoDate: string) {
+  return formatDate(isoDate).slice(0, 5)
+}
+
+function TransactionForm({
+  initial, accounts, categories, initialType, transactionApi, scheduleApi,
+}: TransactionFormProps) {
   const navigate = useNavigate()
   const online = useOnlineStatus()
   const { activeTenant } = useAuth()
@@ -108,6 +118,37 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
     : undefined
   const readOnly = canceled || archivedAccount !== undefined
   const transfer = type === 'TRANSFER'
+  // Quitação: tipo, conta e valor vêm dos lançamentos que ela quitou; não tem categoria (RN-09).
+  const settlement = (initial?.allocations ?? []).length > 0
+
+  // Sugestão de quitação (RN-19): ao lançar receita ou despesa com valor e data, procura um lançamento
+  // previsto em aberto parecido. A resposta vale só para o valor, a data e o tipo em que foi pedida.
+  const parsedAmount = parseMoneyInput(amount)
+  const suggestionKey = !initial && (type === 'EXPENSE' || type === 'INCOME') && parsedAmount !== null
+    && !parsedAmount.startsWith('-') && parsedAmount !== '0.00' && date !== ''
+    ? `${type}|${parsedAmount}|${date}` : null
+  const [matches, setMatches] = useState<{ key: string; entries: ScheduledEntry[] } | null>(null)
+  const [dismissed, setDismissed] = useState<string | null>(null)
+  const [choice, setChoice] = useState<{ key: string; entry: ScheduledEntry } | null>(null)
+  useEffect(() => {
+    if (!suggestionKey || parsedAmount === null) return
+    let active = true
+    const timer = setTimeout(() => {
+      scheduleApi.matches(type === 'EXPENSE' ? 'OUT' : 'IN', parsedAmount, date)
+        .then((entries) => {
+          if (active) setMatches({ key: suggestionKey, entries })
+        })
+        .catch(() => undefined)
+    }, 300)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [scheduleApi, suggestionKey, type, parsedAmount, date])
+  const settling = choice && choice.key === suggestionKey ? choice.entry : null
+  const suggestions = !settling && matches && matches.key === suggestionKey && dismissed !== suggestionKey
+    ? matches.entries : []
+  const noun = type === 'EXPENSE' ? 'pagamento' : 'recebimento'
 
   const usedByInitial = (account: Account) =>
     account.id === initial?.accountId || account.id === initial?.destinationAccountId
@@ -147,7 +188,7 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
     if (transfer) {
       if (!destinationId) errors.destinationAccountId = 'Escolha a conta de destino.'
       else if (destinationId === accountId) errors.destinationAccountId = 'Escolha uma conta diferente da de origem.'
-    } else if (!categoryId) {
+    } else if (!categoryId && !settlement && !settling) {
       errors.categoryId = 'Escolha a categoria.'
     }
     if (!description.trim()) errors.description = 'Informe a descrição.'
@@ -159,7 +200,7 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
       type,
       accountId,
       destinationAccountId: transfer ? destinationId : null,
-      categoryId: transfer ? null : categoryId,
+      categoryId: transfer || settlement ? null : categoryId,
       amount: parsed,
       date,
       description: description.trim(),
@@ -171,6 +212,11 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
     try {
       if (initial) {
         await transactionApi.updateTransaction(initial.id, input)
+      } else if (settling) {
+        await scheduleApi.settle({
+          accountId, date, description: input.description, paymentMethod: input.paymentMethod, notes: input.notes,
+          allocations: [{ scheduledEntryId: settling.id, amount: parsed, interestAmount: null, discountAmount: null }],
+        })
       } else {
         await transactionApi.createTransaction(input)
       }
@@ -210,7 +256,9 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
         )}
         {formError && <FormAlert title={formError.title} detail={formError.detail} />}
 
-        <fieldset className={styles.typeChoice} disabled={readOnly}>
+        {settlement && initial && <SettledEntries transaction={initial} />}
+
+        <fieldset className={styles.typeChoice} disabled={readOnly || settlement}>
           <legend>Tipo</legend>
           {TRANSACTION_TYPES.map((option) => (
             <label key={option} className={styles.typeOption}>
@@ -221,7 +269,7 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
         </fieldset>
 
         <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
-          placeholder="0,00" error={fieldErrors.amount} disabled={readOnly} autoComplete="off" />
+          placeholder="0,00" error={fieldErrors.amount} disabled={readOnly || settlement} autoComplete="off" />
         <FormField label="Data" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)}
           error={fieldErrors.date} disabled={readOnly} />
         {startsLater && !readOnly && (
@@ -232,7 +280,7 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
         )}
 
         <SelectField label={transfer ? 'De' : 'Conta'} value={accountId} onChange={(e) => setAccountId(e.target.value)}
-          error={fieldErrors.accountId} disabled={readOnly}>
+          error={fieldErrors.accountId} disabled={readOnly || settlement}>
           <option value="">Escolha a conta</option>
           {accountOptions.map((account) => (
             <option key={account.id} value={account.id}>
@@ -251,7 +299,40 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
             ))}
           </SelectField>
         )}
-        {!transfer && (
+        {suggestions.length > 0 && suggestionKey && (
+          <div className={ui.notice} role="group" aria-label="Sugestão de quitação">
+            {suggestions.length === 1 ? (
+              <>
+                <p>É o {noun} de &apos;{suggestions[0].description}&apos; (vence {dayAndMonth(suggestions[0].dueDate)})?</p>
+                <div className={ui.actions}>
+                  <button type="button" className={ui.primary}
+                    onClick={() => setChoice({ key: suggestionKey, entry: suggestions[0] })}>Sim, quitar</button>
+                  <button type="button" className={ui.secondary} onClick={() => setDismissed(suggestionKey)}>Não</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>É o {noun} de um destes?</p>
+                <div className={ui.actions}>
+                  {suggestions.map((entry) => (
+                    <button key={entry.id} type="button" className={ui.secondary}
+                      onClick={() => setChoice({ key: suggestionKey, entry })}>
+                      {entry.description} (vence {dayAndMonth(entry.dueDate)})
+                    </button>
+                  ))}
+                  <button type="button" className={ui.secondary} onClick={() => setDismissed(suggestionKey)}>Não</button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {settling && (
+          <div className={ui.notice}>
+            <p>Vai quitar &apos;{settling.description}&apos; (vence {dayAndMonth(settling.dueDate)}).</p>
+            <button type="button" className={ui.secondary} onClick={() => setChoice(null)}>Não é este</button>
+          </div>
+        )}
+        {!transfer && !settlement && !settling && (
           <SelectField label="Categoria" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
             error={fieldErrors.categoryId} disabled={readOnly}>
             <option value="">Escolha a categoria</option>
@@ -286,6 +367,24 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
       {initial && !readOnly && (
         <CancelSection transaction={initial} transactionApi={transactionApi} onError={showError} />
       )}
+    </section>
+  )
+}
+
+/** Os lançamentos previstos que a quitação quitou, com link para cada um (RN-15). */
+function SettledEntries({ transaction }: { transaction: Transaction }) {
+  const titleId = useId()
+  return (
+    <section className={ui.infoBlock} aria-labelledby={titleId}>
+      <h2 id={titleId} className={ui.subtitle}>Quitação de</h2>
+      <ul>
+        {transaction.allocations.map((allocation) => (
+          <li key={allocation.scheduledEntryId}>
+            <Link to={`/previstos/${allocation.scheduledEntryId}`}>{allocation.description}</Link>
+          </li>
+        ))}
+      </ul>
+      <p className={ui.muted}>Tipo, conta e valor vêm dos lançamentos. Para mudar, cancele e registre de novo.</p>
     </section>
   )
 }

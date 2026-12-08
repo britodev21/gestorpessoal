@@ -202,7 +202,10 @@ interface RowProps {
 
 function TransactionRow({ transaction, accounts, categories }: RowProps) {
   const accountName = (id: string | null) => accounts.find((account) => account.id === id)?.name ?? 'Conta'
-  const category = categories.find((option) => option.id === transaction.categoryId)
+  // A quitação não tem categoria: mostra a do lançamento que quitou; com vários, quantos (RN-17).
+  const allocations = transaction.allocations ?? []
+  const categoryId = transaction.categoryId ?? (allocations.length === 1 ? allocations[0].categoryId : null)
+  const category = categories.find((option) => option.id === categoryId)
   const canceled = transaction.status === 'CANCELED'
   const transfer = transaction.type === 'TRANSFER'
   // O saldo inicial não é receita nem despesa: valor neutro, com o sinal do próprio número (RN-03).
@@ -214,7 +217,8 @@ function TransactionRow({ transaction, accounts, categories }: RowProps) {
   const detail = transfer
     ? `${accountName(transaction.accountId)} → ${accountName(transaction.destinationAccountId)}`
     : opening ? accountName(transaction.accountId)
-      : `${category?.name ?? 'Sem categoria'} · ${accountName(transaction.accountId)}`
+      : allocations.length > 1 ? `${allocations.length} lançamentos · ${accountName(transaction.accountId)}`
+        : `${category?.name ?? 'Sem categoria'} · ${accountName(transaction.accountId)}`
 
   return (
     <li>

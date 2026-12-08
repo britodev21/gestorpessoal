@@ -7,7 +7,8 @@ import type { TransactionPage } from '../../services/types'
 import { bancoAntigo, carteira, nubank } from '../accounts/accountFixtures'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
 import {
-  mercado, pageOf, salarioRecebido, saldoInicialCarteira, saldoInicialNubank, saque, uberCancelado,
+  mercado, pageOf, pagamentoAluguel, pagamentoDuplo, salarioRecebido, saldoInicialCarteira, saldoInicialNubank, saque,
+  uberCancelado,
 } from './transactionFixtures'
 
 afterEach(() => {
@@ -148,6 +149,22 @@ describe('TransactionsPage', () => {
     expect(nubankRow).toHaveTextContent(/R\$\s2\.000,00/)
     expect(nubankRow).not.toHaveTextContent(/[+−]\s?R\$/)
     expect(carteiraRow).toHaveTextContent(/-R\$\s150,50/)
+  })
+
+  it('a quitação mostra a categoria do lançamento', async () => {
+    renderApp('/movimentacoes?mes=2026-12', api(() => pageOf([pagamentoAluguel])))
+
+    const list = await screen.findByRole('list', { name: 'Movimentações do mês' })
+    const row = within(list).getByRole('link', { name: /Aluguel de dezembro/ })
+    expect(row).toHaveTextContent('Moradia · Nubank')
+    expect(row).toHaveTextContent(/−\sR\$\s1\.500,00/)
+  })
+
+  it('quitação de vários mostra "2 lançamentos"', async () => {
+    renderApp('/movimentacoes?mes=2026-12', api(() => pageOf([pagamentoDuplo])))
+
+    const list = await screen.findByRole('list', { name: 'Movimentações do mês' })
+    expect(within(list).getByRole('link', { name: /Contas de dezembro/ })).toHaveTextContent('2 lançamentos · Nubank')
   })
 
   it('filtra por saldo inicial', async () => {

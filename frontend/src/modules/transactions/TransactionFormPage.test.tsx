@@ -6,7 +6,10 @@ import { bodyOf, renderApp } from '../../test/renderApp'
 import type { Account } from '../../services/types'
 import { bancoAntigo, carteira, nubank, todayInCampoGrande } from '../accounts/accountFixtures'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
-import { mercado, pageOf, saldoInicialCarteira, saldoInicialNubank, uberCancelado } from './transactionFixtures'
+import { aluguel, luz } from '../schedule/scheduleFixtures'
+import {
+  mercado, pageOf, pagamentoAluguel, saldoInicialCarteira, saldoInicialNubank, uberCancelado,
+} from './transactionFixtures'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -22,9 +25,17 @@ function api(extra: Handler = () => undefined, accounts: Account[] = [nubank, ca
     if (path === '/categories') return json(200, [moradia, salario, antiga])
     if (path === '/transactions/t1') return json(200, mercado)
     if (path === '/transactions/t4') return json(200, uberCancelado)
+    if (path === '/transactions/t6') return json(200, pagamentoAluguel)
     if (path.startsWith('/transactions?')) return json(200, pageOf([]))
+    if (path.startsWith('/scheduled-entries/matches?')) return json(200, [])
     return undefined
   }
+}
+
+/** Preenche uma despesa de 1.500,00 na Nubank, o valor do aluguel (scheduleFixtures). */
+async function fillRentLikeExpense(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByLabelText('Valor'), '1.500,00')
+  await user.selectOptions(screen.getByLabelText('Conta'), 'a1')
 }
 
 function calls(fetchMock: ReturnType<typeof renderApp>, method: string, url: string) {
@@ -170,6 +181,101 @@ describe('TransactionFormPage', () => {
 
     await screen.findByRole('heading', { name: 'Movimentações' })
     expect(calls(fetchMock, 'POST', '/api/v1/transactions')).toHaveLength(1)
+  })
+
+  describe('quitação', () => {
+    it('só descrição, data, meio e observações mudam, e mostra "Quitação de" com link', async () => {
+      const fetchMock = renderApp('/movimentacoes/t6', api((path, init) =>
+        path === '/transactions/t6' && init?.method === 'PUT' ? json(200, pagamentoAluguel) : undefined))
+      const user = userEvent.setup()
+
+      const description = await screen.findByLabelText('Descrição')
+      await waitFor(() => expect(description).toHaveValue('Aluguel de dezembro'))
+      expect(screen.getByLabelText('Valor')).toBeDisabled()
+      expect(screen.getByLabelText('Conta')).toBeDisabled()
+      expect(screen.getByRole('radio', { name: 'Receita' })).toBeDisabled()
+      expect(screen.queryByLabelText('Categoria')).not.toBeInTheDocument()
+      const paid = screen.getByRole('region', { name: 'Quitação de' })
+      expect(within(paid).getByRole('link', { name: /Aluguel/ })).toHaveAttribute('href', '/previstos/e1')
+
+      await user.clear(description)
+      await user.type(description, 'Aluguel pago')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      await screen.findByRole('heading', { name: 'Movimentações' })
+      expect(bodyOf(calls(fetchMock, 'PUT', '/api/v1/transactions/t6')[0][1])).toMatchObject({
+        type: 'EXPENSE', accountId: 'a1', categoryId: null, amount: '1500.00', description: 'Aluguel pago',
+      })
+    })
+
+    it('sugere quitar o lançamento parecido e, com "Sim, quitar", envia uma quitação', async () => {
+      const fetchMock = renderApp('/movimentacoes/nova', api((path, init) => {
+        if (path.startsWith('/scheduled-entries/matches?')) return json(200, [aluguel])
+        if (path === '/settlements' && init?.method === 'POST') return json(201, pagamentoAluguel)
+        return undefined
+      }))
+      const user = userEvent.setup()
+
+      await fillRentLikeExpense(user)
+      expect(await screen.findByText("É o pagamento de 'Aluguel' (vence 10/12)?")).toBeInTheDocument()
+      const matchRequest = fetchMock.mock.calls.map(([input]) => String(input))
+        .find((url) => url.startsWith('/api/v1/scheduled-entries/matches?'))
+      expect(matchRequest).toContain('direction=OUT&amount=1500.00')
+      await user.click(screen.getByRole('button', { name: 'Sim, quitar' }))
+      expect(screen.queryByLabelText('Categoria')).not.toBeInTheDocument()
+      await user.type(screen.getByLabelText('Descrição'), 'Aluguel')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      await screen.findByRole('heading', { name: 'Movimentações' })
+      expect(calls(fetchMock, 'POST', '/api/v1/transactions')).toHaveLength(0)
+      expect(bodyOf(calls(fetchMock, 'POST', '/api/v1/settlements')[0][1])).toEqual({
+        accountId: 'a1', date: todayInCampoGrande(), description: 'Aluguel', paymentMethod: null, notes: null,
+        allocations: [{ scheduledEntryId: 'e1', amount: '1500.00', interestAmount: null, discountAmount: null }],
+      })
+    })
+
+    it('"Não" segue como despesa comum', async () => {
+      const fetchMock = renderApp('/movimentacoes/nova', api((path, init) => {
+        if (path.startsWith('/scheduled-entries/matches?')) return json(200, [aluguel])
+        if (path === '/transactions' && init?.method === 'POST') return json(201, mercado)
+        return undefined
+      }))
+      const user = userEvent.setup()
+
+      await fillRentLikeExpense(user)
+      await screen.findByText("É o pagamento de 'Aluguel' (vence 10/12)?")
+      await user.click(screen.getByRole('button', { name: 'Não' }))
+      expect(screen.queryByText(/É o pagamento/)).not.toBeInTheDocument()
+      await user.selectOptions(screen.getByLabelText('Categoria'), 'c1')
+      await user.type(screen.getByLabelText('Descrição'), 'Aluguel')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      await screen.findByRole('heading', { name: 'Movimentações' })
+      expect(calls(fetchMock, 'POST', '/api/v1/transactions')).toHaveLength(1)
+      expect(calls(fetchMock, 'POST', '/api/v1/settlements')).toHaveLength(0)
+    })
+
+    it('com dois parecidos, a pessoa escolhe qual', async () => {
+      const fetchMock = renderApp('/movimentacoes/nova', api((path, init) => {
+        if (path.startsWith('/scheduled-entries/matches?')) {
+          return json(200, [aluguel, { ...luz, amount: '1500.00', remainingAmount: '1500.00' }])
+        }
+        if (path === '/settlements' && init?.method === 'POST') return json(201, pagamentoAluguel)
+        return undefined
+      }))
+      const user = userEvent.setup()
+
+      await fillRentLikeExpense(user)
+      expect(await screen.findByText('É o pagamento de um destes?')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Luz (vence 01/12)' }))
+      await user.type(screen.getByLabelText('Descrição'), 'Luz')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      await screen.findByRole('heading', { name: 'Movimentações' })
+      expect(bodyOf(calls(fetchMock, 'POST', '/api/v1/settlements')[0][1])).toMatchObject({
+        allocations: [{ scheduledEntryId: 'e2', amount: '1500.00' }],
+      })
+    })
   })
 
   describe('saldo inicial', () => {

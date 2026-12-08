@@ -43,6 +43,26 @@ export const saldoInicialCarteira: Transaction = {
   description: 'Saldo inicial',
 }
 
+/** Quitação do aluguel (lançamento e1 de scheduleFixtures, categoria Moradia). */
+export const pagamentoAluguel: Transaction = {
+  ...base, id: 't6', type: 'EXPENSE', accountId: 'a1', amount: '1500.00', date: '2026-12-05',
+  description: 'Aluguel de dezembro',
+  allocations: [{
+    scheduledEntryId: 'e1', description: 'Aluguel', categoryId: 'c1', amount: '1500.00', interestAmount: '0.00',
+    discountAmount: '0.00',
+  }],
+}
+
+/** Uma quitação de dois lançamentos. */
+export const pagamentoDuplo: Transaction = {
+  ...pagamentoAluguel, id: 't7', amount: '1700.00', description: 'Contas de dezembro',
+  allocations: [
+    ...pagamentoAluguel.allocations,
+    { scheduledEntryId: 'e2', description: 'Luz', categoryId: 'c1', amount: '200.00', interestAmount: '0.00',
+      discountAmount: '0.00' },
+  ],
+}
+
 /** Uma página da lista, com totais padrão. */
 export function pageOf(items: Transaction[], extra: Partial<TransactionPage> = {}): TransactionPage {
   return {
