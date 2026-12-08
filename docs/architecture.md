@@ -493,7 +493,7 @@ O menu lateral ganha "A pagar e receber". Sem conexão, os botões que alteram d
 
 **Fica para outras fases:** recorrências e parcelas (fase 4), fatura do cartão (fase 5), agenda por data e saldo projetado (fase 6).
 
-### 10.5 Fase 4 — Recorrências e parcelamentos (proposta, aguardando aprovação)
+### 10.5 Fase 4 — Recorrências e parcelamentos (alinhada em 2026-12-08)
 
 **Banco:** uma migração cria `recurrence_rules`, `installment_plans` e `installments` como em `database.md` §3.5, sem as colunas das fases seguintes (`transaction_id` da compra no cartão, `loan_contract_id`).
 - Em `scheduled_entries` entram `recurrence_rule_id`, `recurrence_date` e `installment_id`, com os CHECKs e as unicidades de §3.4. `source_type` passa a aceitar `RECURRENCE` e `INSTALLMENT`; em `installment_plans`, só `MANUAL`.
@@ -662,7 +662,7 @@ Decisões do alinhamento da fase 3 (2026-12-07), propostas pelo implementador e 
 62. A conta prevista é só sugestão. Arquivar a conta ou a categoria de um lançamento em aberto é permitido, e a edição pode mantê-las, como nas movimentações (item 35).
 63. Lançamento previsto não é excluído, só cancelado, como as movimentações.
 
-Decisões do alinhamento da fase 4 (2026-12-08), propostas pelo implementador e aguardando aprovação do usuário:
+Decisões do alinhamento da fase 4 (2026-12-08), propostas pelo implementador e aprovadas pelo usuário junto com o alinhamento:
 
 64. Recorrências e parcelamentos ficam dentro de "A pagar e receber", numa navegação de três partes, sem item novo no menu. São todos lançamentos previstos.
 65. Frequência diária, semanal, mensal ou anual, com "a cada N" de 1 a 99. A tela descreve a agenda numa frase e mostra as próximas 3 datas, para a pessoa conferir antes de salvar.
