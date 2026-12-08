@@ -1,6 +1,7 @@
 package tech.brunobrito.gestorpessoal.schedule.infrastructure;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -34,4 +35,17 @@ public interface ScheduledEntryRepository
 
     /** Os lançamentos gerados por uma regra, do vencimento mais distante ao mais antigo. */
     List<ScheduledEntry> findByRecurrenceRuleIdOrderByDueDateDescIdDesc(UUID recurrenceRuleId);
+
+    /**
+     * Os lançamentos pendentes (sem quitação) de uma regra, travados em ordem de id. Uma quitação que
+     * termina enquanto se espera a trava tira o lançamento da lista (o PostgreSQL reavalia a condição).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from ScheduledEntry e where e.recurrenceRuleId = :ruleId "
+            + "and e.status = tech.brunobrito.gestorpessoal.schedule.domain.EntryStatus.PENDING order by e.id")
+    List<ScheduledEntry> findPendingOfRuleForUpdate(@Param("ruleId") UUID ruleId);
+
+    /** A ocorrência mais recente já gerada pela regra, cancelada ou não. */
+    @Query("select max(e.recurrenceDate) from ScheduledEntry e where e.recurrenceRuleId = :ruleId")
+    Optional<LocalDate> maxRecurrenceDate(@Param("ruleId") UUID ruleId);
 }

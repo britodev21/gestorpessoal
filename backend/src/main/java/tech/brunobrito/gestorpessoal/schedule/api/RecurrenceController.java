@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -44,5 +45,16 @@ public class RecurrenceController {
                                               @Valid @RequestBody RecurrenceRequest request) {
         RecurrenceResponse rule = recurrenceService.create(UUID.fromString(jwt.getSubject()), request.toCommand());
         return ResponseEntity.created(URI.create(BASE_PATH + "/" + rule.id())).body(rule);
+    }
+
+    @PutMapping("/{id}")
+    RecurrenceResponse update(@PathVariable UUID id, @Valid @RequestBody RecurrenceRequest request) {
+        return recurrenceService.update(id, request.toCommand(), Boolean.TRUE.equals(request.applyToPending()),
+                Boolean.TRUE.equals(request.cancelPendingAfterEnd()));
+    }
+
+    @PostMapping("/{id}/end")
+    RecurrenceResponse end(@PathVariable UUID id, @RequestBody(required = false) EndRecurrenceRequest request) {
+        return recurrenceService.end(id, request != null && request.cancelsPending());
     }
 }
