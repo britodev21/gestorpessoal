@@ -295,6 +295,22 @@ class AccountApiTest extends IntegrationTest {
         assertThat((String) json(result, "$.title")).isEqualTo("Conta em uso");
     }
 
+    /** Uma regra conta como uso mesmo antes de gerar lançamento (início depois do horizonte, §10.5). */
+    @Test
+    void accountUsedByARuleCannotBeDeleted() {
+        Session s = newSession("Ana");
+        String id = create(s, "Nubank");
+        Map<String, Object> rule = Entries.recurrence("OUT", "Seguro", "90.00",
+                categoryIdByName(s.user(), s.tenant(), "Moradia"), "YEARLY", 1, today().plusYears(1));
+        rule.put("accountId", id);
+        assertThat(send(s, HttpMethod.POST, "/api/v1/recurrences", rule)).hasStatus(HttpStatus.CREATED);
+
+        MvcTestResult result = send(s, HttpMethod.DELETE, ACCOUNTS + "/" + id, null);
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(result, "$.title")).isEqualTo("Conta em uso");
+    }
+
     @Test
     void referencedAccountCannotBeDeleted() {
         Session s = newSession("Ana");

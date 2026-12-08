@@ -1,0 +1,223 @@
+package tech.brunobrito.gestorpessoal.schedule.application;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tech.brunobrito.gestorpessoal.schedule.domain.EntryDirection;
+import tech.brunobrito.gestorpessoal.schedule.domain.EntryStatus;
+import tech.brunobrito.gestorpessoal.schedule.domain.Installment;
+import tech.brunobrito.gestorpessoal.schedule.domain.InstallmentPlan;
+import tech.brunobrito.gestorpessoal.schedule.domain.InstallmentSplit;
+import tech.brunobrito.gestorpessoal.schedule.domain.PlanStatus;
+import tech.brunobrito.gestorpessoal.schedule.domain.ScheduledEntry;
+import tech.brunobrito.gestorpessoal.schedule.infrastructure.InstallmentPlanRepository;
+import tech.brunobrito.gestorpessoal.schedule.infrastructure.InstallmentRepository;
+import tech.brunobrito.gestorpessoal.schedule.infrastructure.ScheduledEntryRepository;
+import tech.brunobrito.gestorpessoal.shared.audit.AuditLog;
+import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
+import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
+
+/** Parcelamentos de boleto e carnê do tenant ativo (docs/architecture.md §10.5, RN-30 a RN-37). */
+@Service
+public class InstallmentService {
+
+    static final String ENTITY_TYPE = "INSTALLMENT_PLAN";
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+    /** O maior total que cabe em NUMERIC(15,2). */
+    private static final BigDecimal MAX_TOTAL = new BigDecimal("9999999999999.99");
+    private static final int REASON_MAX = 255;
+
+    private final InstallmentPlanRepository plans;
+    private final InstallmentRepository installments;
+    private final ScheduledEntryRepository entries;
+    private final EntryReferences references;
+    private final EntryBatch batch;
+    private final TenantService tenantService;
+    private final AuditLog auditLog;
+    private final Clock clock;
+
+    public InstallmentService(InstallmentPlanRepository plans, InstallmentRepository installments,
+                              ScheduledEntryRepository entries, EntryReferences references, EntryBatch batch,
+                              TenantService tenantService, AuditLog auditLog, Clock clock) {
+        this.plans = plans;
+        this.installments = installments;
+        this.entries = entries;
+        this.references = references;
+        this.batch = batch;
+        this.tenantService = tenantService;
+        this.auditLog = auditLog;
+        this.clock = clock;
+    }
+
+    /** Os parcelamentos, do mais recente ao mais antigo, sem as parcelas. */
+    @Transactional(readOnly = true)
+    public List<InstallmentPlanResponse> list() {
+        List<InstallmentPlan> found = plans.findAll(NEWEST_FIRST);
+        Map<UUID, List<Parcel>> parcels = parcelsOf(found.stream().map(InstallmentPlan::getId).toList());
+        LocalDate today = today();
+        return found.stream()
+                .map(plan -> response(plan, parcels.getOrDefault(plan.getId(), List.of()), today, false))
+                .toList();
+    }
+
+    /** Um parcelamento, com cada parcela e o lançamento dela. */
+    @Transactional(readOnly = true)
+    public InstallmentPlanResponse get(UUID id) {
+        InstallmentPlan plan = plans.findById(id).orElseThrow(ScheduleException::planNotFound);
+        return response(plan, parcelsOf(List.of(id)).getOrDefault(id, List.of()), today(), true);
+    }
+
+    /**
+     * Cria o plano, as N parcelas e um lançamento a pagar por parcela, "{descrição} ({k}/{N})", numa transação
+     * só (RN-30 a RN-34). Os centavos do arredondamento vão para a 1ª parcela. Audita a criação com as parcelas.
+     */
+    @Transactional
+    public InstallmentPlanResponse create(UUID userId, InstallmentPlanCommand command) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        InstallmentSplit split = split(command, errors);
+        references.checkCategory(command.categoryId(), EntryDirection.OUT, null, errors);
+        references.checkAccount(command.accountId(), null, errors);
+        if (!errors.isEmpty()) {
+            throw ScheduleException.invalid(errors);
+        }
+        UUID tenantId = TenantContextHolder.require();
+        InstallmentPlan plan = plans.save(InstallmentPlan.create(tenantId, userId, command.description(),
+                split.total(), command.installmentCount(), command.firstDueDate(), command.categoryId(),
+                command.accountId()));
+        List<Parcel> parcels = new ArrayList<>();
+        int count = command.installmentCount();
+        for (InstallmentSplit.Part part : split.parts()) {
+            Installment installment = installments.save(Installment.create(tenantId, plan.getId(), part.number(),
+                    part.amount(), part.dueDate()));
+            ScheduledEntry entry = entries.save(ScheduledEntry.fromInstallment(tenantId, userId,
+                    command.description() + " (" + part.number() + "/" + count + ")", part.amount(),
+                    part.dueDate(), command.categoryId(), command.accountId(), installment.getId()));
+            parcels.add(new Parcel(installment, entry));
+        }
+        auditLog.record(ENTITY_TYPE, plan.getId(), "CREATE", null, snapshot(plan, split));
+        return response(plan, parcels, today(), false);
+    }
+
+    /**
+     * Cancela o parcelamento com motivo (RN-35): os lançamentos ainda sem quitação são cancelados com
+     * "Parcelamento cancelado: {motivo}"; os quitados ou parcialmente quitados ficam. Cada lançamento cancelado
+     * e o plano são auditados.
+     */
+    @Transactional
+    public InstallmentPlanResponse cancel(UUID id, String reason) {
+        InstallmentPlan plan = plans.findByIdForUpdate(id).orElseThrow(ScheduleException::planNotFound);
+        if (plan.getStatus() == PlanStatus.CANCELED) {
+            throw ScheduleException.planCanceled();
+        }
+        plan.cancel(clock.instant(), reason);
+        List<UUID> installmentIds = installments.findByPlanIdInOrderByNumber(List.of(id)).stream()
+                .map(Installment::getId).toList();
+        String entryReason = "Parcelamento cancelado: " + reason;
+        batch.cancel(entries.findPendingOfInstallmentsForUpdate(installmentIds),
+                entryReason.length() <= REASON_MAX ? entryReason : entryReason.substring(0, REASON_MAX));
+        auditLog.record(ENTITY_TYPE, id, "CANCEL", Map.of("status", PlanStatus.ACTIVE.name()),
+                Map.of("status", PlanStatus.CANCELED.name(), "cancelReason", reason));
+        return get(id);
+    }
+
+    /** Divide pelo valor informado; os erros de valor vão para o campo (RN-31, RN-32). */
+    private static InstallmentSplit split(InstallmentPlanCommand command, Map<String, String> errors) {
+        boolean hasTotal = command.totalAmount() != null;
+        boolean hasInstallment = command.installmentAmount() != null;
+        if (hasTotal == hasInstallment) {
+            errors.put("totalAmount", hasTotal
+                    ? "Informe só um: o valor total ou o valor da parcela."
+                    : "Informe o valor total ou o valor da parcela.");
+            return null;
+        }
+        if (hasInstallment) {
+            InstallmentSplit split = InstallmentSplit.fromInstallment(command.installmentAmount(),
+                    command.installmentCount(), command.firstDueDate());
+            if (split.total().compareTo(MAX_TOTAL) > 0) {
+                errors.put("installmentAmount", "O total passa do limite.");
+                return null;
+            }
+            return split;
+        }
+        try {
+            return InstallmentSplit.fromTotal(command.totalAmount(), command.installmentCount(),
+                    command.firstDueDate());
+        } catch (IllegalArgumentException ex) {
+            errors.put("totalAmount", "Cada parcela ficaria abaixo de R$ 0,01.");
+            return null;
+        }
+    }
+
+    /** As parcelas de cada plano, pelo número, cada uma com o lançamento dela. */
+    private Map<UUID, List<Parcel>> parcelsOf(Collection<UUID> planIds) {
+        if (planIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Installment> found = installments.findByPlanIdInOrderByNumber(planIds);
+        Map<UUID, ScheduledEntry> byInstallment = entries
+                .findByInstallmentIdIn(found.stream().map(Installment::getId).toList()).stream()
+                .collect(Collectors.toMap(ScheduledEntry::getInstallmentId, Function.identity()));
+        return found.stream().collect(Collectors.groupingBy(Installment::getPlanId, LinkedHashMap::new,
+                Collectors.mapping(installment -> new Parcel(installment, byInstallment.get(installment.getId())),
+                        Collectors.toList())));
+    }
+
+    /**
+     * Situação calculada (§12 item 70): cancelado; concluído quando nenhum lançamento está em aberto; senão
+     * ativo. Quitadas = lançamentos quitados; próximo vencimento = o menor entre os em aberto.
+     */
+    private static InstallmentPlanResponse response(InstallmentPlan plan, List<Parcel> parcels, LocalDate today,
+                                                    boolean withInstallments) {
+        List<ScheduledEntry> open = parcels.stream().map(Parcel::entry).filter(ScheduledEntry::isOpen).toList();
+        String status = plan.getStatus() == PlanStatus.CANCELED ? "CANCELED" : open.isEmpty() ? "FINISHED" : "ACTIVE";
+        int paid = (int) parcels.stream().filter(parcel -> parcel.entry().getStatus() == EntryStatus.PAID).count();
+        LocalDate next = open.stream().map(ScheduledEntry::getDueDate).min(Comparator.naturalOrder()).orElse(null);
+        List<InstallmentPlanResponse.InstallmentView> views = !withInstallments ? null : parcels.stream()
+                .sorted(Comparator.comparingInt(parcel -> parcel.installment().getNumber()))
+                .map(parcel -> new InstallmentPlanResponse.InstallmentView(parcel.installment().getNumber(),
+                        EntryResponse.money(parcel.installment().getAmount()), parcel.installment().getDueDate(),
+                        new InstallmentPlanResponse.EntryRef(parcel.entry().getId(),
+                                EntryResponse.money(parcel.entry().getAmount()), parcel.entry().getDueDate(),
+                                EntryResponse.effectiveStatus(parcel.entry(), today))))
+                .toList();
+        return new InstallmentPlanResponse(plan.getId(), plan.getDescription(),
+                EntryResponse.money(plan.getTotalAmount()), plan.getInstallmentCount(), plan.getFirstDueDate(),
+                plan.getCategoryId(), plan.getAccountId(), status, paid, next, plan.getCancelReason(), views);
+    }
+
+    private LocalDate today() {
+        return tenantService.today(TenantContextHolder.require());
+    }
+
+    /** Valores do plano para a auditoria (RN-70), com o cronograma original. */
+    private static Map<String, Object> snapshot(InstallmentPlan plan, InstallmentSplit split) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("description", plan.getDescription());
+        values.put("totalAmount", EntryResponse.money(plan.getTotalAmount()));
+        values.put("installmentCount", plan.getInstallmentCount());
+        values.put("firstDueDate", plan.getFirstDueDate().toString());
+        values.put("categoryId", plan.getCategoryId());
+        values.put("accountId", plan.getAccountId());
+        values.put("installments", split.parts().stream()
+                .map(part -> Map.of("number", part.number(), "amount", EntryResponse.money(part.amount()),
+                        "dueDate", part.dueDate().toString()))
+                .toList());
+        return values;
+    }
+
+    /** Uma parcela do cronograma e o lançamento dela. */
+    private record Parcel(Installment installment, ScheduledEntry entry) {
+    }
+}
