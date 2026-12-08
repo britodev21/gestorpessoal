@@ -98,13 +98,13 @@ function InstallmentRow({ installment }: { installment: Installment }) {
         <span className={styles.info}>
           <span className={styles.description}>Parcela {installment.number}</span>
           <span className={styles.meta}>
-            Vence {formatDate(entry.dueDate)}{movedDate ? ` (era ${formatDate(installment.dueDate)})` : ''}
+            Vence {formatDate(entry.dueDate)}
+            {movedDate && <span className={styles.was}> (era {formatDate(installment.dueDate)})</span>}
           </span>
         </span>
         <span className={styles.values}>
-          <span className={styles.amount}>
-            {formatMoney(entry.amount)}{changedAmount ? ` (era ${formatMoney(installment.amount)})` : ''}
-          </span>
+          <span className={styles.amount}>{formatMoney(entry.amount)}</span>
+          {changedAmount && <span className={styles.was}> (era {formatMoney(installment.amount)})</span>}
           <span className={entry.status === 'OVERDUE' ? `${styles.tag} ${styles.overdue}` : styles.tag}>
             {statusLabel(entry.status, 'OUT')}
           </span>

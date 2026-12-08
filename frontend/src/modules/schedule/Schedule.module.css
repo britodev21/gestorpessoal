@@ -30,6 +30,16 @@
   color: var(--color-text);
 }
 
+/* Em 360 px as três partes cabem lado a lado. */
+@media (max-width: 480px) {
+  .sectionLink {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 0 var(--space-2);
+    font-size: var(--font-size-sm);
+  }
+}
+
 /* Ícone de repetição antes da descrição do lançamento gerado por recorrência. */
 .repeat {
   display: inline-flex;
@@ -41,10 +51,15 @@
 /* "Gerado pela recorrência …" / "Parcela k de N de …" no formulário do lançamento. */
 .origin {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   margin: 0;
   color: var(--color-muted);
+}
+
+.origin svg {
+  flex-shrink: 0;
+  margin-top: 3px;
 }
 
 .tabs {
@@ -220,6 +235,7 @@
 
 .previewTitle {
   margin: 0;
+  font-size: var(--font-size-md);
   font-weight: 600;
 }
 
@@ -273,4 +289,13 @@
   font-size: var(--font-size-lg);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* O contratado, quando a parcela foi renegociada: numa linha própria, abaixo do vigente (RN-30). */
+.was {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  white-space: nowrap;
 }

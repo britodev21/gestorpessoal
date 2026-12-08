@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { useAuth } from '../contexts/useAuth'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
@@ -11,6 +11,14 @@ export function AppLayout() {
   const online = useOnlineStatus()
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
+  const navRef = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+
+  // No celular o menu é uma faixa que rola para o lado: o item da página atual fica à vista.
+  useEffect(() => {
+    const current = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [pathname])
 
   async function handleLogout() {
     setLoggingOut(true)
@@ -46,7 +54,7 @@ export function AppLayout() {
         ) : (
           <p className={styles.tenantName}>{activeTenant?.name}</p>
         )}
-        <nav className={styles.nav} aria-label="Principal">
+        <nav ref={navRef} className={styles.nav} aria-label="Principal">
           <NavLink to="/" end className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
             Visão geral
           </NavLink>
