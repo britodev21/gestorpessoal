@@ -59,6 +59,15 @@ public class ScheduledEntry {
     @Column(name = "financial_account_id")
     private UUID accountId;
 
+    @Column(name = "recurrence_rule_id", updatable = false)
+    private UUID recurrenceRuleId;
+
+    @Column(name = "recurrence_date", updatable = false)
+    private LocalDate recurrenceDate;
+
+    @Column(name = "installment_id", updatable = false)
+    private UUID installmentId;
+
     @Column(length = 1000)
     private String notes;
 
@@ -92,6 +101,17 @@ public class ScheduledEntry {
         entry.sourceType = EntrySourceType.MANUAL;
         entry.status = EntryStatus.PENDING;
         entry.update(description, amount, dueDate, issueDate, categoryId, accountId, notes);
+        return entry;
+    }
+
+    /** O lançamento a pagar de uma parcela (RN-30, RN-34); o valor e o vencimento podem ser renegociados depois. */
+    public static ScheduledEntry fromInstallment(UUID tenantId, UUID createdBy, String description, BigDecimal amount,
+                                                 LocalDate dueDate, UUID categoryId, UUID accountId,
+                                                 UUID installmentId) {
+        ScheduledEntry entry = create(tenantId, createdBy, EntryDirection.OUT, description, amount, dueDate, null,
+                categoryId, accountId, null);
+        entry.sourceType = EntrySourceType.INSTALLMENT;
+        entry.installmentId = installmentId;
         return entry;
     }
 
@@ -147,6 +167,9 @@ public class ScheduledEntry {
     public LocalDate getDueDate() { return dueDate; }
     public UUID getCategoryId() { return categoryId; }
     public UUID getAccountId() { return accountId; }
+    public UUID getRecurrenceRuleId() { return recurrenceRuleId; }
+    public LocalDate getRecurrenceDate() { return recurrenceDate; }
+    public UUID getInstallmentId() { return installmentId; }
     public String getNotes() { return notes; }
     public UUID getCreatedBy() { return createdBy; }
     public Instant getCanceledAt() { return canceledAt; }

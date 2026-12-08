@@ -1,0 +1,111 @@
+package tech.brunobrito.gestorpessoal.schedule.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.annotations.UuidGenerator;
+
+/**
+ * Parcelamento de boleto ou carnê (docs/database.md §3.5, RN-30 a RN-37). Tabela com RLS. Sempre a pagar; é
+ * cancelado, nunca excluído. {@code source_type} é sempre {@code MANUAL} nesta fase (valor padrão do banco).
+ */
+@Entity
+@Table(name = "installment_plans")
+public class InstallmentPlan {
+
+    @Id
+    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+    private UUID id;
+
+    @Column(name = "tenant_id", nullable = false, updatable = false)
+    private UUID tenantId;
+
+    @Column(nullable = false, length = 255, updatable = false)
+    private String description;
+
+    @Column(name = "total_amount", nullable = false, precision = 15, scale = 2, updatable = false)
+    private BigDecimal totalAmount;
+
+    @Column(name = "installment_count", nullable = false, updatable = false)
+    private int installmentCount;
+
+    @Column(name = "first_due_date", nullable = false, updatable = false)
+    private LocalDate firstDueDate;
+
+    @Column(name = "category_id", updatable = false)
+    private UUID categoryId;
+
+    @Column(name = "financial_account_id", updatable = false)
+    private UUID accountId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private PlanStatus status;
+
+    @Column(name = "canceled_at")
+    private Instant canceledAt;
+
+    @Column(name = "cancel_reason", length = 255)
+    private String cancelReason;
+
+    @Column(name = "created_by", nullable = false, updatable = false)
+    private UUID createdBy;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected InstallmentPlan() {
+    }
+
+    public static InstallmentPlan create(UUID tenantId, UUID createdBy, String description, BigDecimal totalAmount,
+                                         int installmentCount, LocalDate firstDueDate, UUID categoryId,
+                                         UUID accountId) {
+        InstallmentPlan plan = new InstallmentPlan();
+        plan.tenantId = tenantId;
+        plan.createdBy = createdBy;
+        plan.description = description;
+        plan.totalAmount = totalAmount;
+        plan.installmentCount = installmentCount;
+        plan.firstDueDate = firstDueDate;
+        plan.categoryId = categoryId;
+        plan.accountId = accountId;
+        plan.status = PlanStatus.ACTIVE;
+        return plan;
+    }
+
+    /** Cancela com motivo (RN-35); os lançamentos são tratados por quem chama. */
+    public void cancel(Instant at, String reason) {
+        status = PlanStatus.CANCELED;
+        canceledAt = at;
+        cancelReason = reason;
+    }
+
+    public UUID getId() { return id; }
+    public UUID getTenantId() { return tenantId; }
+    public String getDescription() { return description; }
+    public BigDecimal getTotalAmount() { return totalAmount; }
+    public int getInstallmentCount() { return installmentCount; }
+    public LocalDate getFirstDueDate() { return firstDueDate; }
+    public UUID getCategoryId() { return categoryId; }
+    public UUID getAccountId() { return accountId; }
+    public PlanStatus getStatus() { return status; }
+    public Instant getCanceledAt() { return canceledAt; }
+    public String getCancelReason() { return cancelReason; }
+    public UUID getCreatedBy() { return createdBy; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+}
