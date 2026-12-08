@@ -7,6 +7,8 @@ import { AccountFormPage } from './modules/accounts/AccountFormPage'
 import { AccountsPage } from './modules/accounts/AccountsPage'
 import { CategoriesPage } from './modules/categories/CategoriesPage'
 import { CategoryFormPage } from './modules/categories/CategoryFormPage'
+import { RecurrenceFormPage } from './modules/schedule/RecurrenceFormPage'
+import { RecurrencesPage } from './modules/schedule/RecurrencesPage'
 import { ScheduledEntriesPage } from './modules/schedule/ScheduledEntriesPage'
 import { ScheduledEntryFormPage } from './modules/schedule/ScheduledEntryFormPage'
 import { SettlementPage } from './modules/schedule/SettlementPage'
@@ -34,6 +36,9 @@ export function AppRoutes() {
           <Route path="previstos" element={<ScheduledEntriesPage />} />
           <Route path="previstos/novo" element={<ScheduledEntryFormPage />} />
           <Route path="previstos/quitar" element={<SettlementPage />} />
+          <Route path="previstos/recorrencias" element={<RecurrencesPage />} />
+          <Route path="previstos/recorrencias/nova" element={<RecurrenceFormPage />} />
+          <Route path="previstos/recorrencias/:id" element={<RecurrenceFormPage />} />
           <Route path="previstos/:id" element={<ScheduledEntryFormPage />} />
           <Route path="contas" element={<AccountsPage />} />
           <Route path="contas/nova" element={<AccountFormPage />} />

@@ -1,4 +1,19 @@
-import type { EntryDirection, EntrySituation, EntryStatus } from '../../services/types'
+import type { EntryDirection, EntrySituation, EntryStatus, PlanStatus, RecurrenceFrequency } from '../../services/types'
+
+/** Frequências na ordem do formulário, com a unidade usada em "A cada quantos …". */
+export const FREQUENCIES: { value: RecurrenceFrequency; label: string; unit: string }[] = [
+  { value: 'DAILY', label: 'Diária', unit: 'dias' },
+  { value: 'WEEKLY', label: 'Semanal', unit: 'semanas' },
+  { value: 'MONTHLY', label: 'Mensal', unit: 'meses' },
+  { value: 'YEARLY', label: 'Anual', unit: 'anos' },
+]
+
+/** Situação do parcelamento (concluído é calculado, §12 item 70). */
+export const PLAN_STATUS_LABELS: Record<PlanStatus, string> = {
+  ACTIVE: 'Ativo',
+  FINISHED: 'Concluído',
+  CANCELED: 'Cancelado',
+}
 
 export const DIRECTION_LABELS: Record<EntryDirection, string> = {
   OUT: 'A pagar',

@@ -207,3 +207,23 @@
   font: inherit;
   text-decoration: underline;
 }
+
+/* Prévia da agenda da recorrência: a frase e as próximas datas. */
+.preview {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.previewTitle {
+  margin: 0;
+  font-weight: 600;
+}
+
+.options {
+  display: grid;
+  gap: var(--space-1);
+}
