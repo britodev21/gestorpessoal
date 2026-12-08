@@ -422,7 +422,7 @@ Testando a fase 2 no navegador, o usuário notou que o saldo da conta somava um 
 - Um segundo saldo inicial na mesma conta → 409 "Saldo inicial já informado". Mudar o tipo ou a conta de um saldo inicial, ou transformar outra movimentação em saldo inicial → 400 no campo (`type` ou `accountId`).
 - A lista aceita `type=OPENING_BALANCE`. Os totais (`income`, `expense`) não somam saldos iniciais.
 
-### 10.4 Fase 3 — Lançamentos previstos (proposta, aguardando aprovação)
+### 10.4 Fase 3 — Lançamentos previstos (alinhada em 2026-12-07)
 
 **Banco:** uma migração cria `scheduled_entries` e `payment_allocations` como em `database.md` §3.4, só com o que esta fase usa:
 - sem `recurrence_rule_id`, `recurrence_date`, `installment_id` e `invoice_id`, que entram nas fases 4 e 5 junto com as tabelas a que apontam;
@@ -574,7 +574,7 @@ Detalhes do item 47 decididos pelo implementador, ainda não revisados pelo usu�
 52. A migração transforma o saldo inicial de toda conta existente em movimentação, inclusive os de valor zero, para manter a data a partir da qual o saldo conta. O autor é o dono do espaço, e não há registro de auditoria, porque é uma migração e não uma ação de alguém.
 53. Depois de salvar o saldo inicial de uma conta nova, a tela volta para Contas, onde aparece o saldo. Editar ou cancelar um saldo inicial volta para a lista de movimentações, como nas outras.
 
-Decisões do alinhamento da fase 3 (2026-12-07), propostas pelo implementador e aguardando aprovação do usuário:
+Decisões do alinhamento da fase 3 (2026-12-07), propostas pelo implementador e aprovadas pelo usuário junto com o alinhamento:
 
 54. Uma tela só para os dois lados, "A pagar e receber" (`/previstos`), com uma aba por direção, como a tabela única de §4.4.
 55. Vencimento no passado é aceito no cadastro: a conta que já chegou atrasada também precisa entrar.
