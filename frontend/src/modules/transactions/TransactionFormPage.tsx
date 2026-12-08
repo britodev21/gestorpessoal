@@ -406,7 +406,8 @@ function OpeningBalanceForm({ initial, accounts, accountId, transactionApi }: Op
         )}
         {formError && <FormAlert title={formError.title} detail={formError.detail} />}
 
-        <FormField label="Conta" value={account?.name ?? ''} readOnly disabled />
+        {/* O erro da conta vem do servidor (arquivada ou excluída em outra aba). */}
+        <FormField label="Conta" value={account?.name ?? ''} error={fieldErrors.accountId} readOnly disabled />
         <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
           placeholder="0,00" error={fieldErrors.amount} disabled={readOnly} autoComplete="off" />
         <label className={ui.checkbox}>

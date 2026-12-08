@@ -211,6 +211,22 @@ describe('TransactionFormPage', () => {
       expect(bodyOf(calls(fetchMock, 'POST', '/api/v1/transactions')[0][1])).toMatchObject({ amount: '0.00' })
     })
 
+    // a conta foi arquivada em outra aba: o erro vem no campo accountId e precisa aparecer
+    it('mostra o erro da conta vindo do servidor', async () => {
+      renderApp(newOpening, api((path, init) => path === '/transactions' && init?.method === 'POST'
+        ? json(400, {
+          title: 'Dados inválidos', detail: 'Verifique os campos destacados.',
+          errors: { accountId: 'Esta conta está arquivada.' },
+        })
+        : undefined, accounts))
+      const user = userEvent.setup()
+
+      await user.type(await screen.findByLabelText('Valor'), '10,00')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      expect(await screen.findByText('Esta conta está arquivada.')).toBeInTheDocument()
+    })
+
     it('conta que já tem saldo inicial mostra o link para ele', async () => {
       renderApp('/movimentacoes/nova?tipo=OPENING_BALANCE&conta=a1', api())
 
