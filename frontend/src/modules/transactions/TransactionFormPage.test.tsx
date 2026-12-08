@@ -234,6 +234,32 @@ describe('TransactionFormPage', () => {
       })
     })
 
+    // outra aba quitou ou cancelou o lançamento depois da sugestão: o erro precisa aparecer
+    it('mostra os erros da quitação vindos do servidor', async () => {
+      renderApp('/movimentacoes/nova', api((path, init) => {
+        if (path.startsWith('/scheduled-entries/matches?')) return json(200, [aluguel])
+        if (path === '/settlements' && init?.method === 'POST') {
+          return json(400, {
+            title: 'Dados inválidos', detail: 'Verifique os campos destacados.',
+            errors: {
+              'allocations[0].scheduledEntryId': 'Este lançamento não está em aberto.',
+              'allocations[0].amount': 'O valor passa do que falta quitar.',
+            },
+          })
+        }
+        return undefined
+      }))
+      const user = userEvent.setup()
+
+      await fillRentLikeExpense(user)
+      await user.click(await screen.findByRole('button', { name: 'Sim, quitar' }))
+      await user.type(screen.getByLabelText('Descrição'), 'Aluguel')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      expect(await screen.findByText('Este lançamento não está em aberto.')).toBeInTheDocument()
+      expect(screen.getByText('O valor passa do que falta quitar.')).toBeInTheDocument()
+    })
+
     it('"Não" segue como despesa comum', async () => {
       const fetchMock = renderApp('/movimentacoes/nova', api((path, init) => {
         if (path.startsWith('/scheduled-entries/matches?')) return json(200, [aluguel])

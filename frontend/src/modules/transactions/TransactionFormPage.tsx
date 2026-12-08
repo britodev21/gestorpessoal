@@ -269,7 +269,8 @@ function TransactionForm({
         </fieldset>
 
         <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
-          placeholder="0,00" error={fieldErrors.amount} disabled={readOnly || settlement} autoComplete="off" />
+          placeholder="0,00" error={fieldErrors.amount ?? fieldErrors['allocations[0].amount']}
+          disabled={readOnly || settlement} autoComplete="off" />
         <FormField label="Data" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)}
           error={fieldErrors.date} disabled={readOnly} />
         {startsLater && !readOnly && (
@@ -329,6 +330,10 @@ function TransactionForm({
         {settling && (
           <div className={ui.notice}>
             <p>Vai quitar &apos;{settling.description}&apos; (vence {dayAndMonth(settling.dueDate)}).</p>
+            {/* Erro da quitação vindo do servidor: o lançamento pode ter sido quitado ou cancelado em outra aba. */}
+            {fieldErrors['allocations[0].scheduledEntryId'] && (
+              <p className={ui.negative}>{fieldErrors['allocations[0].scheduledEntryId']}</p>
+            )}
             <button type="button" className={ui.secondary} onClick={() => setChoice(null)}>Não é este</button>
           </div>
         )}
