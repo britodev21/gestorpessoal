@@ -422,6 +422,77 @@ Testando a fase 2 no navegador, o usuário notou que o saldo da conta somava um 
 - Um segundo saldo inicial na mesma conta → 409 "Saldo inicial já informado". Mudar o tipo ou a conta de um saldo inicial, ou transformar outra movimentação em saldo inicial → 400 no campo (`type` ou `accountId`).
 - A lista aceita `type=OPENING_BALANCE`. Os totais (`income`, `expense`) não somam saldos iniciais.
 
+### 10.4 Fase 3 — Lançamentos previstos (proposta, aguardando aprovação)
+
+**Banco:** uma migração cria `scheduled_entries` e `payment_allocations` como em `database.md` §3.4, só com o que esta fase usa:
+- sem `recurrence_rule_id`, `recurrence_date`, `installment_id` e `invoice_id`, que entram nas fases 4 e 5 junto com as tabelas a que apontam;
+- `source_type` aceita só `MANUAL` por enquanto.
+
+RLS forçado nas duas. O papel da aplicação não recebe `DELETE` em `scheduled_entries`: lançamento previsto não é apagado, só cancelado. Em `payment_allocations` recebe só `SELECT` e `INSERT`, porque alocação é imutável (§5).
+
+**Telas**
+
+| Rota | Conteúdo |
+|---|---|
+| `/previstos` | **"A pagar e receber".** Abas "A pagar" e "A receber" (`?direcao=IN` abre a segunda). Filtro de situação: "Em aberto" (padrão: pendentes, parciais e atrasados), "Atrasados", "Quitados" e "Cancelados". Em aberto e atrasados vêm por vencimento, o mais antigo primeiro; quitados e cancelados, o mais recente primeiro. Cada linha: descrição, categoria (ícone na cor dela), vencimento, valor, quanto falta e a etiqueta da situação (Pendente, Parcial, Atrasado em vermelho, Pago ou Recebido, Cancelado). No topo, o total em aberto e o total atrasado da aba. As linhas em aberto têm caixa de seleção para "Pagar selecionados" ("Receber selecionados"). Botão "Novo a pagar" ("Novo a receber"). Carrega 50 por vez, com "Carregar mais" |
+| `/previstos/novo?direcao=OUT` | No topo, a direção: A pagar ou A receber. Campos: descrição, valor, vencimento (pode estar no passado: conta que já chegou atrasada), categoria do tipo da direção (RN-18), conta prevista (opcional), data de emissão (opcional) e observações |
+| `/previstos/:id` | O mesmo formulário para editar, enquanto não estiver quitado nem cancelado (RN-14; a direção não muda). Abaixo, as quitações: data, conta e valor (principal, juros e desconto), com link para a movimentação, mais o total quitado e o restante. Botões "Registrar pagamento" ("Registrar recebimento") e "Cancelar lançamento", com motivo (RN-13). Quitado ou cancelado: só leitura |
+| `/previstos/quitar?ids=…` | Registra a quitação de um ou mais lançamentos da mesma direção (RN-15). Campos: conta (padrão: a prevista, se ativa), data (padrão: hoje; nunca no futuro), meio de pagamento, descrição (padrão: a do lançamento; com vários, "Pagamento de N lançamentos" ou "Recebimento de N lançamentos") e observações. Para cada lançamento: o valor a quitar (padrão: o restante) e, recolhidos em "Juros ou desconto", os dois campos. A tela mostra o total em dinheiro |
+| `/movimentacoes/:id` | Uma quitação mostra os lançamentos que quitou, com links. Só descrição, data, meio de pagamento e observações mudam (RN-09). Cancelar a quitação reabre os lançamentos (RN-16) |
+| `/movimentacoes/nova` | **Sugestão (RN-19):** ao lançar receita ou despesa, se houver lançamento em aberto da mesma direção com o mesmo valor restante e vencimento a até 7 dias da data, aparece "É o pagamento de 'Aluguel' (vence 05/12)?" ("É o recebimento de…"). "Sim, quitar" transforma o lançamento em quitação, e a categoria sai do formulário. "Não" segue como movimentação comum. Com mais de um parecido, a pessoa escolhe qual |
+
+O menu lateral ganha "A pagar e receber". Sem conexão, os botões que alteram dados ficam desabilitados (§8).
+
+**Fluxos**
+
+- **Cadastrar:** valor maior que zero. Categoria ativa do tipo da direção (RN-18); conta prevista, se houver, ativa. Cadastrar não muda saldo nenhum (RN-10).
+- **Situação:**
+  - a gravada (`PENDING`, `PARTIALLY_PAID`, `PAID`) é recalculada na mesma transação sempre que uma quitação entra ou é cancelada, ou que o valor do lançamento muda (RN-11);
+  - "Atrasado" é calculado na leitura, com o "hoje" do fuso do espaço (RN-12);
+  - na tela, `PAID` aparece como "Pago" na aba A pagar e "Recebido" na aba A receber (§4.4).
+- **Editar (RN-14):** só enquanto não estiver quitado nem cancelado. O valor não fica abaixo do já quitado; se ficar igual, o lançamento passa a quitado.
+- **Cancelar (RN-13):** exige motivo. Quitado não cancela; cancela-se a quitação antes. As quitações que já existem continuam valendo.
+- **Quitar (RN-15):**
+  - tudo numa transação de banco; os lançamentos são travados em ordem de id, e depois a conta;
+  - só lançamentos em aberto e todos da mesma direção, e a soma das quitações de um lançamento nunca passa do valor dele;
+  - juros ≥ 0 e 0 ≤ desconto < valor quitado;
+  - cria uma despesa (a pagar) ou receita (a receber) sem categoria, no valor de Σ (valor + juros − desconto);
+  - a conta precisa estar ativa.
+- **Cancelar a quitação (RN-16):** é cancelar a movimentação. As alocações ficam gravadas mas deixam de contar, e a situação dos lançamentos é recalculada.
+- **Movimentação comum já lançada** não vira quitação depois. Cancela-se e registra-se a quitação.
+- **Lista de movimentações:**
+  - a quitação mostra a categoria e a descrição do lançamento que quitou; com vários, "N lançamentos";
+  - com filtro de categoria, aparece a quitação que quitou algum lançamento dessa categoria, e os totais contam só a parte dessa categoria (RN-17).
+- **Conta e categoria do lançamento:**
+  - uma conta ou categoria usada por lançamento previsto não pode ser excluída, só arquivada (RN-01, RN-02);
+  - o tipo dessa categoria não muda;
+  - arquivar a conta ou a categoria de um lançamento em aberto é permitido, e a edição pode mantê-las;
+  - conta e categoria arquivadas não são oferecidas para escolha.
+
+**Endpoints** (todos exigem `X-Tenant-Id`)
+
+| Método e rota | Função |
+|---|---|
+| `GET /api/v1/scheduled-entries` | Lista paginada. Parâmetros: `direction` (`OUT` ou `IN`, obrigatório), `situation` (`OPEN` (padrão), `OVERDUE`, `PAID`, `CANCELED`), `from` e `to` (vencimento), `categoryId`, `accountId`, `page` (padrão 0) e `size` (padrão 50, máximo 100). A ordem segue a da tela. Traz os totais da direção: `open` e `overdue` (soma do que falta) |
+| `POST /api/v1/scheduled-entries` | Cria. Corpo: `direction`, `description` (até 255), `amount`, `dueDate`, `issueDate` (opcional), `categoryId`, `accountId` (opcional), `notes` (opcional, até 1000). Responde 201 |
+| `GET /api/v1/scheduled-entries/{id}` | Um lançamento, com as quitações |
+| `PUT /api/v1/scheduled-entries/{id}` | Substitui os campos do corpo de criação. Mudar `direction` → 400 no campo. 409 se quitado ou cancelado |
+| `POST /api/v1/scheduled-entries/{id}/cancel` | Cancela. Corpo: `reason` (obrigatório, até 255). 409 se quitado ou já cancelado |
+| `GET /api/v1/scheduled-entries/matches` | Sugestão da RN-19. Parâmetros: `direction`, `amount`, `date`. Lançamentos em aberto com esse restante e vencimento a até 7 dias da data |
+| `POST /api/v1/settlements` | Registra quitação. Corpo: `accountId`, `date` (opcional; padrão: hoje), `description`, `paymentMethod` (opcional), `notes` (opcional) e `allocations`: lista de `{ scheduledEntryId, amount, interestAmount, discountAmount }` (juros e desconto opcionais, padrão zero). Responde 201 com a movimentação criada |
+
+**Respostas e erros**
+
+- Resposta do lançamento: `id`, `direction`, `status` (a situação efetiva, com `OVERDUE`), `description`, `amount`, `paidAmount`, `remainingAmount`, `issueDate`, `dueDate`, `categoryId`, `accountId`, `notes`, `canceledAt` e `cancelReason`. O `GET` de um lançamento acrescenta `settlements`: data, conta, valores e situação de cada quitação.
+- A resposta da movimentação ganha `allocations`, vazia quando não é quitação.
+- 404: id inexistente ou de outro tenant (RN-62).
+- 400 com erro no campo: dados inválidos; conta ou categoria inexistente, arquivada ou de tipo errado; direções misturadas; lançamento fora de aberto na quitação; soma acima do valor do lançamento; desconto maior ou igual ao valor quitado.
+- 409: editar ou cancelar um lançamento quitado ou cancelado.
+
+**Auditoria (RN-70):** criar, editar e cancelar lançamentos previstos geram registro com o usuário. A quitação é auditada como a criação da movimentação, com as alocações nos valores; cancelar a quitação é o cancelamento da movimentação.
+
+**Fica para outras fases:** recorrências e parcelas (fase 4), fatura do cartão (fase 5), agenda por data e saldo projetado (fase 6).
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -502,3 +573,16 @@ Detalhes do item 47 decididos pelo implementador, ainda não revisados pelo usu�
 51. Conta com saldo inicial, mesmo cancelado, só pode ser arquivada, não excluída, porque movimentações nunca são apagadas (RN-08). Custo: tirar de vista uma conta criada por engano exige cancelar o saldo inicial e arquivar.
 52. A migração transforma o saldo inicial de toda conta existente em movimentação, inclusive os de valor zero, para manter a data a partir da qual o saldo conta. O autor é o dono do espaço, e não há registro de auditoria, porque é uma migração e não uma ação de alguém.
 53. Depois de salvar o saldo inicial de uma conta nova, a tela volta para Contas, onde aparece o saldo. Editar ou cancelar um saldo inicial volta para a lista de movimentações, como nas outras.
+
+Decisões do alinhamento da fase 3 (2026-12-07), propostas pelo implementador e aguardando aprovação do usuário:
+
+54. Uma tela só para os dois lados, "A pagar e receber" (`/previstos`), com uma aba por direção, como a tabela única de §4.4.
+55. Vencimento no passado é aceito no cadastro: a conta que já chegou atrasada também precisa entrar.
+56. A lista abre "Em aberto", por vencimento, e não tem navegação por mês nesta fase. A visão por data é a agenda da fase 6.
+57. Quitar vários lançamentos de uma vez é pela seleção na lista, sempre dentro de uma aba, para não misturar direções (RN-15).
+58. Na quitação, o valor começa no que falta, e juros e desconto ficam recolhidos, porque a maioria das quitações é do valor cheio.
+59. A sugestão da RN-19 compara o valor com o que falta do lançamento, e o vencimento com até 7 dias antes ou depois da data da movimentação. Só aparece ao criar, não ao editar.
+60. Uma movimentação comum já lançada não vira quitação depois. Para corrigir, cancela-se a movimentação e registra-se a quitação. Ligar depois fica para quando fizer falta.
+61. Com filtro de categoria, a lista de movimentações inclui as quitações pela categoria dos lançamentos, e os totais contam só a parte daquela categoria. Assim o pagamento do aluguel aparece em "Moradia" (RN-17).
+62. A conta prevista é só sugestão. Arquivar a conta ou a categoria de um lançamento em aberto é permitido, e a edição pode mantê-las, como nas movimentações (item 35).
+63. Lançamento previsto não é excluído, só cancelado, como as movimentações.
