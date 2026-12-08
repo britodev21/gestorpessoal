@@ -227,3 +227,50 @@
   display: grid;
   gap: var(--space-1);
 }
+
+/* Prévia das parcelas: número, vencimento e valor em colunas fixas. */
+.parts {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  display: grid;
+  grid-template-columns: 3ch 1fr auto;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.part + .part {
+  border-top: 1px solid var(--color-border);
+}
+
+.partNumber {
+  color: var(--color-muted);
+  text-align: right;
+}
+
+.previewTotal {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Detalhe do parcelamento: a situação e o resumo no topo. */
+.planHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.planSummary {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
