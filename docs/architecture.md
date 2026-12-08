@@ -568,6 +568,128 @@ O menu lateral ganha "A pagar e receber". Sem conexão, os botões que alteram d
 
 **Fica para outras fases:** parcelamento no cartão (fase 5), agenda e saldo projetado (fase 6), empréstimos (depois do MVP).
 
+### 10.6 Fase 5 — Cartão de crédito básico (proposta, aguardando aprovação)
+
+**Banco:** uma migração, como em `database.md` §3.8, sem as colunas das fases seguintes:
+- `financial_accounts.account_type` passa a aceitar `CREDIT_CARD`.
+- Cria `credit_cards`, `invoices` e `invoice_items`, com RLS forçado e FKs compostas.
+  - `invoice_items` só recebe `SELECT` e `INSERT`: o item da compra cancelada fica gravado e deixa de contar.
+  - Nenhuma das três recebe `DELETE`.
+- `installment_plans` ganha `transaction_id` (a compra; FK composta, única) e passa a aceitar `source_type = 'CREDIT_CARD'`, com `(source_type = 'CREDIT_CARD') = (transaction_id IS NOT NULL)`.
+- `scheduled_entries` ganha `invoice_id` (FK composta, única), e `source_type` passa a aceitar `INVOICE`. O CHECK da fase 3 que obrigava a categoria vira `(source_type = 'INVOICE') = (category_id IS NULL)`, e a fatura é sempre a pagar.
+
+**Telas**
+
+| Rota | Conteúdo |
+|---|---|
+| `/contas` | Ganha, abaixo das contas, a seção "Cartões de crédito". Cada cartão mostra nome, bandeira, a fatura atual ("R$ 1.240,00 · fecha 03/01") e o disponível ("R$ 3.760,00 de R$ 5.000,00"). Botão "Novo cartão". O "Saldo total" continua só com as contas que não são cartão (§12 item 26) |
+| `/cartoes/novo` | Nome, bandeira, limite, dia de fechamento e dia de vencimento (1 a 31). Uma linha mostra a próxima fatura: "Fatura de janeiro: fecha 03/01, vence 10/01" |
+| `/cartoes/:id` | O cartão: limite usado e disponível; a fatura aberta em destaque (total, fechamento, vencimento, botão "Nova compra"); a lista de faturas, das futuras às antigas, com a situação e "Pagar fatura" nas que têm restante. Botões "Editar cartão" e "Arquivar" |
+| `/cartoes/:id/editar` | O mesmo formulário. Mudar os dias vale só para as faturas criadas depois |
+| `/cartoes/:id/faturas/:mes` | Uma fatura (`:mes` = aaaa-mm): fechamento, vencimento, situação, total, pago e restante. Os itens: data, descrição, categoria, "parcela 2 de 10" e valor, com link para a compra. Botão "Pagar fatura" |
+| `/movimentacoes/nova` | Despesa numa conta de cartão é uma compra. Aparecem o campo "Parcelas" (1 a 48) e a linha "Cai na fatura de março (vence 10/03)"; parcelada, "Da fatura de março à de dezembro". O meio de pagamento some, porque é o cartão |
+| `/movimentacoes/:id` | A compra no cartão mostra as faturas em que caiu, com link. Mudam só descrição, categoria e observações |
+| `/previstos` | A fatura aparece em "A pagar" como "Fatura Nubank — março/2027", sem categoria e com link para a fatura. Não é editada nem cancelada à mão |
+| `/previstos/quitar?ids=…` | Para a fatura: conta que paga (só as que não são cartão), data, valor (padrão: o restante), descrição e observações. Sem juros e desconto |
+
+**Esboços** (360 px; no desktop, a mesma ordem numa coluna de até 960 px, e a lista de faturas ganha colunas)
+
+```
+Cartões de crédito                [Novo cartão]
+┌──────────────────────────────────────────┐
+│ ▣ Nubank · Mastercard                    │
+│ Fatura atual  R$ 1.240,00 · fecha 03/01  │
+│ Disponível    R$ 3.760,00 de R$ 5.000,00 │
+│ ███████████░░░░░░░░░░░░░░░░░░░░          │
+└──────────────────────────────────────────┘
+
+Nubank                    [Editar] [Arquivar]
+┌ Fatura de janeiro · Aberta ──────────────┐
+│ R$ 1.240,00                              │
+│ Fecha 03/01 · vence 10/01                │
+│ [Nova compra]          [Ver fatura]      │
+└──────────────────────────────────────────┘
+Faturas
+ fevereiro/2027   R$ 410,00     Aberta
+ dezembro/2026    R$ 980,00     Fechada  [Pagar]
+ novembro/2026    R$ 1.102,30   Paga
+
+Nova despesa
+Conta [Nubank (cartão) ▾]
+Valor [1.200,00]   Parcelas [10]
+Cai nas faturas de janeiro a outubro: 10x de R$ 120,00
+```
+
+**Fluxos**
+
+- **Cartão (RN-90):**
+  - criar grava a conta `CREDIT_CARD` e o cartão numa transação só; o nome é o da conta, único entre as contas;
+  - limite maior ou igual a zero;
+  - cartão não tem saldo inicial: as compras de antes do app entram como compras, com a data delas;
+  - arquivar e reativar são os da conta: só com o saldo zero, isto é, tudo pago (RN-01).
+- **Compra (RN-91, RN-93, RN-95):**
+  - é uma despesa na conta do cartão, pelo total, na data da compra, com categoria; a data no futuro continua proibida (§12 item 4);
+  - à vista: um item na fatura cujo fechamento é depois da data da compra (a compra no dia do fechamento vai para a seguinte);
+  - parcelada: um plano `CREDIT_CARD` com N parcelas (centavos na 1ª, RN-32) e um item por parcela, a parcela k k−1 faturas depois da primeira;
+  - a fatura é criada quando chega o primeiro item, junto com o lançamento a pagar dela.
+- **Datas da fatura (RN-92):** vence no `due_day` do mês de referência e fecha no `closing_day` do mesmo mês, se for antes do vencimento, ou do mês anterior; dia inexistente vira o último do mês.
+- **Total e lançamento da fatura (RN-94):**
+  - o total é recalculado na mesma transação de cada compra ou cancelamento;
+  - o lançamento acompanha o total e a situação é recalculada (RN-11);
+  - total zero sem nada pago cancela o lançamento ("Fatura sem lançamentos"), que é reaberto se chegar um item.
+- **Pagar a fatura (RN-96):**
+  - transferência da conta que paga para a conta do cartão, alocada ao lançamento da fatura (a quitação da fase 3);
+  - pagamento parcial deixa a fatura parcial, e o restante continua nela (sem rotativo);
+  - cancelar o pagamento reabre a fatura (RN-16).
+- **Recusas (RN-97):** compra com item que cairia numa fatura já paga; cancelamento que deixaria uma fatura abaixo do que já foi pago nela. A mensagem diz qual fatura.
+- **Cancelar a compra (RN-98):** os itens deixam de contar, o plano de parcelas é cancelado e os totais são recalculados.
+- **Situação da fatura (RN-99):** calculada com o "hoje" do espaço:
+  - "Aberta" até o fechamento;
+  - depois, "Fechada", "Parcial" ou "Paga", conforme o lançamento;
+  - "Atrasada" quando venceu com restante.
+- **Limite:** disponível = limite + saldo da conta do cartão (negativo quando há dívida). Compra acima do disponível é aceita, com aviso na tela.
+- **O cartão no resto do app:**
+  - receita, transferência e saldo inicial não aceitam conta de cartão; o dinheiro só entra no cartão por "Pagar fatura" (estorno, cashback e saque ficam para depois do MVP);
+  - em Movimentações, a compra é despesa no mês da compra, e o pagamento da fatura é transferência, fora de receitas e despesas;
+  - "Cartão de crédito" continua fora dos meios de pagamento das outras contas (§12 item 40).
+
+**Endpoints** (todos exigem `X-Tenant-Id`)
+
+| Método e rota | Função |
+|---|---|
+| `GET /api/v1/credit-cards` | Os cartões ativos e arquivados, com o disponível e a fatura atual |
+| `POST /api/v1/credit-cards` | Cria a conta e o cartão. Corpo: `name`, `brand`, `creditLimit`, `closingDay`, `dueDay`. Responde 201 |
+| `GET /api/v1/credit-cards/{id}` | O cartão, com as faturas |
+| `PUT /api/v1/credit-cards/{id}` | Altera nome, bandeira, limite e dias |
+| `GET /api/v1/credit-cards/{id}/invoices/{month}` | Uma fatura (`month` = aaaa-mm), com os itens |
+| `POST /api/v1/transactions` | A compra: `type` `EXPENSE` com `accountId` de cartão e `installmentCount` opcional (1 a 48; padrão 1) |
+| `POST /api/v1/settlements` | Pagar a fatura: o mesmo corpo da quitação; com o lançamento da fatura, a movimentação criada é a transferência |
+
+Arquivar e reativar usam os endpoints da conta (`/api/v1/accounts/{accountId}/archive` e `/reactivate`).
+
+**Respostas:**
+- **Cartão:** `id`, `accountId`, `name`, `brand`, `creditLimit`, `available`, `closingDay`, `dueDay`, `active` e `currentInvoice`. O `GET` de um acrescenta `invoices`.
+- **Fatura:** `month`, `closingDate`, `dueDate`, `totalAmount`, `paidAmount`, `remainingAmount`, `status` (`OPEN`, `CLOSED`, `PARTIALLY_PAID`, `PAID`, `OVERDUE`) e `entryId`. Uma fatura traz `items`: `transactionId`, `date`, `description`, `categoryId`, `installmentNumber`, `installmentCount`, `amount` e `canceled`.
+- **Movimentação:** a compra no cartão ganha `installmentCount` e `invoices` (os meses em que caiu).
+- **Lançamento previsto:** ganha `invoiceId` e `creditCardId`.
+
+**Erros:**
+- 400 no campo:
+  - dia de fechamento ou vencimento fora de 1 a 31; limite negativo; nome repetido;
+  - parcelas fora de 1 a 48, ou parcelas numa conta que não é cartão;
+  - item que cairia numa fatura paga;
+  - receita, transferência ou saldo inicial com conta de cartão;
+  - na edição da compra no cartão: valor, data, conta ou parcelas diferentes;
+  - na quitação: fatura misturada com outros lançamentos, conta de cartão pagando, juros ou desconto na fatura.
+- 409: cancelar a compra que deixaria uma fatura abaixo do pago; editar ou cancelar o lançamento da fatura.
+
+**Auditoria (RN-70):**
+- O cartão registra `CREDIT_CARD` (`CREATE`, `UPDATE`).
+- A compra é o `CREATE` da movimentação, com as parcelas e os meses das faturas nos valores.
+- Fatura, item e lançamento da fatura são derivados e não são auditados.
+
+**Fica para outras fases:** total das faturas em aberto no dashboard e a fatura na agenda (fase 6); importação de extrato do cartão (RN-51, fora do MVP); rotativo, juros, estorno, cashback, saque, cartão adicional e virada de fatura antecipada (pós-MVP).
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -672,3 +794,17 @@ Decisões do alinhamento da fase 4 (2026-12-08), propostas pelo implementador e 
 69. A prévia das parcelas é calculada na tela com as mesmas regras do servidor, e o servidor decide o que é gravado.
 70. "Concluído" no parcelamento é calculado: nenhuma parcela em aberto e o plano não cancelado.
 71. O salário não tem fluxo próprio: é uma recorrência a receber, mensal.
+
+Decisões do alinhamento da fase 5 (2026-12-08), propostas pelo implementador e aguardando aprovação do usuário:
+
+72. Os cartões ficam numa seção própria em Contas e numa página por cartão, sem item novo no menu: o cartão é uma conta (RN-90), e o menu do celular já tem cinco itens.
+73. Cartão não tem saldo inicial. Compras de antes de usar o app entram como compras, com a data delas, e caem nas faturas certas.
+74. Compra acima do limite disponível é aceita, com aviso na tela: quem recusa é o banco, e o app só registra o que aconteceu.
+75. Parcelas de 1 a 48 no cartão.
+76. Na compra no cartão, só descrição, categoria e observações mudam. Para mudar valor, data ou parcelas, cancela-se e lança-se de novo, porque os itens já estão distribuídos nas faturas.
+77. O lançamento da fatura não é editado nem cancelado à mão: acompanha o total da fatura (RN-94).
+78. Pagar a fatura não tem juros nem desconto e não se mistura com outros lançamentos na mesma quitação. Juros e multa cobrados pelo banco entram como uma despesa à parte.
+79. Receita, transferência e saldo inicial não usam conta de cartão; o dinheiro só entra no cartão por "Pagar fatura". Estorno, cashback e saque ficam para depois do MVP. Assim a dívida do cartão nunca diverge das faturas.
+80. Mudar os dias de fechamento e vencimento vale só para as faturas criadas depois. As que já existem mantêm as datas, para nenhuma compra mudar de fatura sozinha.
+81. Situação da fatura na tela: "Aberta" até o fechamento; depois, "Fechada", "Parcial" ou "Paga"; "Atrasada" quando venceu com restante.
+82. A fatura no "A pagar" se chama "Fatura {cartão} — {mês}/{ano}".
