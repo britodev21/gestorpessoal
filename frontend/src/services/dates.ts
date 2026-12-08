@@ -74,6 +74,40 @@ export function formatInstantDate(instant: string, timeZone: string = DEFAULT_TI
   return `${part('day')}/${part('month')}/${part('year')}`
 }
 
+function dateParts(isoDate: string): [number, number, number] {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return [year, month, day]
+}
+
+function isoDate(year: number, month: number, day: number): string {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+/** A data (aaaa-mm-dd) {@code days} dias depois (negativo: antes). */
+export function addDays(date: string, days: number): string {
+  const [year, month, day] = dateParts(date)
+  const shifted = new Date(Date.UTC(year, month - 1, day + days))
+  return isoDate(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, shifted.getUTCDate())
+}
+
+/**
+ * A data {@code months} meses depois, no mesmo dia; se o mês não tiver esse dia, o último dia do mês
+ * (31/01 + 1 mês = 28/02), como o backend (RN-21, RN-33).
+ */
+export function addMonths(date: string, months: number): string {
+  const [year, month, day] = dateParts(date)
+  const total = year * 12 + (month - 1) + months
+  const targetYear = Math.floor(total / 12)
+  const targetMonth = total - targetYear * 12 + 1
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate()
+  return isoDate(targetYear, targetMonth, Math.min(day, lastDay))
+}
+
+/** A data {@code years} anos depois; 29/02 vira 28/02 em ano não bissexto. */
+export function addYears(date: string, years: number): string {
+  return addMonths(date, years * 12)
+}
+
 /** "2026-12-07" → "07/12/2026", sem passar por Date (o fuso não muda o dia). */
 export function formatDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-')

@@ -15,6 +15,7 @@ import { formatDate, formatInstantDate, todayIn } from '../../services/dates'
 import { formatMoney, formatMoneyInput, parseMoneyInput } from '../../services/money'
 import { createScheduleApi, type ScheduleApi } from '../../services/scheduleApi'
 import type { Account, Category, EntryDirection, EntryInput, ScheduledEntry } from '../../services/types'
+import { EntryOrigin } from './EntryOrigin'
 import { DIRECTION_LABELS, SETTLE_VERB, directionFromQuery, isOpen } from './scheduleLabels'
 import styles from './Schedule.module.css'
 
@@ -157,6 +158,7 @@ function EntryForm({ initial, accounts, categories, initialDirection, scheduleAp
             </p>
           </div>
         )}
+        {initial && <EntryOrigin entry={initial} />}
         {formError && <FormAlert title={formError.title} detail={formError.detail} />}
 
         <fieldset className={styles.tabs} disabled={initial !== null}>

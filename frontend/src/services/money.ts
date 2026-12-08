@@ -52,17 +52,22 @@ export function withSign(amount: string, negative: boolean): string {
   return `-${amount}`
 }
 
-function toCents(value: string): bigint {
+/** "12.34" → 1234n: string decimal da API em centavos inteiros. */
+export function toCents(value: string): bigint {
   const negative = value.startsWith('-')
   const [integer, fraction = ''] = value.replace('-', '').split('.')
   const cents = BigInt(integer) * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2))
   return negative ? -cents : cents
 }
 
-/** Soma strings decimais em centavos inteiros. */
-export function sumMoney(values: string[]): string {
-  const total = values.reduce((sum, value) => sum + toCents(value), 0n)
+/** 1234n → "12.34": centavos inteiros na string decimal da API. */
+export function fromCents(total: bigint): string {
   const absolute = total < 0n ? -total : total
   const cents = (absolute % 100n).toString().padStart(2, '0')
   return `${total < 0n ? '-' : ''}${absolute / 100n}.${cents}`
+}
+
+/** Soma strings decimais em centavos inteiros. */
+export function sumMoney(values: string[]): string {
+  return fromCents(values.reduce((sum, value) => sum + toCents(value), 0n))
 }

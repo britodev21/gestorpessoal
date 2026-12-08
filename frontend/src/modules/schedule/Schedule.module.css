@@ -1,4 +1,51 @@
-/* A pagar e receber: lista, formulário e quitação. */
+/* A pagar e receber: lista, formulário e quitação; recorrências e parcelamentos. */
+
+/* Navegação das três partes: Lançamentos · Recorrências · Parcelamentos. */
+.sections {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sectionLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 var(--space-3);
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  color: var(--color-muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sectionLink:hover {
+  color: var(--color-text);
+}
+
+.sectionActive {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-text);
+}
+
+/* Ícone de repetição antes da descrição do lançamento gerado por recorrência. */
+.repeat {
+  display: inline-flex;
+  margin-right: var(--space-1);
+  color: var(--color-muted);
+  vertical-align: -2px;
+}
+
+/* "Gerado pela recorrência …" / "Parcela k de N de …" no formulário do lançamento. */
+.origin {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-muted);
+}
 
 .tabs {
   display: flex;

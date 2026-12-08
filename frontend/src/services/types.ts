@@ -155,10 +155,19 @@ export interface EntrySettlement {
   status: TransactionStatus
 }
 
+/** De onde veio o lançamento previsto (fase 4). */
+export type EntrySourceType = 'MANUAL' | 'RECURRENCE' | 'INSTALLMENT'
+
 export interface ScheduledEntry {
   id: string
   direction: EntryDirection
   status: EntryStatus
+  sourceType: EntrySourceType
+  /** A regra que o gerou (RECURRENCE). */
+  recurrenceRuleId: string | null
+  /** O parcelamento e o número da parcela (INSTALLMENT). */
+  installmentPlanId: string | null
+  installmentNumber: number | null
   description: string
   amount: string
   paidAmount: string
@@ -216,6 +225,80 @@ export interface SettlementInput {
   paymentMethod: PaymentMethod | null
   notes: string | null
   allocations: AllocationInput[]
+}
+
+export type RecurrenceFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY'
+
+/** Regra de recorrência (architecture.md §10.5). */
+export interface Recurrence {
+  id: string
+  direction: EntryDirection
+  description: string
+  amount: string
+  categoryId: string
+  accountId: string | null
+  frequency: RecurrenceFrequency
+  intervalCount: number
+  startDate: string
+  endDate: string | null
+  /** A próxima data ainda não gerada; nula quando a regra terminou. */
+  nextOccurrence: string | null
+  active: boolean
+  /** Os lançamentos gerados, só no GET de uma regra (do vencimento mais distante ao mais antigo). */
+  entries: ScheduledEntry[] | null
+}
+
+export interface RecurrenceInput {
+  direction: EntryDirection
+  description: string
+  amount: string
+  categoryId: string
+  accountId: string | null
+  frequency: RecurrenceFrequency
+  intervalCount: number
+  startDate: string
+  endDate: string | null
+  /** Só na alteração (RN-25, RN-26). */
+  applyToPending?: boolean
+  cancelPendingAfterEnd?: boolean
+}
+
+/** ACTIVE, FINISHED (nenhuma parcela em aberto) ou CANCELED. */
+export type PlanStatus = 'ACTIVE' | 'FINISHED' | 'CANCELED'
+
+/** Uma parcela: valor e vencimento contratados, e o lançamento com os vigentes (RN-30). */
+export interface Installment {
+  number: number
+  amount: string
+  dueDate: string
+  entry: { id: string; amount: string; dueDate: string; status: EntryStatus }
+}
+
+export interface InstallmentPlan {
+  id: string
+  description: string
+  totalAmount: string
+  installmentCount: number
+  firstDueDate: string
+  categoryId: string
+  accountId: string | null
+  status: PlanStatus
+  paidCount: number
+  nextDueDate: string | null
+  cancelReason: string | null
+  /** Só no GET de um parcelamento. */
+  installments: Installment[] | null
+}
+
+/** Exatamente um dos dois valores (RN-31). */
+export interface InstallmentPlanInput {
+  description: string
+  totalAmount: string | null
+  installmentAmount: string | null
+  installmentCount: number
+  firstDueDate: string
+  categoryId: string
+  accountId: string | null
 }
 
 /** Erro da API no formato Problem Details (RFC 9457). */

@@ -1,3 +1,4 @@
+import { Repeat } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toFormError, type FormError } from '../../components/apiErrors'
@@ -15,6 +16,7 @@ import { CategoryIcon } from '../categories/CategoryIcon'
 import {
   DIRECTION_LABELS, SETTLE_VERB, SITUATIONS, directionFromQuery, isOpen, situationFromQuery, statusLabel,
 } from './scheduleLabels'
+import { ScheduleNav } from './ScheduleNav'
 import styles from './Schedule.module.css'
 
 const PAGE_SIZE = 50
@@ -92,6 +94,8 @@ export function ScheduledEntriesPage() {
           {direction === 'OUT' ? 'Novo a pagar' : 'Novo a receber'}
         </Link>
       </header>
+
+      <ScheduleNav />
 
       <div className={styles.tabs} role="tablist" aria-label="Direção">
         {(['OUT', 'IN'] as const).map((option) => (
@@ -181,7 +185,14 @@ function EntryRow({ entry, categories, selected, onToggle }: EntryRowProps) {
           </span>
         )}
         <span className={styles.info}>
-          <span className={styles.description}>{entry.description}</span>
+          <span className={styles.description}>
+            {entry.sourceType === 'RECURRENCE' && (
+              <span role="img" aria-label="Recorrente" title="Recorrente" className={styles.repeat}>
+                <Repeat size={14} aria-hidden="true" />
+              </span>
+            )}
+            {entry.description}
+          </span>
           <span className={styles.meta}>
             Vence {formatDate(entry.dueDate)}{category ? ` · ${category.name}` : ''}
           </span>

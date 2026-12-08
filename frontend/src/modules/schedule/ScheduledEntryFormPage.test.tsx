@@ -5,6 +5,8 @@ import { json, type Handler } from '../../test/fakeApi'
 import { bodyOf, renderApp } from '../../test/renderApp'
 import { bancoAntigo, carteira, nubank } from '../accounts/accountFixtures'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
+import { geladeiraDetalhe, geladeiraParcela2 } from './installmentFixtures'
+import { internetJaneiro, internetMensal } from './recurrenceFixtures'
 import { aluguel, entryPageOf, internet, salarioPrevisto } from './scheduleFixtures'
 
 afterEach(() => {
@@ -131,5 +133,34 @@ describe('ScheduledEntryFormPage', () => {
     renderApp('/previstos/e1', api())
 
     expect(await screen.findByRole('link', { name: 'Registrar pagamento' })).toHaveAttribute('href', '/previstos/quitar?ids=e1')
+  })
+
+  it('o lançamento gerado mostra a recorrência de onde veio', async () => {
+    renderApp('/previstos/e10', api((path) => {
+      if (path === '/scheduled-entries/e10') return json(200, { ...internetJaneiro, settlements: [] })
+      if (path === '/recurrences/r1') return json(200, { ...internetMensal, entries: [] })
+      return undefined
+    }))
+
+    expect(await screen.findByRole('link', { name: 'Gerado pela recorrência Internet' }))
+      .toHaveAttribute('href', '/previstos/recorrencias/r1')
+  })
+
+  it('a parcela mostra o parcelamento de onde veio', async () => {
+    renderApp('/previstos/e22', api((path) => {
+      if (path === '/scheduled-entries/e22') return json(200, { ...geladeiraParcela2, settlements: [] })
+      if (path === '/installment-plans/p1') return json(200, geladeiraDetalhe)
+      return undefined
+    }))
+
+    expect(await screen.findByRole('link', { name: 'Parcela 2 de 3 de Geladeira' }))
+      .toHaveAttribute('href', '/previstos/parcelamentos/p1')
+  })
+
+  it('o lançamento manual não mostra origem', async () => {
+    renderApp('/previstos/e1', api())
+
+    await screen.findByRole('link', { name: 'Registrar pagamento' })
+    expect(screen.queryByText(/Gerado pela recorrência|Parcela \d+ de/)).not.toBeInTheDocument()
   })
 })

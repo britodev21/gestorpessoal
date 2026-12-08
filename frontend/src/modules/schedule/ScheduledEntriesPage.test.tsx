@@ -5,6 +5,7 @@ import { json, type Handler } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
 import type { EntryPage } from '../../services/types'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
+import { internetJaneiro } from './recurrenceFixtures'
 import { aluguel, entryPageOf, internet, luz, salarioPrevisto } from './scheduleFixtures'
 
 afterEach(() => {
@@ -80,5 +81,24 @@ describe('ScheduledEntriesPage', () => {
 
     expect(await screen.findByText('Nada por aqui.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Pagar selecionados' })).not.toBeInTheDocument()
+  })
+
+  it('mostra a navegação das três partes, com Lançamentos marcado', async () => {
+    renderApp('/previstos', api(() => entryPageOf([aluguel])))
+
+    const nav = await screen.findByRole('navigation', { name: 'Seções de A pagar e receber' })
+    expect(within(nav).getByRole('link', { name: 'Lançamentos' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Recorrências' })).toHaveAttribute('href', '/previstos/recorrencias')
+    expect(within(nav).getByRole('link', { name: 'Parcelamentos' })).toHaveAttribute('href', '/previstos/parcelamentos')
+  })
+
+  it('marca o lançamento gerado por recorrência', async () => {
+    renderApp('/previstos', api(() => entryPageOf([internetJaneiro, aluguel])))
+
+    const list = await screen.findByRole('list', { name: 'Lançamentos' })
+    expect(within(within(list).getByRole('link', { name: /Internet/ })).getByRole('img', { name: 'Recorrente' }))
+      .toBeInTheDocument()
+    expect(within(within(list).getByRole('link', { name: /Aluguel/ })).queryByRole('img', { name: 'Recorrente' }))
+      .not.toBeInTheDocument()
   })
 })

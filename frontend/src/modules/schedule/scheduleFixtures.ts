@@ -8,6 +8,10 @@ const base = {
   cancelReason: null,
   settlements: null,
   paidAmount: '0.00',
+  sourceType: 'MANUAL',
+  recurrenceRuleId: null,
+  installmentPlanId: null,
+  installmentNumber: null,
 } as const
 
 /** Lançamentos previstos de exemplo (categorias de categoryFixtures, contas de accountFixtures). */

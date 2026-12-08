@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { currentMonthIn, formatDate, formatInstantDate, formatMonth, monthRange, shiftMonth, todayIn } from './dates'
+import {
+  addDays, addMonths, addYears, currentMonthIn, formatDate, formatInstantDate, formatMonth, monthRange, shiftMonth,
+  todayIn,
+} from './dates'
 
 describe('todayIn', () => {
   beforeEach(() => {
@@ -53,5 +56,24 @@ describe('meses e datas', () => {
   it('formatInstantDate mostra o dia do instante no fuso do espaço', () => {
     expect(formatInstantDate('2026-12-02T03:30:00Z')).toBe('01/12/2026')
     expect(formatInstantDate('2026-12-02T03:30:00Z', 'America/Sao_Paulo')).toBe('02/12/2026')
+  })
+})
+
+describe('addDays, addMonths e addYears', () => {
+  it('somam dias atravessando o mês e o ano', () => {
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02')
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28')
+  })
+
+  it('usam o último dia do mês quando o dia não existe (RN-21)', () => {
+    expect(addMonths('2027-01-31', 1)).toBe('2027-02-28')
+    expect(addMonths('2027-01-31', 3)).toBe('2027-04-30')
+    expect(addMonths('2028-01-31', 1)).toBe('2028-02-29')
+    expect(addMonths('2026-11-15', 2)).toBe('2027-01-15')
+  })
+
+  it('29/02 vira 28/02 em ano não bissexto', () => {
+    expect(addYears('2028-02-29', 1)).toBe('2029-02-28')
+    expect(addYears('2028-02-29', 4)).toBe('2032-02-29')
   })
 })
