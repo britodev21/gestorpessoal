@@ -29,3 +29,7 @@ app:
     password-reset-ttl: 1h
     cookie-secure: true
     frontend-base-url: ${FRONTEND_BASE_URL}
+  # Recorrências (RN-20, RN-24): dias à frente gerados e o horário do job (zona America/Campo_Grande)
+  recurrences:
+    horizon-days: 60
+    cron: "0 0 3 * * *"

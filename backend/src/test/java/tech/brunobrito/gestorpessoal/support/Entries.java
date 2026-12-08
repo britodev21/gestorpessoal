@@ -23,6 +23,32 @@ public final class Entries {
         return body;
     }
 
+    /** Regra de recorrência sem conta prevista e sem fim (docs/architecture.md §10.5). */
+    public static Map<String, Object> recurrence(String direction, String description, String amount,
+                                                 String categoryId, String frequency, int interval, LocalDate start) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("direction", direction);
+        body.put("description", description);
+        body.put("amount", amount);
+        body.put("categoryId", categoryId);
+        body.put("frequency", frequency);
+        body.put("intervalCount", interval);
+        body.put("startDate", start == null ? null : start.toString());
+        return body;
+    }
+
+    /** Parcelamento pelo valor total, sem conta prevista. */
+    public static Map<String, Object> plan(String description, String total, int count, LocalDate firstDue,
+                                           String categoryId) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("description", description);
+        body.put("totalAmount", total);
+        body.put("installmentCount", count);
+        body.put("firstDueDate", firstDue == null ? null : firstDue.toString());
+        body.put("categoryId", categoryId);
+        return body;
+    }
+
     /** Uma alocação de quitação, sem juros nem desconto. */
     public static Map<String, Object> allocation(String entryId, String amount) {
         Map<String, Object> body = new HashMap<>();

@@ -7,17 +7,12 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tech.brunobrito.gestorpessoal.account.application.AccountService;
-import tech.brunobrito.gestorpessoal.account.application.AccountSummary;
-import tech.brunobrito.gestorpessoal.category.application.CategoryService;
-import tech.brunobrito.gestorpessoal.category.application.CategorySummary;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryDirection;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryStatus;
 import tech.brunobrito.gestorpessoal.schedule.domain.PaymentAllocation;
@@ -44,22 +39,21 @@ public class ScheduleService {
     private final PaymentAllocationRepository allocations;
     private final TransactionQueries transactionQueries;
     private final EntryBalances balances;
-    private final AccountService accountService;
-    private final CategoryService categoryService;
+    private final EntryViews views;
+    private final EntryReferences references;
     private final TenantService tenantService;
     private final AuditLog auditLog;
     private final Clock clock;
 
     public ScheduleService(ScheduledEntryRepository repository, PaymentAllocationRepository allocations,
-                           TransactionQueries transactionQueries, EntryBalances balances,
-                           AccountService accountService, CategoryService categoryService,
-                           TenantService tenantService, AuditLog auditLog, Clock clock) {
+                           TransactionQueries transactionQueries, EntryBalances balances, EntryViews views,
+                           EntryReferences references, TenantService tenantService, AuditLog auditLog, Clock clock) {
         this.repository = repository;
         this.allocations = allocations;
         this.transactionQueries = transactionQueries;
         this.balances = balances;
-        this.accountService = accountService;
-        this.categoryService = categoryService;
+        this.views = views;
+        this.references = references;
         this.tenantService = tenantService;
         this.auditLog = auditLog;
         this.clock = clock;
@@ -79,10 +73,7 @@ public class ScheduleService {
         Page<ScheduledEntry> result = repository.findAll(
                 specification(filter, situationOf(filter.situation()), today),
                 PageRequest.of(pageNumber, pageSize, open ? OLDEST_DUE_FIRST : NEWEST_DUE_FIRST));
-        Map<UUID, BigDecimal> paid = balances.paidAmounts(result.getContent().stream().map(ScheduledEntry::getId).toList());
-        List<EntryResponse> items = result.getContent().stream()
-                .map(entry -> EntryResponse.from(entry, paid.get(entry.getId()), today, null))
-                .toList();
+        List<EntryResponse> items = views.of(result.getContent(), today);
         return new EntryPage(items, pageNumber, pageSize, result.getTotalElements(), result.getTotalPages(),
                 totals(filter, today));
     }
@@ -125,10 +116,9 @@ public class ScheduleService {
                 OLDEST_DUE_FIRST);
         Map<UUID, BigDecimal> paid = balances.paidAmounts(candidates.stream().map(ScheduledEntry::getId).toList());
         BigDecimal wanted = scaled(amount);
-        return candidates.stream()
+        return views.of(candidates.stream()
                 .filter(entry -> entry.getAmount().subtract(paid.get(entry.getId())).compareTo(wanted) == 0)
-                .map(entry -> EntryResponse.from(entry, paid.get(entry.getId()), today, null))
-                .toList();
+                .toList(), today);
     }
 
     /** Um lançamento, com as quitações dele (as canceladas também, com a situação), da mais antiga à mais nova. */
@@ -223,10 +213,9 @@ public class ScheduleService {
         if (current != null && command.direction() != current.getDirection()) {
             errors.put("direction", "A direção não muda.");
         }
-        checkCategory(command.categoryId(), direction, current == null ? null : current.getCategoryId(), errors);
-        if (command.accountId() != null) {
-            checkAccount(command.accountId(), current == null ? null : current.getAccountId(), errors);
-        }
+        references.checkCategory(command.categoryId(), direction, current == null ? null : current.getCategoryId(),
+                errors);
+        references.checkAccount(command.accountId(), current == null ? null : current.getAccountId(), errors);
         if (current != null) {
             BigDecimal paid = balances.paidAmounts(List.of(current.getId())).get(current.getId());
             if (scaled(command.amount()).compareTo(paid) < 0) {
@@ -238,34 +227,8 @@ public class ScheduleService {
         }
     }
 
-    /** A categoria tem o tipo da direção: a pagar → despesa; a receber → receita (RN-18). */
-    private void checkCategory(UUID categoryId, EntryDirection direction, UUID currentCategoryId,
-                               Map<String, String> errors) {
-        Optional<CategorySummary> category = categoryService.findForMovement(categoryId);
-        String expected = direction == EntryDirection.OUT ? "EXPENSE" : "INCOME";
-        if (category.isEmpty()) {
-            errors.put("categoryId", "Categoria não encontrada.");
-        } else if (!category.get().active() && !categoryId.equals(currentCategoryId)) {
-            errors.put("categoryId", "Esta categoria está arquivada.");
-        } else if (!category.get().type().equals(expected)) {
-            errors.put("categoryId", direction == EntryDirection.OUT
-                    ? "Escolha uma categoria de despesa."
-                    : "Escolha uma categoria de receita.");
-        }
-    }
-
-    private void checkAccount(UUID accountId, UUID currentAccountId, Map<String, String> errors) {
-        Optional<AccountSummary> account = accountService.lockForMovement(accountId);
-        if (account.isEmpty()) {
-            errors.put("accountId", "Conta não encontrada.");
-        } else if (!account.get().active() && !accountId.equals(currentAccountId)) {
-            errors.put("accountId", "Esta conta está arquivada.");
-        }
-    }
-
     private EntryResponse response(ScheduledEntry entry, List<EntrySettlement> settlements) {
-        BigDecimal paid = balances.paidAmounts(List.of(entry.getId())).get(entry.getId());
-        return EntryResponse.from(entry, paid, today(), settlements);
+        return views.one(entry, today(), settlements);
     }
 
     private LocalDate today() {

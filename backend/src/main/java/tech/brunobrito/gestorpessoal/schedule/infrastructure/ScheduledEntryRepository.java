@@ -31,4 +31,7 @@ public interface ScheduledEntryRepository
 
     /** Algum lançamento (mesmo cancelado) usa a categoria (RN-02). */
     boolean existsByCategoryId(UUID categoryId);
+
+    /** Os lançamentos gerados por uma regra, do vencimento mais distante ao mais antigo. */
+    List<ScheduledEntry> findByRecurrenceRuleIdOrderByDueDateDescIdDesc(UUID recurrenceRuleId);
 }

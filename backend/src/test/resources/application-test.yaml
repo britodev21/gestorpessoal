@@ -11,6 +11,11 @@ spring:
   flyway:
     clean-disabled: false
 
+# Nos testes, o job das recorrências só roda quando o teste chama (o horário real não interfere)
+app:
+  recurrences:
+    cron: "-"
+
 logging:
   level:
     root: WARN

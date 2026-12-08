@@ -130,6 +130,23 @@ class CategoryApiTest extends IntegrationTest {
         assertThat((String) json(result, "$.title")).isEqualTo("Categoria em uso");
     }
 
+    /** Uma regra conta como uso mesmo antes de gerar lançamento (início depois do horizonte). */
+    @Test
+    void categoryUsedByARuleKeepsItsTypeAndIsNotDeleted() {
+        Session s = newSession("Ana");
+        String id = create(s, "Pets", "EXPENSE");
+        MvcTestResult rule = send(s, HttpMethod.POST, "/api/v1/recurrences", tech.brunobrito.gestorpessoal.support.Entries
+                .recurrence("OUT", "Ração", "90", id, "MONTHLY", 1, java.time.LocalDate.now().plusYears(1)));
+        assertThat(rule).hasStatus(HttpStatus.CREATED);
+
+        MvcTestResult changedType = send(s, HttpMethod.PUT, CATEGORIES + "/" + id, category("Pets", "INCOME", "#3E7CB1", "tag"));
+        MvcTestResult deleted = send(s, HttpMethod.DELETE, CATEGORIES + "/" + id, null);
+
+        assertThat(changedType).hasStatus(HttpStatus.CONFLICT);
+        assertThat(deleted).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(deleted, "$.title")).isEqualTo("Categoria em uso");
+    }
+
     @Test
     void createsCategory() {
         Session s = newSession("Ana");

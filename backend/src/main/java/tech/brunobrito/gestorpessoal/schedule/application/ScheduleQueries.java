@@ -15,7 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 import tech.brunobrito.gestorpessoal.category.application.CategoryUsage;
 import tech.brunobrito.gestorpessoal.schedule.domain.PaymentAllocation;
 import tech.brunobrito.gestorpessoal.schedule.domain.ScheduledEntry;
+import tech.brunobrito.gestorpessoal.schedule.infrastructure.InstallmentPlanRepository;
 import tech.brunobrito.gestorpessoal.schedule.infrastructure.PaymentAllocationRepository;
+import tech.brunobrito.gestorpessoal.schedule.infrastructure.RecurrenceRuleRepository;
 import tech.brunobrito.gestorpessoal.schedule.infrastructure.ScheduledEntryRepository;
 import tech.brunobrito.gestorpessoal.transaction.application.SettlementAllocation;
 import tech.brunobrito.gestorpessoal.transaction.application.Settlements;
@@ -31,12 +33,16 @@ public class ScheduleQueries implements CategoryUsage, Settlements {
     private final ScheduledEntryRepository entries;
     private final PaymentAllocationRepository allocations;
     private final EntryBalances balances;
+    private final RecurrenceRuleRepository rules;
+    private final InstallmentPlanRepository plans;
 
     public ScheduleQueries(ScheduledEntryRepository entries, PaymentAllocationRepository allocations,
-                           EntryBalances balances) {
+                           EntryBalances balances, RecurrenceRuleRepository rules, InstallmentPlanRepository plans) {
         this.entries = entries;
         this.allocations = allocations;
         this.balances = balances;
+        this.rules = rules;
+        this.plans = plans;
     }
 
     /**
@@ -70,11 +76,15 @@ public class ScheduleQueries implements CategoryUsage, Settlements {
         return cash;
     }
 
-    /** Uma categoria usada por algum lançamento previsto, mesmo cancelado, não muda de tipo (RN-02). */
+    /**
+     * Uma categoria usada por algum lançamento previsto, regra ou parcelamento, mesmo cancelado ou encerrado,
+     * não muda de tipo (RN-02).
+     */
     @Override
     @Transactional(readOnly = true)
     public boolean isUsed(UUID categoryId) {
-        return entries.existsByCategoryId(categoryId);
+        return entries.existsByCategoryId(categoryId) || rules.existsByCategoryId(categoryId)
+                || plans.existsByCategoryId(categoryId);
     }
 
     @Override

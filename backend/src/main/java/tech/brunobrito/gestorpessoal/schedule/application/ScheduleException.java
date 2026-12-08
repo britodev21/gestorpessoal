@@ -27,6 +27,27 @@ public class ScheduleException extends ApiException {
                 "Um lançamento cancelado não pode ser alterado.", Map.of());
     }
 
+    static ScheduleException recurrenceNotFound() {
+        return new ScheduleException(HttpStatus.NOT_FOUND, "Recorrência não encontrada", "A recorrência não existe.",
+                Map.of());
+    }
+
+    /** Alterar ou encerrar de novo uma regra encerrada (RN-26). */
+    static ScheduleException recurrenceEnded() {
+        return new ScheduleException(HttpStatus.CONFLICT, "Recorrência encerrada",
+                "Uma recorrência encerrada não pode ser alterada.", Map.of());
+    }
+
+    static ScheduleException planNotFound() {
+        return new ScheduleException(HttpStatus.NOT_FOUND, "Parcelamento não encontrado", "O parcelamento não existe.",
+                Map.of());
+    }
+
+    static ScheduleException planCanceled() {
+        return new ScheduleException(HttpStatus.CONFLICT, "Parcelamento cancelado",
+                "Este parcelamento já foi cancelado.", Map.of());
+    }
+
     /** Erros de campo, todos de uma vez. */
     static ScheduleException invalid(Map<String, String> fieldErrors) {
         return new ScheduleException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.",

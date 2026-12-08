@@ -226,6 +226,14 @@ public abstract class IntegrationTest {
         }
     }
 
+    /** Entra de novo: o token emitido antes de avançar o relógio já venceu. */
+    protected RegisteredUser loginAgain(RegisteredUser user) {
+        MvcTestResult result = postJson("/api/v1/auth/login", Map.of("email", user.email(), "password", user.password()));
+        assertThat(result).hasStatus(HttpStatus.OK);
+        return new RegisteredUser(user.id(), user.name(), user.email(), user.password(), json(result, "$.accessToken"),
+                result.getResponse().getCookie("refresh_token").getValue());
+    }
+
     /** Cadastra um usuário pela API com e-mail único e a senha {@link #PASSWORD}. */
     protected RegisteredUser registerUser(String name) {
         String email = "user+" + UUID.randomUUID() + "@x.com";
