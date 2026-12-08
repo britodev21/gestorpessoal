@@ -19,7 +19,9 @@ BEGIN
                  ORDER BY m.created_at, m.user_id
                  LIMIT 1),
                a.created_at, a.created_at
-          FROM financial_accounts a;
+          FROM financial_accounts a
+         -- Filtro explícito: a migração continua certa mesmo se rodar com um papel que ignora o RLS.
+         WHERE a.tenant_id = tenant.id;
     END LOOP;
     PERFORM set_config('app.current_tenant', '', true);
 END
