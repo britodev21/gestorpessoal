@@ -13,4 +13,10 @@ public interface Settlements {
 
     /** As alocações de cada movimentação pedida; quem não é quitação fica de fora do mapa. */
     Map<UUID, List<SettlementAllocation>> allocationsOf(Collection<UUID> transactionIds);
+
+    /**
+     * A movimentação acabou de ser cancelada (e gravada) na transação de quem chama: se era uma quitação,
+     * recalcula a situação dos lançamentos que ela quitou (RN-16). Não faz nada se não era.
+     */
+    void settlementCanceled(UUID transactionId);
 }

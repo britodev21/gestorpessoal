@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tech.brunobrito.gestorpessoal.category.application.CategoryUsage;
 import tech.brunobrito.gestorpessoal.schedule.domain.PaymentAllocation;
@@ -27,10 +28,27 @@ public class ScheduleQueries implements CategoryUsage, Settlements {
 
     private final ScheduledEntryRepository entries;
     private final PaymentAllocationRepository allocations;
+    private final EntryBalances balances;
 
-    public ScheduleQueries(ScheduledEntryRepository entries, PaymentAllocationRepository allocations) {
+    public ScheduleQueries(ScheduledEntryRepository entries, PaymentAllocationRepository allocations,
+                           EntryBalances balances) {
         this.entries = entries;
         this.allocations = allocations;
+        this.balances = balances;
+    }
+
+    /**
+     * Trava os lançamentos da quitação cancelada (em ordem de id) e recalcula a situação deles (RN-16). Roda
+     * na transação do cancelamento, depois que a movimentação foi gravada como cancelada.
+     */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void settlementCanceled(UUID transactionId) {
+        List<UUID> entryIds = allocations.findByTransactionIdIn(List.of(transactionId)).stream()
+                .map(PaymentAllocation::getScheduledEntryId).toList();
+        if (!entryIds.isEmpty()) {
+            balances.recalculate(entries.findAllByIdInForUpdate(entryIds));
+        }
     }
 
     /** Uma categoria usada por algum lançamento previsto, mesmo cancelado, não muda de tipo (RN-02). */

@@ -162,7 +162,7 @@ public class TransactionService {
     public TransactionResponse createTransaction(UUID userId, TransactionCommand command) {
         UUID tenantId = TenantContextHolder.require();
         Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(accountIdsOf(command));
-        LocalDate date = validate(tenantId, command, accounts, null);
+        LocalDate date = validate(tenantId, command, accounts, null, false);
         if (isOpening(command.type()) && repository.existsPostedOpening(command.accountId())) {
             throw TransactionException.openingAlreadyExists();
         }
@@ -188,7 +188,8 @@ public class TransactionService {
         Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(
                 Stream.concat(accountIdsOf(transaction), accountIdsOf(command)));
         requireActiveAccounts(transaction, accounts);
-        LocalDate date = validate(transaction.getTenantId(), command, accounts, transaction);
+        boolean settlement = !settlements.allocationsOf(List.of(id)).isEmpty();
+        LocalDate date = validate(transaction.getTenantId(), command, accounts, transaction, settlement);
         Map<String, Object> before = snapshot(transaction);
         transaction.update(command.type(), command.accountId(), command.destinationAccountId(), command.categoryId(),
                 scaled(command.amount()), date, descriptionOf(command), command.paymentMethod(), command.notes());
@@ -198,7 +199,8 @@ public class TransactionService {
 
     /**
      * Cancela a movimentação: sai do saldo e dos totais, com data, autor e motivo, e não pode ser desfeito
-     * (RN-08). Cancelar de novo é recusado; movimentação de conta arquivada também (RN-01).
+     * (RN-08). Cancelar de novo é recusado; movimentação de conta arquivada também (RN-01). Se for uma
+     * quitação, os lançamentos que ela quitou voltam a contar só com as outras quitações (RN-16).
      */
     @Transactional
     public TransactionResponse cancelTransaction(UUID id, UUID userId, String reason) {
@@ -208,6 +210,9 @@ public class TransactionService {
         }
         requireActiveAccounts(transaction, lockAccounts(accountIdsOf(transaction)));
         transaction.cancel(clock.instant(), userId, reason);
+        // grava antes de recalcular os lançamentos, para a quitação já aparecer cancelada nas consultas
+        repository.flush();
+        settlements.settlementCanceled(id);
         auditLog.record(ENTITY_TYPE, id, "CANCEL", Map.of("status", "POSTED"),
                 Map.of("status", "CANCELED", "cancelReason", reason));
         return response(transaction);
@@ -279,10 +284,11 @@ public class TransactionService {
      * Confere a forma da movimentação, as contas, a categoria e a data, e devolve a data efetiva. Todos
      * os problemas vão juntos num 400 com erros por campo. {@code current} é a movimentação editada (nula
      * ao criar): a categoria que ela já usa pode continuar mesmo arquivada, e um saldo inicial não muda de
-     * tipo nem de conta.
+     * tipo nem de conta. Uma quitação ({@code settlement}) não tem categoria e só muda descrição, data, meio
+     * de pagamento e observações (RN-09).
      */
     private LocalDate validate(UUID tenantId, TransactionCommand command, Map<UUID, Optional<AccountSummary>> accounts,
-                               FinancialTransaction current) {
+                               FinancialTransaction current, boolean settlement) {
         Map<String, String> errors = new LinkedHashMap<>();
         boolean transfer = command.type() == TransactionType.TRANSFER;
         UUID currentCategoryId = current == null ? null : current.getCategoryId();
@@ -305,12 +311,19 @@ public class TransactionService {
             }
             if (isOpening(command.type())) {
                 checkOpeningShape(command, errors);
+            } else if (settlement) {
+                if (command.categoryId() != null) {
+                    errors.put("categoryId", "A quitação não tem categoria.");
+                }
             } else {
                 checkCategory(command, currentCategoryId, errors);
             }
         }
         if (current != null) {
             checkOpeningIdentity(current, command, errors);
+        }
+        if (settlement) {
+            checkSettlementIdentity(current, command, errors);
         }
 
         LocalDate today = tenantService.today(tenantId);
@@ -329,6 +342,23 @@ public class TransactionService {
             errors.put(field, "Conta não encontrada.");
         } else if (!account.get().active()) {
             errors.put(field, "Esta conta está arquivada.");
+        }
+    }
+
+    /**
+     * Tipo, conta e valor de uma quitação vêm dos lançamentos que ela quitou: não mudam pela edição (RN-09).
+     * Para corrigir, cancela-se e registra-se de novo.
+     */
+    private static void checkSettlementIdentity(FinancialTransaction current, TransactionCommand command,
+                                                Map<String, String> errors) {
+        if (command.type() != current.getType()) {
+            errors.put("type", "O tipo da quitação não muda.");
+        }
+        if (!current.getAccountId().equals(command.accountId())) {
+            errors.put("accountId", "A conta da quitação não muda.");
+        }
+        if (scaled(command.amount()).compareTo(current.getAmount()) != 0) {
+            errors.put("amount", "O valor da quitação não muda. Cancele e registre de novo.");
         }
     }
 
