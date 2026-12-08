@@ -87,6 +87,18 @@ export interface Transaction {
   notes: string | null
   canceledAt: string | null
   cancelReason: string | null
+  /** O que uma quitação quitou; vazia quando não é quitação (RN-15). */
+  allocations: Allocation[]
+}
+
+/** Quanto de uma quitação foi para um lançamento previsto, com a descrição e a categoria dele. */
+export interface Allocation {
+  scheduledEntryId: string
+  description: string
+  categoryId: string | null
+  amount: string
+  interestAmount: string
+  discountAmount: string
 }
 
 export interface TransactionInput {
@@ -121,6 +133,89 @@ export interface TransactionPage {
   totalPages: number
   /** Receitas e despesas não canceladas de todas as páginas do filtro. */
   totals: { income: string; expense: string }
+}
+
+/** A pagar (OUT) ou a receber (IN); nunca muda. */
+export type EntryDirection = 'OUT' | 'IN'
+
+/** Situação efetiva do lançamento previsto: OVERDUE é calculado, não gravado (RN-12). */
+export type EntryStatus = 'PENDING' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELED' | 'OVERDUE'
+
+/** Filtro de situação da lista: em aberto inclui os atrasados. */
+export type EntrySituation = 'OPEN' | 'OVERDUE' | 'PAID' | 'CANCELED'
+
+/** Uma quitação vista do lançamento: o que ela quitou dele e se foi cancelada. */
+export interface EntrySettlement {
+  transactionId: string
+  date: string
+  accountId: string
+  amount: string
+  interestAmount: string
+  discountAmount: string
+  status: TransactionStatus
+}
+
+export interface ScheduledEntry {
+  id: string
+  direction: EntryDirection
+  status: EntryStatus
+  description: string
+  amount: string
+  paidAmount: string
+  remainingAmount: string
+  issueDate: string | null
+  dueDate: string
+  categoryId: string
+  accountId: string | null
+  notes: string | null
+  canceledAt: string | null
+  cancelReason: string | null
+  /** Só no GET de um lançamento. */
+  settlements: EntrySettlement[] | null
+}
+
+export interface EntryInput {
+  direction: EntryDirection
+  description: string
+  amount: string
+  dueDate: string
+  issueDate: string | null
+  categoryId: string
+  accountId: string | null
+  notes: string | null
+}
+
+export interface EntryFilters {
+  direction: EntryDirection
+  situation?: EntrySituation
+  page?: number
+  size?: number
+}
+
+export interface EntryPage {
+  items: ScheduledEntry[]
+  page: number
+  size: number
+  totalItems: number
+  totalPages: number
+  /** O que falta dos lançamentos em aberto da direção e, deles, dos atrasados. */
+  totals: { open: string; overdue: string }
+}
+
+export interface AllocationInput {
+  scheduledEntryId: string
+  amount: string
+  interestAmount: string | null
+  discountAmount: string | null
+}
+
+export interface SettlementInput {
+  accountId: string
+  date: string
+  description: string
+  paymentMethod: PaymentMethod | null
+  notes: string | null
+  allocations: AllocationInput[]
 }
 
 /** Erro da API no formato Problem Details (RFC 9457). */

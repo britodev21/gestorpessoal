@@ -1,0 +1,199 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { toFormError, type FormError } from '../../components/apiErrors'
+import { FormAlert } from '../../components/FormAlert'
+import { SelectField } from '../../components/SelectField'
+import ui from '../../components/ui.module.css'
+import { useAuth } from '../../contexts/useAuth'
+import { useTenantData } from '../../hooks/useTenantData'
+import { createCategoryApi } from '../../services/categoryApi'
+import { formatDate } from '../../services/dates'
+import { formatMoney } from '../../services/money'
+import { createScheduleApi } from '../../services/scheduleApi'
+import type { Category, EntryFilters, EntryPage, ScheduledEntry } from '../../services/types'
+import { CategoryIcon } from '../categories/CategoryIcon'
+import {
+  DIRECTION_LABELS, SETTLE_VERB, SITUATIONS, directionFromQuery, isOpen, situationFromQuery, statusLabel,
+} from './scheduleLabels'
+import styles from './Schedule.module.css'
+
+const PAGE_SIZE = 50
+
+/** A pagar e receber: abas por direção, situação na URL, totais e quitação dos selecionados (architecture.md §10.4). */
+export function ScheduledEntriesPage() {
+  const { api } = useAuth()
+  const scheduleApi = useMemo(() => createScheduleApi(api), [api])
+  const categoryApi = useMemo(() => createCategoryApi(api), [api])
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  const direction = directionFromQuery(searchParams.get('direcao'))
+  const situation = situationFromQuery(searchParams.get('situacao'))
+  const filters = useMemo<EntryFilters>(() => ({ direction, situation, size: PAGE_SIZE }), [direction, situation])
+
+  const loadCategories = useCallback(() => categoryApi.listCategories(), [categoryApi])
+  const { state: categoriesState } = useTenantData(loadCategories)
+  const loadFirstPage = useCallback(() => scheduleApi.listEntries({ ...filters, page: 0 }), [scheduleApi, filters])
+  const { state } = useTenantData(loadFirstPage)
+
+  // Páginas seguintes e seleção, ligadas aos filtros em que foram feitas: trocar de aba ou situação recomeça.
+  const [more, setMore] = useState<{ filters: EntryFilters; pages: EntryPage[] } | null>(null)
+  const extraPages = more && more.filters === filters ? more.pages : []
+  const [selection, setSelection] = useState<{ filters: EntryFilters; ids: string[] } | null>(null)
+  const selected = selection && selection.filters === filters ? selection.ids : []
+  const loadingMore = useRef(false)
+  const [moreError, setMoreError] = useState<FormError | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  function update(changes: Record<string, string | null>) {
+    const next = new URLSearchParams(searchParams)
+    for (const [name, value] of Object.entries(changes)) {
+      if (value) next.set(name, value)
+      else next.delete(name)
+    }
+    setSearchParams(next, { replace: true })
+  }
+
+  function toggle(id: string) {
+    const ids = selected.includes(id) ? selected.filter((other) => other !== id) : [...selected, id]
+    setSelection({ filters, ids })
+  }
+
+  async function loadMore(last: EntryPage) {
+    if (loadingMore.current) return
+    loadingMore.current = true
+    setBusy(true)
+    setMoreError(null)
+    try {
+      const next = await scheduleApi.listEntries({ ...filters, page: last.page + 1 })
+      setMore({ filters, pages: [...extraPages, next] })
+    } catch (error) {
+      setMoreError(toFormError(error))
+    } finally {
+      loadingMore.current = false
+      setBusy(false)
+    }
+  }
+
+  const categories = categoriesState.status === 'ready' ? categoriesState.data : []
+  const ready = state.status === 'ready' && categoriesState.status === 'ready'
+  const firstPage = state.status === 'ready' ? state.data : null
+  const lastPage = extraPages.at(-1) ?? firstPage
+  const items = firstPage ? [...firstPage.items, ...extraPages.flatMap((page) => page.items)] : []
+  // A ordem da quitação segue a da lista (vencimento), não a dos cliques.
+  const selectedInOrder = items.filter((entry) => selected.includes(entry.id)).map((entry) => entry.id)
+  const error = state.status === 'error' ? state.error : categoriesState.status === 'error' ? categoriesState.error : null
+  const verb = SETTLE_VERB[direction]
+
+  return (
+    <div className={ui.page}>
+      <header className={ui.headerRow}>
+        <h1 className={ui.title}>A pagar e receber</h1>
+        <Link to={`/previstos/novo?direcao=${direction}`} className={ui.primary}>
+          {direction === 'OUT' ? 'Novo a pagar' : 'Novo a receber'}
+        </Link>
+      </header>
+
+      <div className={styles.tabs} role="tablist" aria-label="Direção">
+        {(['OUT', 'IN'] as const).map((option) => (
+          <button key={option} type="button" role="tab" className={styles.tab} aria-selected={direction === option}
+            onClick={() => update({ direcao: option === 'IN' ? 'IN' : null })}>
+            {DIRECTION_LABELS[option]}
+          </button>
+        ))}
+      </div>
+
+      {firstPage && (
+        <section className={`${ui.card} ${styles.summary}`} aria-label="Totais">
+          <p className={ui.total}>
+            <span className={ui.totalLabel}>Em aberto</span>
+            <span className={ui.totalValue}>{formatMoney(firstPage.totals.open)}</span>
+          </p>
+          <p className={ui.total}>
+            <span className={ui.totalLabel}>Atrasado</span>
+            <span className={`${ui.totalValue} ${firstPage.totals.overdue !== '0.00' ? ui.negative : ''}`}>
+              {formatMoney(firstPage.totals.overdue)}
+            </span>
+          </p>
+        </section>
+      )}
+
+      <div className={styles.toolbar}>
+        <SelectField label="Situação" value={SITUATIONS.find((option) => option.situation === situation)?.query ?? ''}
+          onChange={(event) => update({ situacao: event.target.value || null })}>
+          {SITUATIONS.map((option) => <option key={option.situation} value={option.query}>{option.label}</option>)}
+        </SelectField>
+        {selectedInOrder.length > 0 && (
+          <Link to={`/previstos/quitar?ids=${selectedInOrder.join(',')}`} className={ui.primary}>{verb.selected}</Link>
+        )}
+      </div>
+
+      {!ready && !error && <p className={ui.muted} role="status">Carregando lançamentos…</p>}
+      {error && <FormAlert title={error.title} detail={error.detail} />}
+
+      {ready && items.length === 0 && (
+        <section className={`${ui.card} ${ui.empty}`}>
+          <p className={ui.muted}>Nada por aqui.</p>
+        </section>
+      )}
+
+      {ready && items.length > 0 && (
+        <section className={ui.card}>
+          <ul className={styles.list} aria-label="Lançamentos">
+            {items.map((entry) => (
+              <EntryRow key={entry.id} entry={entry} categories={categories} selected={selected.includes(entry.id)}
+                onToggle={() => toggle(entry.id)} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {moreError && <FormAlert title={moreError.title} detail={moreError.detail} />}
+      {ready && lastPage && lastPage.page + 1 < lastPage.totalPages && (
+        <button type="button" className={`${ui.secondary} ${styles.more}`} disabled={busy} onClick={() => loadMore(lastPage)}>
+          Carregar mais
+        </button>
+      )}
+    </div>
+  )
+}
+
+interface EntryRowProps {
+  entry: ScheduledEntry
+  categories: Category[]
+  selected: boolean
+  onToggle: () => void
+}
+
+function EntryRow({ entry, categories, selected, onToggle }: EntryRowProps) {
+  const category = categories.find((option) => option.id === entry.categoryId)
+  const open = isOpen(entry.status)
+  const partial = open && entry.paidAmount !== '0.00'
+  return (
+    <li className={styles.item}>
+      {open && (
+        <input type="checkbox" className={styles.check} checked={selected} onChange={onToggle}
+          aria-label={`Selecionar ${entry.description}`} />
+      )}
+      <Link to={`/previstos/${entry.id}`} className={styles.row}>
+        {category && (
+          <span className={styles.icon} style={{ backgroundColor: category.color }} aria-hidden="true">
+            <CategoryIcon name={category.icon} />
+          </span>
+        )}
+        <span className={styles.info}>
+          <span className={styles.description}>{entry.description}</span>
+          <span className={styles.meta}>
+            Vence {formatDate(entry.dueDate)}{category ? ` · ${category.name}` : ''}
+          </span>
+        </span>
+        <span className={styles.values}>
+          <span className={styles.amount}>{formatMoney(entry.amount)}</span>
+          {partial && <span className={styles.meta}>Falta {formatMoney(entry.remainingAmount)}</span>}
+          <span className={entry.status === 'OVERDUE' ? `${styles.tag} ${styles.overdue}` : styles.tag}>
+            {statusLabel(entry.status, entry.direction)}
+          </span>
+        </span>
+      </Link>
+    </li>
+  )
+}

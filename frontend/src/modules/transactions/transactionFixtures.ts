@@ -1,4 +1,4 @@
-import type { Transaction, TransactionPage } from '../../services/types'
+import type { Allocation, Transaction, TransactionPage } from '../../services/types'
 
 const base = {
   destinationAccountId: null,
@@ -8,6 +8,7 @@ const base = {
   canceledAt: null,
   cancelReason: null,
   status: 'POSTED',
+  allocations: [] as Allocation[],
 } as const
 
 /** Movimentações de exemplo para os testes (contas de accountFixtures, categorias de categoryFixtures). */

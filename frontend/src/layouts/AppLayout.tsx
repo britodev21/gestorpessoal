@@ -53,6 +53,9 @@ export function AppLayout() {
           <NavLink to="/movimentacoes" className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
             Movimentações
           </NavLink>
+          <NavLink to="/previstos" className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
+            A pagar e receber
+          </NavLink>
           <NavLink to="/contas" className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
             Contas
           </NavLink>

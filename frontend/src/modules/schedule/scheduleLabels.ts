@@ -1,0 +1,51 @@
+import type { EntryDirection, EntrySituation, EntryStatus } from '../../services/types'
+
+export const DIRECTION_LABELS: Record<EntryDirection, string> = {
+  OUT: 'A pagar',
+  IN: 'A receber',
+}
+
+/** Etiqueta da situação; quitado é "Pago" a pagar e "Recebido" a receber (architecture.md §4.4). */
+export function statusLabel(status: EntryStatus, direction: EntryDirection): string {
+  switch (status) {
+    case 'PENDING': return 'Pendente'
+    case 'PARTIALLY_PAID': return 'Parcial'
+    case 'OVERDUE': return 'Atrasado'
+    case 'PAID': return direction === 'OUT' ? 'Pago' : 'Recebido'
+    case 'CANCELED': return 'Cancelado'
+  }
+}
+
+/** Pode ser quitado, editado e cancelado. */
+export function isOpen(status: EntryStatus): boolean {
+  return status === 'PENDING' || status === 'PARTIALLY_PAID' || status === 'OVERDUE'
+}
+
+/** Situações do filtro, na ordem da tela, com o valor usado na URL (?situacao=). */
+export const SITUATIONS: { situation: EntrySituation; label: string; query: string }[] = [
+  { situation: 'OPEN', label: 'Em aberto', query: '' },
+  { situation: 'OVERDUE', label: 'Atrasados', query: 'atrasados' },
+  { situation: 'PAID', label: 'Quitados', query: 'quitados' },
+  { situation: 'CANCELED', label: 'Cancelados', query: 'cancelados' },
+]
+
+export function situationFromQuery(value: string | null): EntrySituation {
+  return SITUATIONS.find((option) => option.query !== '' && option.query === value)?.situation ?? 'OPEN'
+}
+
+/** A direção vinda da URL (?direcao=IN abre "A receber"; o resto, "A pagar"). */
+export function directionFromQuery(value: string | null): EntryDirection {
+  return value === 'IN' ? 'IN' : 'OUT'
+}
+
+/** Pagar (a pagar) ou receber (a receber), para os textos dos botões. */
+export const SETTLE_VERB: Record<EntryDirection, { selected: string; register: string; title: string; many: string }> = {
+  OUT: {
+    selected: 'Pagar selecionados', register: 'Registrar pagamento', title: 'Registrar pagamento',
+    many: 'Pagamento de',
+  },
+  IN: {
+    selected: 'Receber selecionados', register: 'Registrar recebimento', title: 'Registrar recebimento',
+    many: 'Recebimento de',
+  },
+}
