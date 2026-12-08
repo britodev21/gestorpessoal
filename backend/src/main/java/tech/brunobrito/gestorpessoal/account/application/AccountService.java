@@ -1,8 +1,5 @@
 package tech.brunobrito.gestorpessoal.account.application;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +13,6 @@ import tech.brunobrito.gestorpessoal.account.domain.FinancialAccount;
 import tech.brunobrito.gestorpessoal.account.infrastructure.FinancialAccountRepository;
 import tech.brunobrito.gestorpessoal.shared.audit.AuditLog;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
-import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 
 /** Interface pública do módulo de contas. Todas as operações valem para o tenant ativo (RLS). */
 @Service
@@ -25,26 +21,28 @@ public class AccountService {
     static final String ENTITY_TYPE = "FINANCIAL_ACCOUNT";
 
     private final FinancialAccountRepository repository;
-    private final TenantService tenantService;
     private final AuditLog auditLog;
     private final AccountMovements movements;
 
-    public AccountService(FinancialAccountRepository repository, TenantService tenantService, AuditLog auditLog,
-                          AccountMovements movements) {
+    public AccountService(FinancialAccountRepository repository, AuditLog auditLog, AccountMovements movements) {
         this.repository = repository;
-        this.tenantService = tenantService;
         this.auditLog = auditLog;
         this.movements = movements;
     }
 
-    /** Todas as contas (ativas e arquivadas), por nome, com o saldo atual (uma consulta só para os saldos). */
+    /**
+     * Todas as contas (ativas e arquivadas), por nome, com o saldo atual e o saldo inicial (uma consulta só
+     * para todas).
+     */
     @Transactional(readOnly = true)
     public List<AccountResponse> listAccounts() {
         List<FinancialAccount> accounts = repository.findAllOrderedByName();
-        Map<UUID, LocalDate> since = new LinkedHashMap<>();
-        accounts.forEach(account -> since.put(account.getId(), account.getInitialBalanceDate()));
-        Map<UUID, BigDecimal> effects = movements.netEffects(since);
-        return accounts.stream().map(account -> AccountResponse.from(account, balance(account, effects))).toList();
+        Map<UUID, AccountPosition> positions =
+                movements.positions(accounts.stream().map(FinancialAccount::getId).toList());
+        return accounts.stream()
+                .map(account -> AccountResponse.from(account,
+                        positions.getOrDefault(account.getId(), AccountPosition.NONE)))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -55,37 +53,30 @@ public class AccountService {
     @Transactional
     public AccountResponse createAccount(AccountCommand command) {
         UUID tenantId = TenantContextHolder.require();
-        LocalDate date = resolveInitialBalanceDate(tenantId, command.initialBalanceDate());
         if (repository.existsByNameIgnoreCase(command.name())) {
             throw AccountException.duplicateName();
         }
-        FinancialAccount account = FinancialAccount.create(tenantId, command.name(), command.type(),
-                scaled(command.initialBalance()), date);
+        FinancialAccount account = FinancialAccount.create(tenantId, command.name(), command.type());
         repository.save(account);
         flushOrDuplicateName();
         return toResponse(account);
     }
 
-    /** Substitui os dados da conta. Mudar o saldo inicial ou a data dele é auditado (RN-03, RN-70). */
+    /**
+     * Substitui nome e tipo, sem auditoria (RN-70). O saldo inicial é uma movimentação, auditada como as
+     * outras (RN-03).
+     */
     @Transactional
     public AccountResponse updateAccount(UUID id, AccountCommand command) {
         FinancialAccount account = findForUpdate(id);
         if (!account.isActive()) {
             throw AccountException.archived();
         }
-        LocalDate date = resolveInitialBalanceDate(account.getTenantId(), command.initialBalanceDate());
         if (repository.existsByNameIgnoreCaseAndIdNot(command.name(), id)) {
             throw AccountException.duplicateName();
         }
-        BigDecimal initialBalance = scaled(command.initialBalance());
-        boolean balanceChanged = account.getInitialBalance().compareTo(initialBalance) != 0
-                || !account.getInitialBalanceDate().equals(date);
-        Map<String, Object> before = initialBalanceSnapshot(account);
-        account.update(command.name(), command.type(), initialBalance, date);
+        account.update(command.name(), command.type());
         flushOrDuplicateName();
-        if (balanceChanged) {
-            auditLog.record(ENTITY_TYPE, id, "UPDATE_INITIAL_BALANCE", before, initialBalanceSnapshot(account));
-        }
         return toResponse(account);
     }
 
@@ -94,7 +85,7 @@ public class AccountService {
     public AccountResponse archiveAccount(UUID id) {
         FinancialAccount account = findForUpdate(id);
         if (account.isActive()) {
-            if (currentBalance(account).signum() != 0) {
+            if (position(account).balance().signum() != 0) {
                 throw AccountException.nonZeroBalance();
             }
             account.archive();
@@ -137,16 +128,9 @@ public class AccountService {
         return repository.findByIdForShare(id).map(account -> new AccountSummary(account.getId(), account.isActive()));
     }
 
-    /**
-     * Saldo atual (RN-03): saldo inicial + efeito das movimentações não canceladas com data igual ou
-     * posterior à data do saldo inicial. Nunca é gravado.
-     */
-    BigDecimal currentBalance(FinancialAccount account) {
-        return balance(account, movements.netEffects(Map.of(account.getId(), account.getInitialBalanceDate())));
-    }
-
-    private static BigDecimal balance(FinancialAccount account, Map<UUID, BigDecimal> effects) {
-        return account.getInitialBalance().add(effects.getOrDefault(account.getId(), BigDecimal.ZERO));
+    /** Saldo atual e saldo inicial da conta (RN-03), calculados a partir das movimentações. */
+    private AccountPosition position(FinancialAccount account) {
+        return movements.positions(List.of(account.getId())).getOrDefault(account.getId(), AccountPosition.NONE);
     }
 
     private FinancialAccount find(UUID id) {
@@ -156,17 +140,6 @@ public class AccountService {
     /** Para alterar: trava a linha, para que cliques duplos e abas paralelas decidam um de cada vez. */
     private FinancialAccount findForUpdate(UUID id) {
         return repository.findByIdForUpdate(id).orElseThrow(AccountException::notFound);
-    }
-
-    private LocalDate resolveInitialBalanceDate(UUID tenantId, LocalDate requested) {
-        LocalDate today = tenantService.today(tenantId);
-        if (requested == null) {
-            return today;
-        }
-        if (requested.isAfter(today)) {
-            throw AccountException.futureInitialBalanceDate();
-        }
-        return requested;
     }
 
     /** Grava agora para que o índice único de nome responda dentro deste método (corrida entre requisições). */
@@ -179,25 +152,13 @@ public class AccountService {
     }
 
     private AccountResponse toResponse(FinancialAccount account) {
-        return AccountResponse.from(account, currentBalance(account));
-    }
-
-    private static BigDecimal scaled(BigDecimal value) {
-        return value.setScale(2, RoundingMode.HALF_UP);
-    }
-
-    private static Map<String, Object> initialBalanceSnapshot(FinancialAccount account) {
-        Map<String, Object> values = new LinkedHashMap<>();
-        values.put("initialBalance", AccountResponse.money(account.getInitialBalance()));
-        values.put("initialBalanceDate", account.getInitialBalanceDate().toString());
-        return values;
+        return AccountResponse.from(account, position(account));
     }
 
     private static Map<String, Object> snapshot(FinancialAccount account) {
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("name", account.getName());
         values.put("type", account.getType().name());
-        values.putAll(initialBalanceSnapshot(account));
         values.put("active", account.isActive());
         return values;
     }

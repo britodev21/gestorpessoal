@@ -38,7 +38,7 @@ class OpeningBalanceTest extends IntegrationTest {
 
     private String account(Session s, String name) {
         MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS,
-                Map.of("name", name, "type", "BANK", "initialBalance", "0.00"));
+                Map.of("name", name, "type", "BANK"));
         assertThat(result).hasStatus(HttpStatus.CREATED);
         return json(result, "$.id");
     }

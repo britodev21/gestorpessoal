@@ -32,9 +32,9 @@ class TransactionListTest extends IntegrationTest {
         RegisteredUser user = registerUser(name);
         String tenant = tenantOf(user);
         String nubank = json(call(HttpMethod.POST, "/api/v1/accounts", user, tenant,
-                Map.of("name", "Nubank", "type", "BANK", "initialBalance", "0.00")), "$.id");
+                Map.of("name", "Nubank", "type", "BANK")), "$.id");
         String wallet = json(call(HttpMethod.POST, "/api/v1/accounts", user, tenant,
-                Map.of("name", "Carteira", "type", "CASH", "initialBalance", "0.00")), "$.id");
+                Map.of("name", "Carteira", "type", "CASH")), "$.id");
         return new Session(user, tenant, nubank, wallet, categoryIdByName(user, tenant, "Alimentação"),
                 categoryIdByName(user, tenant, "Salário"));
     }

@@ -2,7 +2,6 @@ package tech.brunobrito.gestorpessoal.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,14 +31,17 @@ class FinancialAccountsTableTest extends IntegrationTest {
         insertAccount(tenant, "Nubank");
 
         Map<String, Object> row = TenantContextHolder.callInTenant(tenant, () -> tx.execute(status -> jdbc.queryForMap(
-                "select initial_balance, currency, is_active, initial_balance_date = current_date as today "
-                        + "from financial_accounts")));
+                "select currency, is_active from financial_accounts")));
 
-        assertThat((BigDecimal) row.get("initial_balance")).isEqualByComparingTo("0.00");
-        assertThat(((BigDecimal) row.get("initial_balance")).scale()).isEqualTo(2);
         assertThat(row.get("currency")).isEqualTo("BRL");
         assertThat(row.get("is_active")).isEqualTo(true);
-        assertThat(row.get("today")).isEqualTo(true);
+    }
+
+    /** O saldo inicial virou movimentação (RN-03): a conta não guarda mais saldo nenhum. */
+    @Test
+    void accountHasNoBalanceColumns() {
+        assertThat(jdbc.queryForList("select column_name from information_schema.columns "
+                + "where table_name = 'financial_accounts' and column_name like '%balance%'", String.class)).isEmpty();
     }
 
     @Test

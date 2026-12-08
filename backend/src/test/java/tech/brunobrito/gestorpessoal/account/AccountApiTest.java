@@ -2,6 +2,8 @@ package tech.brunobrito.gestorpessoal.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static tech.brunobrito.gestorpessoal.support.Movements.movement;
+import static tech.brunobrito.gestorpessoal.support.Movements.on;
+import static tech.brunobrito.gestorpessoal.support.Movements.opening;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -23,7 +25,7 @@ import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.support.IntegrationTest;
 import tech.brunobrito.gestorpessoal.support.ReferencingTable;
 
-/** API de contas financeiras (docs/architecture.md §10.2, RN-01, RN-03, RN-62, RN-70). */
+/** API de contas financeiras (docs/architecture.md §10.2 e o ajuste de §10.3; RN-01, RN-03, RN-62, RN-70). */
 class AccountApiTest extends IntegrationTest {
 
     private static final String ACCOUNTS = "/api/v1/accounts";
@@ -47,29 +49,29 @@ class AccountApiTest extends IntegrationTest {
         return call(method, uri, s.user(), s.tenant(), body);
     }
 
-    private static Map<String, Object> account(String name, String type, String initialBalance) {
+    private static Map<String, Object> account(String name, String type) {
         Map<String, Object> body = new HashMap<>();
         body.put("name", name);
         body.put("type", type);
-        body.put("initialBalance", initialBalance);
         return body;
     }
 
     /** Cria a conta e devolve o id. */
-    private String create(Session s, String name, String initialBalance) {
-        MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS, account(name, "BANK", initialBalance));
+    private String create(Session s, String name) {
+        MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS, account(name, "BANK"));
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        return json(result, "$.id");
+    }
+
+    /** Informa o saldo inicial da conta (uma movimentação, RN-03) e devolve o id dele. */
+    private String informOpening(Session s, String accountId, String amount, LocalDate date) {
+        MvcTestResult result = send(s, HttpMethod.POST, "/api/v1/transactions", on(opening(accountId, amount), date));
         assertThat(result).hasStatus(HttpStatus.CREATED);
         return json(result, "$.id");
     }
 
     private LocalDate today() {
         return LocalDate.ofInstant(clock.instant(), ZoneId.of("America/Campo_Grande"));
-    }
-
-    /** Valor de um campo do JSON de auditoria ({@code changes -> side -> field}) da única linha da entidade. */
-    private String auditField(UUID tenantId, UUID entityId, String side, String field) {
-        return TenantContextHolder.callInTenant(tenantId, () -> tx.execute(status -> jdbc.queryForObject(
-                "select changes -> ? ->> ? from audit_logs where entity_id = ?", String.class, side, field, entityId)));
     }
 
     private List<String> names(Session s) {
@@ -79,7 +81,7 @@ class AccountApiTest extends IntegrationTest {
     @Test
     void accountWithTransactionsCannotBeDeleted() {
         Session s = newSession("Ana");
-        String id = create(s, "Nubank", "0.00");
+        String id = create(s, "Nubank");
         String food = categoryIdByName(s.user(), s.tenant(), "Alimentação");
         assertThat(send(s, HttpMethod.POST, "/api/v1/transactions", movement("EXPENSE", id, null, food, "10.00")))
                 .hasStatus(HttpStatus.CREATED);
@@ -91,52 +93,55 @@ class AccountApiTest extends IntegrationTest {
     }
 
     @Test
-    void createsAccountWithTodayAsDefaultDate() {
+    void createsAccountWithNameAndTypeOnly() {
         Session s = newSession("Ana");
 
-        MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS, account("Nubank", "BANK", "2000.50"));
+        MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS, account("Nubank", "BANK"));
 
         assertThat(result).hasStatus(HttpStatus.CREATED);
         String id = json(result, "$.id");
         assertThat(result.getResponse().getHeader("Location")).endsWith(ACCOUNTS + "/" + id);
         assertThat((String) json(result, "$.name")).isEqualTo("Nubank");
         assertThat((String) json(result, "$.type")).isEqualTo("BANK");
-        assertThat((String) json(result, "$.initialBalance")).isEqualTo("2000.50");
-        assertThat((String) json(result, "$.balance")).isEqualTo("2000.50");
-        assertThat((String) json(result, "$.initialBalanceDate")).isEqualTo(today().toString());
+        assertThat((String) json(result, "$.balance")).isEqualTo("0.00");
+        assertThat((Object) json(result, "$.openingBalance")).isNull();
         assertThat((Boolean) json(result, "$.active")).isTrue();
+        assertThat(body(result)).doesNotContain("initialBalance");
         assertThat(names(s)).containsExactly("Nubank");
+    }
+
+    /** O saldo inicial é uma movimentação; a conta mostra qual é, com valor e data (RN-03). */
+    @Test
+    void accountResponseShowsOpeningBalance() {
+        Session s = newSession("Ana");
+        String id = create(s, "Cheque especial");
+        String openingId = informOpening(s, id, "-150.00", today().minusDays(3));
+
+        MvcTestResult one = send(s, HttpMethod.GET, ACCOUNTS + "/" + id, null);
+        MvcTestResult all = send(s, HttpMethod.GET, ACCOUNTS, null);
+
+        assertThat((String) json(one, "$.openingBalance.transactionId")).isEqualTo(openingId);
+        assertThat((String) json(one, "$.openingBalance.amount")).isEqualTo("-150.00");
+        assertThat((String) json(one, "$.openingBalance.date")).isEqualTo(today().minusDays(3).toString());
+        assertThat((String) json(one, "$.balance")).isEqualTo("-150.00");
+        assertThat((String) json(all, "$[0].openingBalance.transactionId")).isEqualTo(openingId);
     }
 
     @Test
     void listsAccountsByNameIgnoringCase() {
         Session s = newSession("Ana");
-        create(s, "banco", "0.00");
-        create(s, "Alfa", "0.00");
-        create(s, "Caixa", "0.00");
+        create(s, "banco");
+        create(s, "Alfa");
+        create(s, "Caixa");
 
         assertThat(names(s)).containsExactly("Alfa", "banco", "Caixa");
     }
 
-    @Test
-    void acceptsNegativeInitialBalance() {
-        Session s = newSession("Ana");
-
-        MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS, account("Cheque especial", "BANK", "-150.00"));
-
-        assertThat(result).hasStatus(HttpStatus.CREATED);
-        assertThat((String) json(result, "$.balance")).isEqualTo("-150.00");
-    }
-
     static Stream<Arguments> invalidAccounts() {
-        Map<String, Object> noType = account("Nubank", null, "10.00");
         return Stream.of(
-                Arguments.of(account("   ", "BANK", "10.00"), "name"),
-                Arguments.of(account("x".repeat(101), "BANK", "10.00"), "name"),
-                Arguments.of(noType, "type"),
-                Arguments.of(account("Nubank", "BANK", "10.555"), "initialBalance"),
-                Arguments.of(account("Nubank", "BANK", "10000000000000.00"), "initialBalance"),
-                Arguments.of(account("Nubank", "BANK", null), "initialBalance"));
+                Arguments.of(account("   ", "BANK"), "name"),
+                Arguments.of(account("x".repeat(101), "BANK"), "name"),
+                Arguments.of(account("Nubank", null), "type"));
     }
 
     @ParameterizedTest
@@ -152,72 +157,47 @@ class AccountApiTest extends IntegrationTest {
     }
 
     @Test
-    void rejectsFutureInitialBalanceDate() {
-        Session s = newSession("Ana");
-        Map<String, Object> body = account("Nubank", "BANK", "10.00");
-        body.put("initialBalanceDate", today().plusDays(1).toString());
-
-        MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS, body);
-
-        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-        assertThat((String) json(result, "$.errors.initialBalanceDate"))
-                .isEqualTo("A data do saldo não pode estar no futuro.");
-        assertThat(names(s)).isEmpty();
-    }
-
-    @Test
     void rejectsDuplicateNameIgnoringCase() {
         Session a = newSession("Ana");
         Session b = newSession("Bruno");
-        create(a, "Nubank", "0.00");
+        create(a, "Nubank");
 
-        MvcTestResult duplicate = send(a, HttpMethod.POST, ACCOUNTS, account(" nubank ", "WALLET", "0.00"));
+        MvcTestResult duplicate = send(a, HttpMethod.POST, ACCOUNTS, account(" nubank ", "WALLET"));
         assertThat(duplicate).hasStatus(HttpStatus.CONFLICT);
         assertThat((String) json(duplicate, "$.title")).isEqualTo("Nome já usado");
         assertThat((String) json(duplicate, "$.errors.name")).isEqualTo("Já existe uma conta com esse nome.");
 
-        create(b, "Nubank", "0.00");
+        create(b, "Nubank");
 
-        String other = create(a, "Inter", "0.00");
-        MvcTestResult rename = send(a, HttpMethod.PUT, ACCOUNTS + "/" + other, account("NUBANK", "BANK", "0.00"));
+        String other = create(a, "Inter");
+        MvcTestResult rename = send(a, HttpMethod.PUT, ACCOUNTS + "/" + other, account("NUBANK", "BANK"));
         assertThat(rename).hasStatus(HttpStatus.CONFLICT);
         assertThat((String) json(rename, "$.errors.name")).isEqualTo("Já existe uma conta com esse nome.");
     }
 
+    /** Nome e tipo mudam sem auditoria; só exclusão, arquivamento e reativação são auditados (RN-70). */
     @Test
-    void updateAuditsOnlyInitialBalanceChanges() {
+    void updateChangesNameAndTypeWithoutAudit() {
         Session s = newSession("Ana");
-        String id = create(s, "Nubank", "2000.50");
-        Map<String, Object> renamed = account("Nubank PJ", "BANK", "2000.50");
-        renamed.put("initialBalanceDate", today().toString());
+        String id = create(s, "Nubank");
 
-        MvcTestResult rename = send(s, HttpMethod.PUT, ACCOUNTS + "/" + id, renamed);
+        MvcTestResult rename = send(s, HttpMethod.PUT, ACCOUNTS + "/" + id, account("Nubank PJ", "WALLET"));
+
         assertThat(rename).hasStatus(HttpStatus.OK);
         assertThat((String) json(rename, "$.name")).isEqualTo("Nubank PJ");
+        assertThat((String) json(rename, "$.type")).isEqualTo("WALLET");
         assertThat(auditActions(s.tenantId(), UUID.fromString(id))).isEmpty();
-
-        Map<String, Object> rebalanced = account("Nubank PJ", "BANK", "10.00");
-        rebalanced.put("initialBalanceDate", today().toString());
-        MvcTestResult rebalance = send(s, HttpMethod.PUT, ACCOUNTS + "/" + id, rebalanced);
-        assertThat(rebalance).hasStatus(HttpStatus.OK);
-        assertThat((String) json(rebalance, "$.balance")).isEqualTo("10.00");
-        assertThat(auditActions(s.tenantId(), UUID.fromString(id))).containsExactly("UPDATE_INITIAL_BALANCE");
-
-        String before = auditField(s.tenantId(), UUID.fromString(id), "before", "initialBalance");
-        String after = auditField(s.tenantId(), UUID.fromString(id), "after", "initialBalance");
-        assertThat(before).isEqualTo("2000.50");
-        assertThat(after).isEqualTo("10.00");
     }
 
     @Test
     void otherTenantsAccountIsNotFound() {
         Session a = newSession("Ana");
         Session b = newSession("Bruno");
-        String foreign = ACCOUNTS + "/" + create(b, "Conta do Bruno", "0.00");
+        String foreign = ACCOUNTS + "/" + create(b, "Conta do Bruno");
 
         for (MvcTestResult result : List.of(
                 send(a, HttpMethod.GET, foreign, null),
-                send(a, HttpMethod.PUT, foreign, account("Roubada", "BANK", "1.00")),
+                send(a, HttpMethod.PUT, foreign, account("Roubada", "BANK")),
                 send(a, HttpMethod.POST, foreign + "/archive", null),
                 send(a, HttpMethod.POST, foreign + "/reactivate", null),
                 send(a, HttpMethod.DELETE, foreign, null),
@@ -235,14 +215,15 @@ class AccountApiTest extends IntegrationTest {
     void archiveRequiresZeroBalance() {
         Session s = newSession("Ana");
         for (String balance : List.of("10.00", "-0.01")) {
-            String id = create(s, "Conta " + balance, balance);
+            String id = create(s, "Conta " + balance);
+            informOpening(s, id, balance, today());
             MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS + "/" + id + "/archive", null);
             assertThat(result).hasStatus(HttpStatus.CONFLICT);
             assertThat((String) json(result, "$.title")).isEqualTo("Saldo diferente de zero");
             assertThat((String) json(result, "$.detail")).isEqualTo("Só é possível arquivar uma conta com saldo zero.");
         }
 
-        String zero = create(s, "Zerada", "0.00");
+        String zero = create(s, "Zerada");
         MvcTestResult archived = send(s, HttpMethod.POST, ACCOUNTS + "/" + zero + "/archive", null);
         assertThat(archived).hasStatus(HttpStatus.OK);
         assertThat((Boolean) json(archived, "$.active")).isFalse();
@@ -254,10 +235,10 @@ class AccountApiTest extends IntegrationTest {
     @Test
     void archivedAccountMustBeReactivatedBeforeEditing() {
         Session s = newSession("Ana");
-        String id = create(s, "Carteira", "0.00");
+        String id = create(s, "Carteira");
         send(s, HttpMethod.POST, ACCOUNTS + "/" + id + "/archive", null);
 
-        MvcTestResult edit = send(s, HttpMethod.PUT, ACCOUNTS + "/" + id, account("Carteira velha", "CASH", "0.00"));
+        MvcTestResult edit = send(s, HttpMethod.PUT, ACCOUNTS + "/" + id, account("Carteira velha", "CASH"));
         assertThat(edit).hasStatus(HttpStatus.CONFLICT);
         assertThat((String) json(edit, "$.title")).isEqualTo("Conta arquivada");
         assertThat((String) json(edit, "$.detail")).isEqualTo("Reative a conta para editá-la.");
@@ -265,7 +246,7 @@ class AccountApiTest extends IntegrationTest {
         MvcTestResult reactivated = send(s, HttpMethod.POST, ACCOUNTS + "/" + id + "/reactivate", null);
         assertThat(reactivated).hasStatus(HttpStatus.OK);
         assertThat((Boolean) json(reactivated, "$.active")).isTrue();
-        assertThat(send(s, HttpMethod.PUT, ACCOUNTS + "/" + id, account("Carteira velha", "CASH", "0.00")))
+        assertThat(send(s, HttpMethod.PUT, ACCOUNTS + "/" + id, account("Carteira velha", "CASH")))
                 .hasStatus(HttpStatus.OK);
         assertThat(auditActions(s.tenantId(), UUID.fromString(id))).containsExactly("ARCHIVE", "REACTIVATE");
     }
@@ -273,7 +254,7 @@ class AccountApiTest extends IntegrationTest {
     @Test
     void deletesUnusedAccount() {
         Session s = newSession("Ana");
-        String id = create(s, "Temporária", "50.00");
+        String id = create(s, "Temporária");
 
         assertThat(send(s, HttpMethod.DELETE, ACCOUNTS + "/" + id, null)).hasStatus(HttpStatus.NO_CONTENT);
 
@@ -281,10 +262,26 @@ class AccountApiTest extends IntegrationTest {
         assertThat(auditActions(s.tenantId(), UUID.fromString(id))).containsExactly("DELETE");
     }
 
+    /** O saldo inicial é uma movimentação, e movimentações nunca são apagadas: só arquivar (RN-01, RN-08). */
+    @Test
+    void accountWithOpeningBalanceCannotBeDeleted() {
+        Session s = newSession("Ana");
+        String id = create(s, "Criada por engano");
+        String openingId = informOpening(s, id, "10.00", today());
+        assertThat(send(s, HttpMethod.POST, "/api/v1/transactions/" + openingId + "/cancel",
+                Map.of("reason", "conta errada"))).hasStatus(HttpStatus.OK);
+
+        MvcTestResult result = send(s, HttpMethod.DELETE, ACCOUNTS + "/" + id, null);
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(result, "$.title")).isEqualTo("Conta em uso");
+        assertThat(send(s, HttpMethod.POST, ACCOUNTS + "/" + id + "/archive", null)).hasStatus(HttpStatus.OK);
+    }
+
     @Test
     void referencedAccountCannotBeDeleted() {
         Session s = newSession("Ana");
-        String id = create(s, "Usada", "0.00");
+        String id = create(s, "Usada");
 
         try (ReferencingTable refs = ReferencingTable.create(env, "financial_accounts")) {
             refs.insert(s.tenantId(), UUID.fromString(id));
@@ -303,7 +300,7 @@ class AccountApiTest extends IntegrationTest {
     @Test
     void reactivationWaitsForConcurrentChangeAndAuditsOnlyRealChanges() throws Exception {
         Session s = newSession("Ana");
-        String id = create(s, "Carteira", "0.00");
+        String id = create(s, "Carteira");
         send(s, HttpMethod.POST, ACCOUNTS + "/" + id + "/archive", null);
 
         // outra requisição já reativou a conta e ainda não terminou (clique duplo, outra aba)

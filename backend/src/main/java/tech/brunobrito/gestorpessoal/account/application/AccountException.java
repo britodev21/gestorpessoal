@@ -8,7 +8,6 @@ import tech.brunobrito.gestorpessoal.shared.web.ApiException;
 public class AccountException extends ApiException {
 
     private static final String DUPLICATE_NAME = "Já existe uma conta com esse nome.";
-    private static final String FUTURE_DATE = "A data do saldo não pode estar no futuro.";
 
     private AccountException(HttpStatus status, String title, String detail, Map<String, String> fieldErrors) {
         super(status, title, detail, fieldErrors);
@@ -36,10 +35,5 @@ public class AccountException extends ApiException {
 
     static AccountException inUse() {
         return of(HttpStatus.CONFLICT, "Conta em uso", "Esta conta já tem lançamentos. Arquive-a em vez de excluir.");
-    }
-
-    static AccountException futureInitialBalanceDate() {
-        return new AccountException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.",
-                Map.of("initialBalanceDate", FUTURE_DATE));
     }
 }

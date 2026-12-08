@@ -62,7 +62,7 @@ class CategoryApiTest extends IntegrationTest {
     /** Lança uma despesa de 10,00 com a categoria, numa conta nova. */
     private void useInExpense(Session s, String categoryId) {
         MvcTestResult account = send(s, HttpMethod.POST, "/api/v1/accounts",
-                Map.of("name", "Conta " + UUID.randomUUID(), "type", "BANK", "initialBalance", "0.00"));
+                Map.of("name", "Conta " + UUID.randomUUID(), "type", "BANK"));
         MvcTestResult result = send(s, HttpMethod.POST, "/api/v1/transactions",
                 movement("EXPENSE", json(account, "$.id"), null, categoryId, "10.00"));
         assertThat(result).hasStatus(HttpStatus.CREATED);

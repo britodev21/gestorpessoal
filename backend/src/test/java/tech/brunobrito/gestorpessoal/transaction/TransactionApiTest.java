@@ -38,10 +38,10 @@ class TransactionApiTest extends IntegrationTest {
         return call(method, uri, s.user(), s.tenant(), body);
     }
 
-    /** Cria uma conta bancária com saldo inicial zero e devolve o id. */
+    /** Cria uma conta bancária (sem saldo inicial) e devolve o id. */
     private String account(Session s, String name) {
         MvcTestResult result = send(s, HttpMethod.POST, "/api/v1/accounts",
-                Map.of("name", name, "type", "BANK", "initialBalance", "0.00"));
+                Map.of("name", name, "type", "BANK"));
         assertThat(result).hasStatus(HttpStatus.CREATED);
         return json(result, "$.id");
     }

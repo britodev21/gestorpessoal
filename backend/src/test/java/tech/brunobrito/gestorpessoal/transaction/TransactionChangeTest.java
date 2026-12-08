@@ -3,6 +3,7 @@ package tech.brunobrito.gestorpessoal.transaction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static tech.brunobrito.gestorpessoal.support.Movements.movement;
 import static tech.brunobrito.gestorpessoal.support.Movements.on;
+import static tech.brunobrito.gestorpessoal.support.Movements.opening;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -36,11 +37,13 @@ class TransactionChangeTest extends IntegrationTest {
         return call(method, uri, s.user(), s.tenant(), body);
     }
 
+    /** Conta com saldo inicial (uma movimentação, RN-03) de hoje: o que for lançado antes é histórico. */
     private String account(Session s, String name, String initialBalance) {
-        MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS,
-                Map.of("name", name, "type", "BANK", "initialBalance", initialBalance));
+        MvcTestResult result = send(s, HttpMethod.POST, ACCOUNTS, Map.of("name", name, "type", "BANK"));
         assertThat(result).hasStatus(HttpStatus.CREATED);
-        return json(result, "$.id");
+        String id = json(result, "$.id");
+        assertThat(send(s, HttpMethod.POST, TRANSACTIONS, opening(id, initialBalance))).hasStatus(HttpStatus.CREATED);
+        return id;
     }
 
     private String newCategory(Session s, String name) {
