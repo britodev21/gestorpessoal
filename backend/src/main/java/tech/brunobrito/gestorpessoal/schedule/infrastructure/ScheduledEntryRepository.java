@@ -28,4 +28,7 @@ public interface ScheduledEntryRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from ScheduledEntry e where e.id in :ids order by e.id")
     List<ScheduledEntry> findAllByIdInForUpdate(@Param("ids") Collection<UUID> ids);
+
+    /** Algum lançamento (mesmo cancelado) usa a categoria (RN-02). */
+    boolean existsByCategoryId(UUID categoryId);
 }

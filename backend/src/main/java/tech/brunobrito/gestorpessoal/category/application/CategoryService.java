@@ -23,12 +23,13 @@ public class CategoryService {
 
     private final CategoryRepository repository;
     private final AuditLog auditLog;
-    private final CategoryUsage usage;
+    /** Quem usa categorias (movimentações, lançamentos previstos); "em uso" vale se qualquer um usar. */
+    private final List<CategoryUsage> usages;
 
-    public CategoryService(CategoryRepository repository, AuditLog auditLog, CategoryUsage usage) {
+    public CategoryService(CategoryRepository repository, AuditLog auditLog, List<CategoryUsage> usages) {
         this.repository = repository;
         this.auditLog = auditLog;
-        this.usage = usage;
+        this.usages = usages;
     }
 
     /** Categorias do tenant ativo (ativas e arquivadas), por tipo e nome. O filtro do tenant vem do RLS. */
@@ -61,7 +62,7 @@ public class CategoryService {
         if (!category.isActive()) {
             throw CategoryException.archived();
         }
-        if (command.type() != category.getType() && usage.isUsed(id)) {
+        if (command.type() != category.getType() && usages.stream().anyMatch(usage -> usage.isUsed(id))) {
             throw CategoryException.typeInUse();
         }
         if (repository.existsByTypeAndNameIgnoreCaseAndIdNot(command.type(), command.name(), id)) {

@@ -1,7 +1,9 @@
 package tech.brunobrito.gestorpessoal.transaction.infrastructure;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -18,6 +20,11 @@ public interface FinancialTransactionRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from FinancialTransaction t where t.id = :id")
     Optional<FinancialTransaction> findByIdForUpdate(@Param("id") UUID id);
+
+    /** Dos ids informados, os de movimentações não canceladas. */
+    @Query("select t.id from FinancialTransaction t where t.id in :ids "
+            + "and t.status = tech.brunobrito.gestorpessoal.transaction.domain.TransactionStatus.POSTED")
+    Set<UUID> findPostedIds(@Param("ids") Collection<UUID> ids);
 
     /** Alguma movimentação (mesmo cancelada) usa a categoria. */
     boolean existsByCategoryId(UUID categoryId);

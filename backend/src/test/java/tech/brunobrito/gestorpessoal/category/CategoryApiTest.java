@@ -18,6 +18,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
+import tech.brunobrito.gestorpessoal.support.Entries;
 import tech.brunobrito.gestorpessoal.support.IntegrationTest;
 import tech.brunobrito.gestorpessoal.support.ReferencingTable;
 
@@ -78,7 +79,7 @@ class CategoryApiTest extends IntegrationTest {
         assertThat(changedType).hasStatus(HttpStatus.CONFLICT);
         assertThat((String) json(changedType, "$.title")).isEqualTo("Categoria em uso");
         assertThat((String) json(changedType, "$.errors.type"))
-                .isEqualTo("Esta categoria já tem movimentações; o tipo não pode mudar.");
+                .isEqualTo("Esta categoria já está em uso; o tipo não pode mudar.");
 
         MvcTestResult renamed = send(s, HttpMethod.PUT, CATEGORIES + "/" + id, category("Bichos", "EXPENSE", "#3E7CB1", "tag"));
         assertThat(renamed).hasStatus(HttpStatus.OK);
@@ -89,6 +90,39 @@ class CategoryApiTest extends IntegrationTest {
         Session s = newSession("Ana");
         String id = create(s, "Pets", "EXPENSE");
         useInExpense(s, id);
+
+        MvcTestResult result = send(s, HttpMethod.DELETE, CATEGORIES + "/" + id, null);
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(result, "$.title")).isEqualTo("Categoria em uso");
+    }
+
+    /** Cadastra um lançamento a pagar de 10,00 com a categoria (docs/architecture.md §10.4). */
+    private void useInPayable(Session s, String categoryId) {
+        MvcTestResult result = send(s, HttpMethod.POST, "/api/v1/scheduled-entries",
+                Entries.entry("OUT", "Ração", "10.00", java.time.LocalDate.now(clock), categoryId));
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+    }
+
+    /** Um lançamento previsto também usa a categoria: o tipo não muda (RN-02, RN-18). */
+    @Test
+    void typeCannotChangeOnceUsedByAnEntry() {
+        Session s = newSession("Ana");
+        String id = create(s, "Pets", "EXPENSE");
+        useInPayable(s, id);
+
+        MvcTestResult changedType = send(s, HttpMethod.PUT, CATEGORIES + "/" + id, category("Pets", "INCOME", "#3E7CB1", "tag"));
+
+        assertThat(changedType).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(changedType, "$.errors.type"))
+                .isEqualTo("Esta categoria já está em uso; o tipo não pode mudar.");
+    }
+
+    @Test
+    void categoryUsedByAnEntryCannotBeDeleted() {
+        Session s = newSession("Ana");
+        String id = create(s, "Pets", "EXPENSE");
+        useInPayable(s, id);
 
         MvcTestResult result = send(s, HttpMethod.DELETE, CATEGORIES + "/" + id, null);
 

@@ -32,8 +32,8 @@ public class CategoryException extends ApiException {
 
     static CategoryException typeInUse() {
         return new CategoryException(HttpStatus.CONFLICT, "Categoria em uso",
-                "O tipo de uma categoria com movimentações não pode mudar.",
-                Map.of("type", "Esta categoria já tem movimentações; o tipo não pode mudar."));
+                "O tipo de uma categoria em uso não pode mudar.",
+                Map.of("type", "Esta categoria já está em uso; o tipo não pode mudar."));
     }
 
     static CategoryException inUse() {

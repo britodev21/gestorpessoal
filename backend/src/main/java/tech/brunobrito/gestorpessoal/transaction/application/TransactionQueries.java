@@ -3,6 +3,7 @@ package tech.brunobrito.gestorpessoal.transaction.application;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,15 @@ public class TransactionQueries implements AccountMovements, CategoryUsage {
         positionsQuery.positions(accountIds).forEach((id, p) -> positions.put(id, new AccountPosition(p.balance(),
                 p.openingId() == null ? null : new OpeningBalance(p.openingId(), p.openingAmount(), p.openingDate()))));
         return positions;
+    }
+
+    /**
+     * Dos ids informados, os de movimentações não canceladas: só elas contam como quitação (RN-11, RN-16).
+     * Roda na transação de quem chama, depois de um flush, para ver o que ela acabou de gravar.
+     */
+    @Transactional(readOnly = true)
+    public Set<UUID> postedAmong(Collection<UUID> transactionIds) {
+        return transactionIds.isEmpty() ? Set.of() : repository.findPostedIds(transactionIds);
     }
 
     @Override

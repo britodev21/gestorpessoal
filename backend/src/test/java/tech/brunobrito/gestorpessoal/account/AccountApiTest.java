@@ -22,6 +22,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
+import tech.brunobrito.gestorpessoal.support.Entries;
 import tech.brunobrito.gestorpessoal.support.IntegrationTest;
 import tech.brunobrito.gestorpessoal.support.ReferencingTable;
 
@@ -276,6 +277,22 @@ class AccountApiTest extends IntegrationTest {
         assertThat(result).hasStatus(HttpStatus.CONFLICT);
         assertThat((String) json(result, "$.title")).isEqualTo("Conta em uso");
         assertThat(send(s, HttpMethod.POST, ACCOUNTS + "/" + id + "/archive", null)).hasStatus(HttpStatus.OK);
+    }
+
+    /** A conta prevista de um lançamento também a referencia (RN-01, docs/architecture.md §10.4). */
+    @Test
+    void accountUsedByAnEntryCannotBeDeleted() {
+        Session s = newSession("Ana");
+        String id = create(s, "Nubank");
+        Map<String, Object> entry = Entries.entry("OUT", "Aluguel", "10.00", today(),
+                categoryIdByName(s.user(), s.tenant(), "Moradia"));
+        entry.put("accountId", id);
+        assertThat(send(s, HttpMethod.POST, "/api/v1/scheduled-entries", entry)).hasStatus(HttpStatus.CREATED);
+
+        MvcTestResult result = send(s, HttpMethod.DELETE, ACCOUNTS + "/" + id, null);
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(result, "$.title")).isEqualTo("Conta em uso");
     }
 
     @Test
