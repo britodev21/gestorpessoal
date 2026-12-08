@@ -47,6 +47,15 @@ public class TransactionQueries implements AccountMovements, CategoryUsage {
         return transactionIds.isEmpty() ? Set.of() : repository.findPostedIds(transactionIds);
     }
 
+    /** Data, conta e situação das movimentações pedidas (as que não existem no tenant ficam de fora). */
+    @Transactional(readOnly = true)
+    public Map<UUID, TransactionSummary> summaries(Collection<UUID> transactionIds) {
+        Map<UUID, TransactionSummary> summaries = new HashMap<>();
+        repository.findAllById(transactionIds).forEach(t -> summaries.put(t.getId(),
+                new TransactionSummary(t.getId(), t.getDate(), t.getAccountId(), t.isCanceled())));
+        return summaries;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public boolean isUsed(UUID categoryId) {

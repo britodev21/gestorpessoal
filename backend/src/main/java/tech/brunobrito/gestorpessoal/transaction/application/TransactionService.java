@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -25,6 +27,7 @@ import tech.brunobrito.gestorpessoal.shared.audit.AuditLog;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 import tech.brunobrito.gestorpessoal.transaction.domain.FinancialTransaction;
+import tech.brunobrito.gestorpessoal.transaction.domain.PaymentMethod;
 import tech.brunobrito.gestorpessoal.transaction.domain.TransactionType;
 import tech.brunobrito.gestorpessoal.transaction.infrastructure.FinancialTransactionRepository;
 import tech.brunobrito.gestorpessoal.transaction.infrastructure.TransactionSpecifications;
@@ -50,10 +53,11 @@ public class TransactionService {
     private final TenantService tenantService;
     private final AuditLog auditLog;
     private final Clock clock;
+    private final Settlements settlements;
 
     public TransactionService(FinancialTransactionRepository repository, TransactionTotalsQuery totalsQuery,
                               AccountService accountService, CategoryService categoryService,
-                              TenantService tenantService, AuditLog auditLog, Clock clock) {
+                              TenantService tenantService, AuditLog auditLog, Clock clock, Settlements settlements) {
         this.repository = repository;
         this.totalsQuery = totalsQuery;
         this.accountService = accountService;
@@ -61,6 +65,7 @@ public class TransactionService {
         this.tenantService = tenantService;
         this.auditLog = auditLog;
         this.clock = clock;
+        this.settlements = settlements;
     }
 
     /**
@@ -75,8 +80,7 @@ public class TransactionService {
         Page<FinancialTransaction> result = repository.findAll(specification(filter, filter.includeCanceled()),
                 PageRequest.of(pageNumber, pageSize, NEWEST_FIRST));
         TransactionTotalsQuery.Sums sums = totalsQuery.sum(specification(filter, false));
-        return new TransactionPage(result.getContent().stream().map(TransactionResponse::from).toList(),
-                pageNumber, pageSize, result.getTotalElements(), result.getTotalPages(),
+        return new TransactionPage(responses(result.getContent()), pageNumber, pageSize, result.getTotalElements(), result.getTotalPages(),
                 new TransactionPage.Totals(TransactionResponse.money(sums.income()),
                         TransactionResponse.money(sums.expense())));
     }
@@ -88,7 +92,66 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public TransactionResponse getTransaction(UUID id) {
-        return TransactionResponse.from(repository.findById(id).orElseThrow(TransactionException::notFound));
+        return response(repository.findById(id).orElseThrow(TransactionException::notFound));
+    }
+
+    /** As movimentações como a API devolve, com as alocações das quitações numa consulta só. */
+    private List<TransactionResponse> responses(List<FinancialTransaction> transactions) {
+        Map<UUID, List<SettlementAllocation>> allocations =
+                settlements.allocationsOf(transactions.stream().map(FinancialTransaction::getId).toList());
+        return transactions.stream()
+                .map(t -> TransactionResponse.from(t, allocations.getOrDefault(t.getId(), List.of())))
+                .toList();
+    }
+
+    private TransactionResponse response(FinancialTransaction transaction) {
+        return responses(List.of(transaction)).getFirst();
+    }
+
+    /**
+     * Cria a movimentação de uma quitação (RN-15), pedida pelo módulo de lançamentos previstos na mesma
+     * transação de banco em que ele grava as alocações: recebimento vira receita, pagamento vira despesa,
+     * sem categoria. A conta é travada e precisa estar ativa; a data nunca fica no futuro. A auditoria da
+     * criação leva as alocações (RN-70). Devolve o id da movimentação.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public UUID createSettlement(UUID userId, SettlementTransaction command) {
+        UUID tenantId = TenantContextHolder.require();
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (command.accountId() == null) {
+            errors.put("accountId", "Escolha a conta.");
+        } else {
+            checkAccount("accountId", accountService.lockForMovement(command.accountId()), errors);
+        }
+        LocalDate today = tenantService.today(tenantId);
+        LocalDate date = command.date() == null ? today : command.date();
+        if (date.isAfter(today)) {
+            errors.put("date", "A data não pode estar no futuro.");
+        }
+        PaymentMethod paymentMethod = paymentMethodOf(command.paymentMethod(), errors);
+        if (!errors.isEmpty()) {
+            throw TransactionException.invalid(errors);
+        }
+        FinancialTransaction transaction = FinancialTransaction.create(tenantId, userId,
+                command.receipt() ? TransactionType.INCOME : TransactionType.EXPENSE, command.accountId(), null, null,
+                scaled(command.amount()), date, command.description(), paymentMethod, command.notes());
+        saveNow(transaction);
+        Map<String, Object> after = snapshot(transaction);
+        after.put("allocations", command.allocations());
+        auditLog.record(ENTITY_TYPE, transaction.getId(), "CREATE", null, after);
+        return transaction.getId();
+    }
+
+    private static PaymentMethod paymentMethodOf(String name, Map<String, String> errors) {
+        if (name == null) {
+            return null;
+        }
+        try {
+            return PaymentMethod.valueOf(name);
+        } catch (IllegalArgumentException ex) {
+            errors.put("paymentMethod", "Meio de pagamento inválido.");
+            return null;
+        }
     }
 
     /**
@@ -108,7 +171,7 @@ public class TransactionService {
                 date, descriptionOf(command), command.paymentMethod(), command.notes());
         saveNow(transaction);
         auditLog.record(ENTITY_TYPE, transaction.getId(), "CREATE", null, snapshot(transaction));
-        return TransactionResponse.from(transaction);
+        return response(transaction);
     }
 
     /**
@@ -130,7 +193,7 @@ public class TransactionService {
         transaction.update(command.type(), command.accountId(), command.destinationAccountId(), command.categoryId(),
                 scaled(command.amount()), date, descriptionOf(command), command.paymentMethod(), command.notes());
         auditLog.record(ENTITY_TYPE, id, "UPDATE", before, snapshot(transaction));
-        return TransactionResponse.from(transaction);
+        return response(transaction);
     }
 
     /**
@@ -147,7 +210,7 @@ public class TransactionService {
         transaction.cancel(clock.instant(), userId, reason);
         auditLog.record(ENTITY_TYPE, id, "CANCEL", Map.of("status", "POSTED"),
                 Map.of("status", "CANCELED", "cancelReason", reason));
-        return TransactionResponse.from(transaction);
+        return response(transaction);
     }
 
     private static boolean isOpening(TransactionType type) {

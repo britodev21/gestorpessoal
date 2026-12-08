@@ -20,12 +20,16 @@ import tech.brunobrito.gestorpessoal.category.application.CategoryService;
 import tech.brunobrito.gestorpessoal.category.application.CategorySummary;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryDirection;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryStatus;
+import tech.brunobrito.gestorpessoal.schedule.domain.PaymentAllocation;
 import tech.brunobrito.gestorpessoal.schedule.domain.ScheduledEntry;
 import tech.brunobrito.gestorpessoal.schedule.infrastructure.EntrySpecifications;
+import tech.brunobrito.gestorpessoal.schedule.infrastructure.PaymentAllocationRepository;
 import tech.brunobrito.gestorpessoal.schedule.infrastructure.ScheduledEntryRepository;
 import tech.brunobrito.gestorpessoal.shared.audit.AuditLog;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
+import tech.brunobrito.gestorpessoal.transaction.application.TransactionQueries;
+import tech.brunobrito.gestorpessoal.transaction.application.TransactionSummary;
 
 /** Interface pública do módulo de lançamentos previstos. Todas as operações valem para o tenant ativo (RLS). */
 @Service
@@ -37,6 +41,8 @@ public class ScheduleService {
     private static final Sort NEWEST_DUE_FIRST = Sort.by(Sort.Order.desc("dueDate"), Sort.Order.desc("id"));
 
     private final ScheduledEntryRepository repository;
+    private final PaymentAllocationRepository allocations;
+    private final TransactionQueries transactionQueries;
     private final EntryBalances balances;
     private final AccountService accountService;
     private final CategoryService categoryService;
@@ -44,10 +50,13 @@ public class ScheduleService {
     private final AuditLog auditLog;
     private final Clock clock;
 
-    public ScheduleService(ScheduledEntryRepository repository, EntryBalances balances, AccountService accountService,
-                           CategoryService categoryService, TenantService tenantService, AuditLog auditLog,
-                           Clock clock) {
+    public ScheduleService(ScheduledEntryRepository repository, PaymentAllocationRepository allocations,
+                           TransactionQueries transactionQueries, EntryBalances balances,
+                           AccountService accountService, CategoryService categoryService,
+                           TenantService tenantService, AuditLog auditLog, Clock clock) {
         this.repository = repository;
+        this.allocations = allocations;
+        this.transactionQueries = transactionQueries;
         this.balances = balances;
         this.accountService = accountService;
         this.categoryService = categoryService;
@@ -103,10 +112,26 @@ public class ScheduleService {
         return situation == null ? EntrySpecifications.Situation.OPEN : EntrySpecifications.Situation.valueOf(situation.name());
     }
 
+    /** Um lançamento, com as quitações dele (as canceladas também, com a situação), da mais antiga à mais nova. */
     @Transactional(readOnly = true)
     public EntryResponse getEntry(UUID id) {
         ScheduledEntry entry = repository.findById(id).orElseThrow(ScheduleException::notFound);
-        return response(entry, List.of());
+        List<PaymentAllocation> found = allocations.findByScheduledEntryIdIn(List.of(id));
+        Map<UUID, TransactionSummary> summaries = transactionQueries.summaries(
+                found.stream().map(PaymentAllocation::getTransactionId).toList());
+        List<EntrySettlement> settlements = found.stream()
+                .filter(allocation -> summaries.containsKey(allocation.getTransactionId()))
+                .map(allocation -> {
+                    TransactionSummary transaction = summaries.get(allocation.getTransactionId());
+                    return new EntrySettlement(transaction.id(), transaction.date(), transaction.accountId(),
+                            EntryResponse.money(allocation.getAmount()),
+                            EntryResponse.money(allocation.getInterestAmount()),
+                            EntryResponse.money(allocation.getDiscountAmount()),
+                            transaction.canceled() ? "CANCELED" : "POSTED");
+                })
+                .sorted(java.util.Comparator.comparing(EntrySettlement::date))
+                .toList();
+        return response(entry, settlements);
     }
 
     /** Cadastra um lançamento previsto (RN-10, RN-18) e audita a criação (RN-70). Não muda saldo nenhum. */
