@@ -493,6 +493,81 @@ O menu lateral ganha "A pagar e receber". Sem conexão, os botões que alteram d
 
 **Fica para outras fases:** recorrências e parcelas (fase 4), fatura do cartão (fase 5), agenda por data e saldo projetado (fase 6).
 
+### 10.5 Fase 4 — Recorrências e parcelamentos (proposta, aguardando aprovação)
+
+**Banco:** uma migração cria `recurrence_rules`, `installment_plans` e `installments` como em `database.md` §3.5, sem as colunas das fases seguintes (`transaction_id` da compra no cartão, `loan_contract_id`).
+- Em `scheduled_entries` entram `recurrence_rule_id`, `recurrence_date` e `installment_id`, com os CHECKs e as unicidades de §3.4. `source_type` passa a aceitar `RECURRENCE` e `INSTALLMENT`; em `installment_plans`, só `MANUAL`.
+- RLS forçado nas três tabelas novas. `installments` só recebe `SELECT` e `INSERT`, porque o cronograma original nunca muda. Nenhuma das três recebe `DELETE`: regra e parcelamento são encerrados ou cancelados, nunca excluídos.
+
+**Telas**
+
+| Rota | Conteúdo |
+|---|---|
+| `/previstos` | Ganha no topo a navegação "Lançamentos · Recorrências · Parcelamentos". O lançamento gerado por uma recorrência mostra um ícone de repetição; a parcela já traz "(k/N)" na descrição (RN-34) |
+| `/previstos/recorrencias` | As regras: descrição, direção, valor, a agenda em palavras ("Todo mês, dia 5", "A cada 2 semanas") e a próxima ocorrência. As encerradas ficam numa seção recolhida. Botão "Nova recorrência" |
+| `/previstos/recorrencias/nova` | Direção (A pagar / A receber), descrição, valor, categoria do tipo da direção, conta prevista (opcional), frequência (diária, semanal, mensal ou anual) com "a cada N", início (padrão: hoje) e fim (opcional). Uma frase resume a agenda e mostra as próximas 3 datas. Com o início no passado, um aviso explica que as ocorrências anteriores a hoje não são geradas (RN-20) |
+| `/previstos/recorrencias/:id` | Edita descrição, valor, categoria, conta prevista e fim; direção, frequência, intervalo e início aparecem só para leitura (RN-25). Ao salvar uma mudança, a opção "Aplicar também aos lançamentos pendentes a partir de hoje". Ao antecipar o fim, a opção "Cancelar os lançamentos pendentes depois do novo fim" (RN-26). Lista dos lançamentos gerados, com link. Botão "Encerrar recorrência", com a mesma opção de cancelar os pendentes |
+| `/previstos/parcelamentos` | Os parcelamentos: descrição, total, "k de N quitadas", próximo vencimento e a situação (Ativo, Concluído, Cancelado). Botão "Novo parcelamento" |
+| `/previstos/parcelamentos/novo` | Descrição, "Valor total" ou "Valor da parcela" (a pessoa escolhe qual informa; RN-31), número de parcelas (1 a 480), primeiro vencimento, categoria de despesa e conta prevista (opcional). Antes de salvar, a prévia das parcelas com valor e vencimento (RN-32, RN-33) |
+| `/previstos/parcelamentos/:id` | O plano e a tabela das parcelas: número, vencimento e valor contratados e, quando mudaram no lançamento, os vigentes (RN-30), com a situação e o link de cada uma. Botão "Cancelar parcelamento", com motivo (RN-35) |
+| `/previstos/:id` | O lançamento gerado mostra de onde veio, com link: "Gerado pela recorrência {descrição}" ou "Parcela k de N de {descrição}" |
+
+**Fluxos**
+
+- **Geração (RN-20 a RN-24):**
+  - gera os lançamentos com vencimento até hoje + 60 dias, no fuso do espaço, ao criar ou alterar a regra e num job diário às 03:00 de Campo Grande;
+  - nada anterior ao dia em que a regra foi criada;
+  - cada ocorrência é gerada uma vez só, mesmo que depois seja cancelada (unicidade `(recurrence_rule_id, recurrence_date)`);
+  - o job processa cada espaço ativo na própria transação; a falha de um vai para o log e não para os outros.
+- **Datas (RN-21):** soma de dias e semanas; mês e ano no mesmo dia, com o último dia do mês quando o dia não existe (31 → 30/04; 29/02 → 28/02).
+- **Alterar a regra (RN-25):**
+  - só descrição, valor, categoria, conta prevista e fim mudam; vale para as próximas ocorrências;
+  - com a opção marcada, a mudança vale também para os lançamentos já gerados que estão pendentes, sem quitação e com vencimento a partir de hoje.
+- **Encerrar ou antecipar o fim (RN-26):**
+  - a geração para e a próxima ocorrência é recalculada;
+  - os lançamentos pendentes, sem quitação e fora da vigência são cancelados ("Recorrência encerrada") ou mantidos, como a pessoa escolher.
+- **Lançamento gerado:** edita, quita e cancela como os outros (RN-14, RN-27). Mudar o vencimento não mexe na regra.
+- **Parcelamento (RN-30 a RN-37):**
+  - cria o plano, as parcelas e um lançamento a pagar por parcela numa transação só;
+  - os centavos do arredondamento vão para a 1ª parcela, e a descrição de cada lançamento é "{descrição} (k/N)";
+  - o cronograma original nunca muda; o lançamento pode ser editado (renegociação, outra data);
+  - cancelar exige motivo e cancela os lançamentos ainda sem quitação ("Parcelamento cancelado: {motivo}"); os quitados ou parcialmente quitados ficam;
+  - parcelamento é sempre a pagar.
+- **Uso de conta e categoria:** regras e parcelamentos também contam como uso. O tipo da categoria não muda, e a conta ou a categoria não pode ser excluída, só arquivada.
+
+**Endpoints** (todos exigem `X-Tenant-Id`)
+
+| Método e rota | Função |
+|---|---|
+| `GET /api/v1/recurrences` | As regras do espaço, as ativas primeiro, por próxima ocorrência |
+| `POST /api/v1/recurrences` | Cria e já gera as ocorrências do horizonte. Corpo: `direction`, `description`, `amount`, `categoryId`, `accountId` (opcional), `frequency` (`DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`), `intervalCount` (1 a 99, padrão 1), `startDate`, `endDate` (opcional) |
+| `GET /api/v1/recurrences/{id}` | A regra, com os lançamentos gerados |
+| `PUT /api/v1/recurrences/{id}` | Altera `description`, `amount`, `categoryId`, `accountId` e `endDate`, com as opções `applyToPending` e `cancelPendingAfterEnd`. Direção, frequência, intervalo ou início diferentes → 400 no campo. 409 se encerrada |
+| `POST /api/v1/recurrences/{id}/end` | Encerra a regra. Corpo: `cancelPending` |
+| `GET /api/v1/installment-plans` | Os parcelamentos, do mais recente para o mais antigo |
+| `POST /api/v1/installment-plans` | Cria. Corpo: `description`, `totalAmount` ou `installmentAmount` (exatamente um), `installmentCount`, `firstDueDate`, `categoryId`, `accountId` (opcional) |
+| `GET /api/v1/installment-plans/{id}` | O plano, com as parcelas e o lançamento de cada uma |
+| `POST /api/v1/installment-plans/{id}/cancel` | Cancela. Corpo: `reason`. 409 se já cancelado |
+
+**Respostas:**
+- **Regra:** `id`, `direction`, `description`, `amount`, `categoryId`, `accountId`, `frequency`, `intervalCount`, `startDate`, `endDate`, `nextOccurrence` e `active`; no `GET` de uma, `entries`.
+- **Parcelamento:** `id`, `description`, `totalAmount`, `installmentCount`, `firstDueDate`, `categoryId`, `accountId`, `status` (`ACTIVE`, `FINISHED`, `CANCELED`; concluído é calculado), `paidCount`, `nextDueDate`, `cancelReason`. No `GET` de um, `installments`, cada parcela com `number`, `amount`, `dueDate` e o lançamento (`id`, `amount`, `dueDate`, `status`).
+- **Lançamento previsto:** ganha `sourceType`, `recurrenceRuleId`, `installmentPlanId` e `installmentNumber`.
+
+**Erros:**
+- 404: id inexistente ou de outro tenant.
+- 400 no campo:
+  - fim antes do início, intervalo fora de 1 a 99, parcelas fora de 1 a 480;
+  - valor da parcela menor que R$ 0,01;
+  - os mesmos erros de categoria e conta dos lançamentos.
+- 409: alterar regra encerrada, cancelar parcelamento já cancelado.
+
+**Auditoria (RN-70):**
+- A regra registra `RECURRENCE_RULE` (`CREATE`, `UPDATE`, `END`), e o parcelamento registra `INSTALLMENT_PLAN` (`CREATE`, `CANCEL`), sempre com o usuário.
+- Os lançamentos cancelados em lote, ao encerrar a regra ou cancelar o parcelamento, registram cada um o próprio `CANCEL`, com o mesmo usuário.
+
+**Fica para outras fases:** parcelamento no cartão (fase 5), agenda e saldo projetado (fase 6), empréstimos (depois do MVP).
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -586,3 +661,14 @@ Decisões do alinhamento da fase 3 (2026-12-07), propostas pelo implementador e 
 61. Com filtro de categoria, a lista de movimentações inclui as quitações pela categoria dos lançamentos, e os totais contam só a parte daquela categoria. Assim o pagamento do aluguel aparece em "Moradia" (RN-17).
 62. A conta prevista é só sugestão. Arquivar a conta ou a categoria de um lançamento em aberto é permitido, e a edição pode mantê-las, como nas movimentações (item 35).
 63. Lançamento previsto não é excluído, só cancelado, como as movimentações.
+
+Decisões do alinhamento da fase 4 (2026-12-08), propostas pelo implementador e aguardando aprovação do usuário:
+
+64. Recorrências e parcelamentos ficam dentro de "A pagar e receber", numa navegação de três partes, sem item novo no menu. São todos lançamentos previstos.
+65. Frequência diária, semanal, mensal ou anual, com "a cada N" de 1 a 99. A tela descreve a agenda numa frase e mostra as próximas 3 datas, para a pessoa conferir antes de salvar.
+66. O horizonte de 60 dias fica fixo, configurável só no servidor.
+67. O lançamento gerado pelo job tem como autor quem criou a regra, porque o job não é uma pessoa. A geração não audita cada lançamento: a criação e a alteração da regra já são auditadas.
+68. "Encerrar recorrência" desativa a regra a partir de hoje. As opções de aplicar aos pendentes e de cancelar os pendentes vêm desmarcadas.
+69. A prévia das parcelas é calculada na tela com as mesmas regras do servidor, e o servidor decide o que é gravado.
+70. "Concluído" no parcelamento é calculado: nenhuma parcela em aberto e o plano não cancelado.
+71. O salário não tem fluxo próprio: é uma recorrência a receber, mensal.
