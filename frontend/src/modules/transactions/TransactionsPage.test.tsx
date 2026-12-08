@@ -6,7 +6,9 @@ import { renderApp } from '../../test/renderApp'
 import type { TransactionPage } from '../../services/types'
 import { bancoAntigo, carteira, nubank } from '../accounts/accountFixtures'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
-import { mercado, pageOf, salarioRecebido, saque, uberCancelado } from './transactionFixtures'
+import {
+  mercado, pageOf, salarioRecebido, saldoInicialCarteira, saldoInicialNubank, saque, uberCancelado,
+} from './transactionFixtures'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -134,6 +136,28 @@ describe('TransactionsPage', () => {
     expect(within(list).getByRole('link', { name: /Mercado/ })).toBeInTheDocument()
     expect(transactionRequests(fetchMock).at(-1)).toContain('page=1')
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument()
+  })
+
+  it('mostra o saldo inicial numa linha neutra, com o sinal do próprio valor', async () => {
+    renderApp('/movimentacoes?mes=2026-12', api(() => pageOf([saldoInicialNubank, saldoInicialCarteira])))
+
+    const list = await screen.findByRole('list', { name: 'Movimentações do mês' })
+    const [nubankRow, carteiraRow] = within(list).getAllByRole('link', { name: /Saldo inicial/ })
+    expect(nubankRow).toHaveAttribute('href', '/movimentacoes/t0')
+    expect(nubankRow).toHaveTextContent('01/12/2026 · Nubank')
+    expect(nubankRow).toHaveTextContent(/R\$\s2\.000,00/)
+    expect(nubankRow).not.toHaveTextContent(/[+−]\s?R\$/)
+    expect(carteiraRow).toHaveTextContent(/-R\$\s150,50/)
+  })
+
+  it('filtra por saldo inicial', async () => {
+    const fetchMock = renderApp('/movimentacoes?mes=2026-12', api(() => pageOf([])))
+    const user = userEvent.setup()
+
+    await screen.findByText('Nenhuma movimentação neste mês.')
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'Saldo inicial')
+
+    await waitFor(() => expect(transactionRequests(fetchMock).at(-1)).toContain('type=OPENING_BALANCE'))
   })
 
   it('mostra o mês vazio e o atalho para lançar', async () => {

@@ -43,6 +43,15 @@ export function parseMoneyInput(text: string): string | null {
   return negative && result !== '0.00' ? `-${result}` : result
 }
 
+/**
+ * Aplica a opção "Saldo negativo" a um valor lido por {@link parseMoneyInput}, porque o teclado numérico do
+ * celular não tem sinal de menos. Um valor digitado com "-" continua negativo; zero continua zero.
+ */
+export function withSign(amount: string, negative: boolean): string {
+  if (!negative || amount.startsWith('-') || amount === '0.00') return amount
+  return `-${amount}`
+}
+
 function toCents(value: string): bigint {
   const negative = value.startsWith('-')
   const [integer, fraction = ''] = value.replace('-', '').split('.')

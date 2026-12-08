@@ -1,9 +1,9 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { callsTo, delayed, json } from '../../test/fakeApi'
 import { bodyOf, renderApp } from '../../test/renderApp'
-import { bancoAntigo, carteira, todayInCampoGrande, nubank } from './accountFixtures'
+import { bancoAntigo, nubank } from './accountFixtures'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -11,39 +11,54 @@ afterEach(() => {
 })
 
 describe('AccountFormPage', () => {
-  it('creates an account from a Brazilian-formatted value', async () => {
+  it('creates an account with name and type, then opens its opening balance', async () => {
+    const created = { ...nubank, balance: '0.00', openingBalance: null }
     const fetchMock = renderApp('/contas/nova', (path, init) => {
-      if (path === '/accounts' && init?.method === 'POST') return json(201, nubank)
-      if (path === '/accounts') return json(200, [nubank])
+      if (path === '/accounts' && init?.method === 'POST') return json(201, created)
+      if (path === '/accounts') return json(200, [created])
+      if (path === '/categories') return json(200, [])
       return undefined
     })
     const user = userEvent.setup()
 
     await user.type(await screen.findByLabelText('Nome'), 'Nubank')
     await user.selectOptions(screen.getByLabelText('Tipo'), 'Conta bancária')
-    await user.clear(screen.getByLabelText('Saldo inicial'))
-    await user.type(screen.getByLabelText('Saldo inicial'), '1.234,56')
+    expect(screen.queryByLabelText('Saldo inicial')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
-    expect(await screen.findByRole('heading', { name: 'Contas' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Saldo inicial' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('Conta')).toHaveValue('Nubank')
     const post = fetchMock.mock.calls.find(([input, init]) =>
       String(input) === '/api/v1/accounts' && init?.method === 'POST')
-    expect(bodyOf(post?.[1])).toEqual({
-      name: 'Nubank', type: 'BANK', initialBalance: '1234.56', initialBalanceDate: todayInCampoGrande(),
-    })
+    expect(bodyOf(post?.[1])).toEqual({ name: 'Nubank', type: 'BANK' })
   })
 
-  it('shows a field error for an invalid value without calling the API', async () => {
+  it('requires a name without calling the API', async () => {
     const fetchMock = renderApp('/contas/nova')
     const user = userEvent.setup()
 
-    await user.type(await screen.findByLabelText('Nome'), 'Nubank')
-    await user.clear(screen.getByLabelText('Saldo inicial'))
-    await user.type(screen.getByLabelText('Saldo inicial'), '1,2,3')
-    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await user.click(await screen.findByRole('button', { name: 'Salvar' }))
 
-    expect(await screen.findByText('Valor inválido. Use o formato 1.234,56.')).toBeInTheDocument()
+    expect(await screen.findByText('Informe o nome.')).toBeInTheDocument()
     expect(callsTo(fetchMock, '/accounts')).toHaveLength(0)
+  })
+
+  it('shows the opening balance with a link to it', async () => {
+    renderApp('/contas/a1', (path) => (path === '/accounts/a1' ? json(200, nubank) : undefined))
+
+    const block = await screen.findByRole('region', { name: 'Saldo inicial' })
+    expect(block).toHaveTextContent(/R\$\s2\.000,00 em 01\/12\/2026/)
+    expect(within(block).getByRole('link', { name: 'Ver saldo inicial' })).toHaveAttribute('href', '/movimentacoes/t0')
+  })
+
+  it('offers to inform the opening balance when there is none', async () => {
+    const withoutOpening = { ...bancoAntigo, active: true }
+    renderApp('/contas/a3', (path) => (path === '/accounts/a3' ? json(200, withoutOpening) : undefined))
+
+    const block = await screen.findByRole('region', { name: 'Saldo inicial' })
+    expect(block).toHaveTextContent('Não informado.')
+    expect(within(block).getByRole('link', { name: 'Informar saldo inicial' }))
+      .toHaveAttribute('href', '/movimentacoes/nova?tipo=OPENING_BALANCE&conta=a3')
   })
 
   it("shows the server's name error under the field", async () => {
@@ -149,48 +164,5 @@ describe('AccountFormPage', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Nome')).toBeEnabled())
     expect(callsTo(fetchMock, '/accounts/a3/reactivate')).toHaveLength(1)
-  })
-
-  it('creates a negative balance with the "Saldo negativo" option (no minus key on phone keypads)', async () => {
-    const fetchMock = renderApp('/contas/nova', (path, init) => {
-      if (path === '/accounts' && init?.method === 'POST') return json(201, carteira)
-      if (path === '/accounts') return json(200, [carteira])
-      return undefined
-    })
-    const user = userEvent.setup()
-
-    await user.type(await screen.findByLabelText('Nome'), 'Cheque especial')
-    await user.clear(screen.getByLabelText('Saldo inicial'))
-    await user.type(screen.getByLabelText('Saldo inicial'), '150,50')
-    await user.click(screen.getByRole('checkbox', { name: 'Saldo negativo' }))
-    await user.click(screen.getByRole('button', { name: 'Salvar' }))
-
-    await screen.findByRole('heading', { name: 'Contas' })
-    const post = fetchMock.mock.calls.find(([input, init]) =>
-      String(input) === '/api/v1/accounts' && init?.method === 'POST')
-    expect(bodyOf(post?.[1])).toMatchObject({ initialBalance: '-150.50' })
-  })
-
-  it('shows a negative balance as an amount with "Saldo negativo" checked', async () => {
-    renderApp('/contas/a2', (path) => (path === '/accounts/a2' ? json(200, carteira) : undefined))
-
-    expect(await screen.findByLabelText('Saldo inicial')).toHaveValue('150,50')
-    expect(screen.getByRole('checkbox', { name: 'Saldo negativo' })).toBeChecked()
-  })
-
-  it("defaults the balance date to today in the space's timezone, not the browser's", async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-12-07T20:00:00Z')) // em Tóquio (UTC+9) já é 08/12
-    try {
-      renderApp('/contas/nova', (path) => (path === '/me/tenants'
-        ? json(200, [{ tenantId: 't1', name: 'Finanças de Ana', role: 'OWNER', timezone: 'Asia/Tokyo' }])
-        : undefined))
-
-      const date = await screen.findByLabelText('Saldo em')
-      expect(date).toHaveValue('2026-12-08')
-      expect(date).toHaveAttribute('max', '2026-12-08')
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })

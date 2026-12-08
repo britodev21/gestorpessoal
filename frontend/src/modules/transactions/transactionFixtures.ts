@@ -31,6 +31,17 @@ export const uberCancelado: Transaction = {
   description: 'Uber', status: 'CANCELED', canceledAt: '2026-12-02T13:00:00Z', cancelReason: 'Lançado em dobro',
 }
 
+/** Saldos iniciais das contas de exemplo (nubank.openingBalance e carteira.openingBalance em accountFixtures). */
+export const saldoInicialNubank: Transaction = {
+  ...base, id: 't0', type: 'OPENING_BALANCE', accountId: 'a1', amount: '2000.00', date: '2026-12-01',
+  description: 'Saldo inicial',
+}
+
+export const saldoInicialCarteira: Transaction = {
+  ...base, id: 't5', type: 'OPENING_BALANCE', accountId: 'a2', amount: '-150.50', date: '2026-12-01',
+  description: 'Saldo inicial',
+}
+
 /** Uma página da lista, com totais padrão. */
 export function pageOf(items: Transaction[], extra: Partial<TransactionPage> = {}): TransactionPage {
   return {

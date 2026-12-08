@@ -23,22 +23,27 @@ export interface TenantMembership {
 
 export type AccountType = 'BANK' | 'WALLET' | 'CASH'
 
+/** Saldo inicial da conta: uma movimentação do tipo OPENING_BALANCE (RN-03). */
+export interface OpeningBalance {
+  transactionId: string
+  amount: string
+  date: string
+}
+
 /** Valores monetários como string decimal ("1234.56"), como a API envia. */
 export interface Account {
   id: string
   name: string
   type: AccountType
-  initialBalance: string
-  initialBalanceDate: string
   balance: string
   active: boolean
+  /** Nulo enquanto a conta não tem saldo inicial. */
+  openingBalance: OpeningBalance | null
 }
 
 export interface AccountInput {
   name: string
   type: AccountType
-  initialBalance: string
-  initialBalanceDate?: string
 }
 
 export type CategoryType = 'INCOME' | 'EXPENSE'
@@ -59,7 +64,8 @@ export interface CategoryInput {
   icon: string
 }
 
-export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER'
+/** OPENING_BALANCE é o saldo inicial da conta: não é receita nem despesa, e o valor pode ser zero ou negativo. */
+export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'OPENING_BALANCE'
 
 export type TransactionStatus = 'POSTED' | 'CANCELED'
 

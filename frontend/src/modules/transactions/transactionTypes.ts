@@ -4,10 +4,22 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   EXPENSE: 'Despesa',
   INCOME: 'Receita',
   TRANSFER: 'Transferência',
+  OPENING_BALANCE: 'Saldo inicial',
 }
 
-/** Tipos na ordem em que aparecem na tela (despesa é o padrão). */
+/**
+ * Tipos que se escolhem no formulário, na ordem da tela (despesa é o padrão). O saldo inicial tem
+ * formulário próprio, aberto pela conta (RN-03).
+ */
 export const TRANSACTION_TYPES: TransactionType[] = ['EXPENSE', 'INCOME', 'TRANSFER']
+
+/** Tipos do filtro da lista: os do formulário e o saldo inicial. */
+export const FILTER_TYPES: TransactionType[] = [...TRANSACTION_TYPES, 'OPENING_BALANCE']
+
+/** Formulário do saldo inicial de uma conta. */
+export function openingBalancePath(accountId: string) {
+  return `/movimentacoes/nova?tipo=OPENING_BALANCE&conta=${accountId}`
+}
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   PIX: 'Pix',
@@ -30,5 +42,5 @@ export const PAYMENT_METHOD_OPTIONS: PaymentMethod[] = [
 
 /** O tipo vindo da URL (?tipo=), ou null se não for um tipo conhecido. */
 export function transactionTypeFromQuery(value: string | null): TransactionType | null {
-  return value !== null && (TRANSACTION_TYPES as string[]).includes(value) ? (value as TransactionType) : null
+  return value !== null && (FILTER_TYPES as string[]).includes(value) ? (value as TransactionType) : null
 }

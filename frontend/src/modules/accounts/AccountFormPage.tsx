@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { fieldErrorsOf, toFormError, type FormError } from '../../components/apiErrors'
 import { ConfirmAction } from '../../components/ConfirmAction'
@@ -10,9 +10,10 @@ import { useAuth } from '../../contexts/useAuth'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useTenantData } from '../../hooks/useTenantData'
 import { createAccountApi, type AccountApi } from '../../services/accountApi'
-import { todayIn } from '../../services/dates'
-import { formatMoneyInput, parseMoneyInput } from '../../services/money'
+import { formatDate } from '../../services/dates'
+import { formatMoney } from '../../services/money'
 import type { Account, AccountType } from '../../services/types'
+import { openingBalancePath } from '../transactions/transactionTypes'
 import { ACCOUNT_TYPES } from './accountTypes'
 
 /** /contas/nova e /contas/:id. */
@@ -39,12 +40,6 @@ export function AccountFormPage() {
   )
 }
 
-/** Aplica a opção "Saldo negativo"; um valor digitado com "-" continua negativo. */
-function withSign(amount: string | null, negative: boolean): string | null {
-  if (amount === null || !negative || amount.startsWith('-') || amount === '0.00') return amount
-  return `-${amount}`
-}
-
 interface AccountFormProps {
   initial: Account | null
   accountApi: AccountApi
@@ -53,16 +48,9 @@ interface AccountFormProps {
 function AccountForm({ initial, accountApi }: AccountFormProps) {
   const navigate = useNavigate()
   const online = useOnlineStatus()
-  const { activeTenant } = useAuth()
-  const today = todayIn(activeTenant?.timezone)
   const [account, setAccount] = useState(initial)
   const [name, setName] = useState(initial?.name ?? '')
   const [type, setType] = useState<AccountType>(initial?.type ?? 'BANK')
-  // O teclado numérico do celular não tem sinal de menos: o valor é digitado sem sinal e o sinal vem da opção.
-  const [initialBalance, setInitialBalance] = useState(
-    initial ? formatMoneyInput(initial.initialBalance.replace(/^-/, '')) : '0,00')
-  const [negative, setNegative] = useState(initial?.initialBalance.startsWith('-') ?? false)
-  const [initialBalanceDate, setInitialBalanceDate] = useState(initial?.initialBalanceDate ?? today)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<FormError | null>(null)
   const [saving, setSaving] = useState(false)
@@ -80,23 +68,22 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const errors: Record<string, string> = {}
-    const amount = withSign(parseMoneyInput(initialBalance), negative)
     if (!name.trim()) errors.name = 'Informe o nome.'
-    if (amount === null) errors.initialBalance = 'Valor inválido. Use o formato 1.234,56.'
-    if (!initialBalanceDate) errors.initialBalanceDate = 'Informe a data do saldo.'
     setFieldErrors(errors)
     setFormError(null)
-    if (Object.keys(errors).length > 0 || amount === null) return
+    if (Object.keys(errors).length > 0) return
 
-    const input = { name: name.trim(), type, initialBalance: amount, initialBalanceDate }
+    const input = { name: name.trim(), type }
     setSaving(true)
     try {
       if (account) {
         await accountApi.updateAccount(account.id, input)
+        navigate('/contas')
       } else {
-        await accountApi.createAccount(input)
+        // Conta nova: o próximo passo é dizer quanto ela tem (o saldo inicial), e dá para pular.
+        const created = await accountApi.createAccount(input)
+        navigate(openingBalancePath(created.id))
       }
-      navigate('/contas')
     } catch (error) {
       showError(error)
       setSaving(false)
@@ -155,16 +142,6 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
           error={fieldErrors.type} disabled={archived}>
           {ACCOUNT_TYPES.map((option) => <option key={option.type} value={option.type}>{option.label}</option>)}
         </SelectField>
-        <FormField label="Saldo inicial" value={initialBalance} onChange={(e) => setInitialBalance(e.target.value)}
-          inputMode="decimal" error={fieldErrors.initialBalance} disabled={archived} autoComplete="off" />
-        <label className={ui.checkbox}>
-          <input type="checkbox" checked={negative} onChange={(e) => setNegative(e.target.checked)} disabled={archived} />
-          Saldo negativo
-        </label>
-        <FormField label="Saldo em" type="date" value={initialBalanceDate} max={today}
-          onChange={(e) => setInitialBalanceDate(e.target.value)} error={fieldErrors.initialBalanceDate}
-          disabled={archived} />
-
         <div className={ui.actions}>
           <button type="submit" className={ui.primary} disabled={locked}>Salvar</button>
           {archived && (
@@ -173,6 +150,8 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
           )}
         </div>
       </form>
+
+      {account && <OpeningBalanceBlock account={account} />}
 
       {account && (
         <div className={`${ui.actions} ${ui.dangerZone}`}>
@@ -184,6 +163,31 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
             message={`Excluir a conta ${account.name}? Essa ação não pode ser desfeita.`} onConfirm={remove}
             disabled={!online} />
         </div>
+      )}
+    </section>
+  )
+}
+
+/**
+ * O saldo inicial da conta, que é uma movimentação (RN-03): valor e data com o link para ela, ou o atalho
+ * para informá-lo. Conta arquivada não recebe saldo inicial novo.
+ */
+function OpeningBalanceBlock({ account }: { account: Account }) {
+  const titleId = useId()
+  const opening = account.openingBalance
+  return (
+    <section className={ui.infoBlock} aria-labelledby={titleId}>
+      <h2 id={titleId} className={ui.subtitle}>Saldo inicial</h2>
+      {opening ? (
+        <>
+          <p className={ui.muted}>{formatMoney(opening.amount)} em {formatDate(opening.date)}</p>
+          <Link to={`/movimentacoes/${opening.transactionId}`}>Ver saldo inicial</Link>
+        </>
+      ) : (
+        <>
+          <p className={ui.muted}>Não informado.</p>
+          {account.active && <Link to={openingBalancePath(account.id)}>Informar saldo inicial</Link>}
+        </>
       )}
     </section>
   )

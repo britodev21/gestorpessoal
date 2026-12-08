@@ -1,19 +1,19 @@
 import type { Account } from '../../services/types'
 
-/** Contas de exemplo para os testes. */
+/** Contas de exemplo para os testes. O saldo inicial é uma movimentação (t0 e t5 em transactionFixtures). */
 export const nubank: Account = {
-  id: 'a1', name: 'Nubank', type: 'BANK', initialBalance: '2000.00', initialBalanceDate: '2026-12-01',
-  balance: '2000.00', active: true,
+  id: 'a1', name: 'Nubank', type: 'BANK', balance: '2000.00', active: true,
+  openingBalance: { transactionId: 't0', amount: '2000.00', date: '2026-12-01' },
 }
 
 export const carteira: Account = {
-  id: 'a2', name: 'Carteira', type: 'CASH', initialBalance: '-150.50', initialBalanceDate: '2026-12-01',
-  balance: '-150.50', active: true,
+  id: 'a2', name: 'Carteira', type: 'CASH', balance: '-150.50', active: true,
+  openingBalance: { transactionId: 't5', amount: '-150.50', date: '2026-12-01' },
 }
 
+/** Arquivada e sem saldo inicial. */
 export const bancoAntigo: Account = {
-  id: 'a3', name: 'Banco antigo', type: 'BANK', initialBalance: '0.00', initialBalanceDate: '2026-11-01',
-  balance: '0.00', active: false,
+  id: 'a3', name: 'Banco antigo', type: 'BANK', balance: '0.00', active: false, openingBalance: null,
 }
 
 /** A data de hoje em Campo Grande (fuso padrão dos espaços), no formato da API (aaaa-mm-dd). */

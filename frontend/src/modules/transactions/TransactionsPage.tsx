@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Flag } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toFormError, type FormError } from '../../components/apiErrors'
@@ -14,7 +14,7 @@ import { formatMoney, sumMoney } from '../../services/money'
 import { createTransactionApi } from '../../services/transactionApi'
 import type { Account, Category, Transaction, TransactionFilters, TransactionPage } from '../../services/types'
 import { CategoryIcon } from '../categories/CategoryIcon'
-import { TRANSACTION_TYPE_LABELS, TRANSACTION_TYPES, transactionTypeFromQuery } from './transactionTypes'
+import { FILTER_TYPES, TRANSACTION_TYPE_LABELS, transactionTypeFromQuery } from './transactionTypes'
 import styles from './Transactions.module.css'
 
 const PAGE_SIZE = 50
@@ -132,7 +132,7 @@ export function TransactionsPage() {
         </SelectField>
         <SelectField label="Tipo" value={type ?? ''} onChange={(event) => update({ tipo: event.target.value })}>
           <option value="">Todos</option>
-          {TRANSACTION_TYPES.map((option) => (
+          {FILTER_TYPES.map((option) => (
             <option key={option} value={option}>{TRANSACTION_TYPE_LABELS[option]}</option>
           ))}
         </SelectField>
@@ -205,17 +205,23 @@ function TransactionRow({ transaction, accounts, categories }: RowProps) {
   const category = categories.find((option) => option.id === transaction.categoryId)
   const canceled = transaction.status === 'CANCELED'
   const transfer = transaction.type === 'TRANSFER'
-  const amountClass = transfer ? styles.amount
+  // O saldo inicial não é receita nem despesa: valor neutro, com o sinal do próprio número (RN-03).
+  const opening = transaction.type === 'OPENING_BALANCE'
+  const neutral = transfer || opening
+  const amountClass = neutral ? styles.amount
     : transaction.type === 'INCOME' ? `${styles.amount} ${styles.positive}` : `${styles.amount} ${ui.negative}`
-  const sign = transfer ? '' : transaction.type === 'INCOME' ? '+ ' : '− '
+  const sign = neutral ? '' : transaction.type === 'INCOME' ? '+ ' : '− '
   const detail = transfer
     ? `${accountName(transaction.accountId)} → ${accountName(transaction.destinationAccountId)}`
-    : `${category?.name ?? 'Sem categoria'} · ${accountName(transaction.accountId)}`
+    : opening ? accountName(transaction.accountId)
+      : `${category?.name ?? 'Sem categoria'} · ${accountName(transaction.accountId)}`
 
   return (
     <li>
       <Link to={`/movimentacoes/${transaction.id}`} className={canceled ? `${styles.row} ${styles.canceled}` : styles.row}>
-        {transfer || !category ? (
+        {opening ? (
+          <span className={styles.transferIcon} aria-hidden="true"><Flag size={18} /></span>
+        ) : transfer || !category ? (
           <span className={styles.transferIcon} aria-hidden="true"><ArrowLeftRight size={18} /></span>
         ) : (
           <span className={styles.icon} style={{ backgroundColor: category.color }} aria-hidden="true">

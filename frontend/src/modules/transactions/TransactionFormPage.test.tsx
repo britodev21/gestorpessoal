@@ -6,7 +6,7 @@ import { bodyOf, renderApp } from '../../test/renderApp'
 import type { Account } from '../../services/types'
 import { bancoAntigo, carteira, nubank, todayInCampoGrande } from '../accounts/accountFixtures'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
-import { mercado, pageOf, uberCancelado } from './transactionFixtures'
+import { mercado, pageOf, saldoInicialCarteira, saldoInicialNubank, uberCancelado } from './transactionFixtures'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -170,5 +170,117 @@ describe('TransactionFormPage', () => {
 
     await screen.findByRole('heading', { name: 'Movimentações' })
     expect(calls(fetchMock, 'POST', '/api/v1/transactions')).toHaveLength(1)
+  })
+
+  describe('saldo inicial', () => {
+    const withoutOpening = { ...bancoAntigo, active: true }
+    const accounts = [nubank, carteira, withoutOpening]
+    const newOpening = '/movimentacoes/nova?tipo=OPENING_BALANCE&conta=a3'
+
+    it('cria o saldo inicial negativo e volta para as contas', async () => {
+      const fetchMock = renderApp(newOpening, api((path, init) => path === '/transactions' && init?.method === 'POST'
+        ? json(201, { ...saldoInicialNubank, accountId: 'a3', amount: '-150.50' }) : undefined, accounts))
+      const user = userEvent.setup()
+
+      expect(await screen.findByRole('heading', { name: 'Saldo inicial' })).toBeInTheDocument()
+      expect(await screen.findByLabelText('Conta')).toHaveValue('Banco antigo')
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Categoria')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Meio de pagamento')).not.toBeInTheDocument()
+      await user.type(screen.getByLabelText('Valor'), '150,50')
+      await user.click(screen.getByRole('checkbox', { name: 'Saldo negativo' }))
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      expect(await screen.findByRole('heading', { name: 'Contas' })).toBeInTheDocument()
+      const [post] = calls(fetchMock, 'POST', '/api/v1/transactions')
+      expect(bodyOf(post[1])).toEqual({
+        type: 'OPENING_BALANCE', accountId: 'a3', destinationAccountId: null, categoryId: null, amount: '-150.50',
+        date: todayInCampoGrande(), description: 'Saldo inicial', paymentMethod: null, notes: null,
+      })
+    })
+
+    it('aceita saldo inicial zero', async () => {
+      const fetchMock = renderApp(newOpening, api((path, init) => path === '/transactions' && init?.method === 'POST'
+        ? json(201, { ...saldoInicialNubank, accountId: 'a3', amount: '0.00' }) : undefined, accounts))
+      const user = userEvent.setup()
+
+      await user.type(await screen.findByLabelText('Valor'), '0,00')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      await screen.findByRole('heading', { name: 'Contas' })
+      expect(bodyOf(calls(fetchMock, 'POST', '/api/v1/transactions')[0][1])).toMatchObject({ amount: '0.00' })
+    })
+
+    it('conta que já tem saldo inicial mostra o link para ele', async () => {
+      renderApp('/movimentacoes/nova?tipo=OPENING_BALANCE&conta=a1', api())
+
+      expect(await screen.findByText('Esta conta já tem saldo inicial.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Ver saldo inicial' })).toHaveAttribute('href', '/movimentacoes/t0')
+      expect(screen.queryByLabelText('Valor')).not.toBeInTheDocument()
+    })
+
+    it('conta arquivada ou inexistente não recebe saldo inicial', async () => {
+      renderApp('/movimentacoes/nova?tipo=OPENING_BALANCE&conta=a3', api())
+
+      expect(await screen.findByText('Conta não encontrada ou arquivada.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Voltar para contas' })).toHaveAttribute('href', '/contas')
+    })
+
+    it('edita o saldo inicial e volta para a lista do mês', async () => {
+      const fetchMock = renderApp('/movimentacoes/t0', api((path, init) => {
+        if (path === '/transactions/t0' && init?.method === 'PUT') return json(200, { ...saldoInicialNubank, amount: '2500.00' })
+        if (path === '/transactions/t0') return json(200, saldoInicialNubank)
+        return undefined
+      }))
+      const user = userEvent.setup()
+
+      const amount = await screen.findByLabelText('Valor')
+      expect(screen.getByRole('heading', { name: 'Saldo inicial' })).toBeInTheDocument()
+      expect(amount).toHaveValue('2.000,00')
+      expect(screen.getByLabelText('Saldo em')).toHaveValue('2026-12-01')
+      expect(screen.getByRole('checkbox', { name: 'Saldo negativo' })).not.toBeChecked()
+      await user.clear(amount)
+      await user.type(amount, '2.500,00')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      expect(await screen.findByText('Nenhuma movimentação neste mês.')).toBeInTheDocument()
+      const [put] = calls(fetchMock, 'PUT', '/api/v1/transactions/t0')
+      expect(bodyOf(put[1])).toMatchObject({
+        type: 'OPENING_BALANCE', accountId: 'a1', amount: '2500.00', date: '2026-12-01',
+      })
+    })
+
+    it('mostra o saldo negativo como valor com "Saldo negativo" marcado', async () => {
+      renderApp('/movimentacoes/t5', api((path) =>
+        path === '/transactions/t5' ? json(200, saldoInicialCarteira) : undefined))
+
+      expect(await screen.findByLabelText('Valor')).toHaveValue('150,50')
+      expect(screen.getByRole('checkbox', { name: 'Saldo negativo' })).toBeChecked()
+    })
+
+    it('"Agora não" volta para as contas', async () => {
+      renderApp(newOpening, api(undefined, accounts))
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('link', { name: 'Agora não' }))
+
+      expect(await screen.findByRole('heading', { name: 'Contas' })).toBeInTheDocument()
+    })
+
+    it('a data do saldo é hoje no fuso do espaço, não no do navegador', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-07T20:00:00Z')) // em Tóquio (UTC+9) já é 08/12
+      try {
+        renderApp(newOpening, api((path) => (path === '/me/tenants'
+          ? json(200, [{ tenantId: 't1', name: 'Finanças de Ana', role: 'OWNER', timezone: 'Asia/Tokyo' }])
+          : undefined), accounts))
+
+        const date = await screen.findByLabelText('Saldo em')
+        expect(date).toHaveValue('2026-12-08')
+        expect(date).toHaveAttribute('max', '2026-12-08')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

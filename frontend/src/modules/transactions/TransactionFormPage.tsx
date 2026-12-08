@@ -12,7 +12,7 @@ import { useTenantData } from '../../hooks/useTenantData'
 import { createAccountApi } from '../../services/accountApi'
 import { createCategoryApi } from '../../services/categoryApi'
 import { formatDate, formatInstantDate, todayIn } from '../../services/dates'
-import { formatMoneyInput, parseMoneyInput } from '../../services/money'
+import { formatMoneyInput, parseMoneyInput, withSign } from '../../services/money'
 import { createTransactionApi, type TransactionApi } from '../../services/transactionApi'
 import type {
   Account, Category, PaymentMethod, Transaction, TransactionInput, TransactionType,
@@ -37,8 +37,11 @@ export function TransactionFormPage() {
   ]), [accountApi, categoryApi, transactionApi, id])
   const { state } = useTenantData(load)
   const transaction = state.status === 'ready' ? state.data[2] : null
-  const title = !id ? 'Nova movimentação'
-    : transaction?.status === 'CANCELED' ? 'Movimentação cancelada' : 'Editar movimentação'
+  // O saldo inicial tem formulário próprio: na criação vem pela URL (aberto pela conta); na edição, pelo tipo.
+  const opening = id ? transaction?.type === 'OPENING_BALANCE' : searchParams.get('tipo') === 'OPENING_BALANCE'
+  const canceled = transaction?.status === 'CANCELED'
+  const title = opening ? (canceled ? 'Saldo inicial cancelado' : 'Saldo inicial')
+    : !id ? 'Nova movimentação' : canceled ? 'Movimentação cancelada' : 'Editar movimentação'
 
   return (
     <div className={`${ui.page} ${ui.narrow}`}>
@@ -48,7 +51,11 @@ export function TransactionFormPage() {
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
-      {state.status === 'ready' && (
+      {state.status === 'ready' && opening && (
+        <OpeningBalanceForm key={transaction?.id ?? 'novo-saldo'} initial={transaction} accounts={state.data[0]}
+          accountId={transaction?.accountId ?? searchParams.get('conta')} transactionApi={transactionApi} />
+      )}
+      {state.status === 'ready' && !opening && (
         <TransactionForm key={transaction?.id ?? 'nova'} initial={transaction} accounts={state.data[0]}
           categories={state.data[1]} initialType={transactionTypeFromQuery(searchParams.get('tipo'))}
           transactionApi={transactionApi} />
@@ -109,8 +116,10 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
     category.type === type && (category.active || category.id === initial?.categoryId))
   const paymentOptions: PaymentMethod[] = initial?.paymentMethod === 'CREDIT_CARD'
     ? [...PAYMENT_METHOD_OPTIONS, 'CREDIT_CARD'] : PAYMENT_METHOD_OPTIONS
-  const startsLater = [accountId, transfer ? destinationId : ''].map(accountOf)
-    .find((account) => account && date && date < account.initialBalanceDate)
+  // Data do saldo inicial de uma das contas, quando a movimentação fica antes dela (vira histórico, RN-03).
+  const startsLater = [accountId, transfer ? destinationId : '']
+    .map((id) => accountOf(id)?.openingBalance?.date)
+    .find((since) => since !== undefined && date !== '' && date < since)
 
   function showError(error: unknown) {
     const errors = fieldErrorsOf(error)
@@ -217,7 +226,7 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
           error={fieldErrors.date} disabled={readOnly} />
         {startsLater && !readOnly && (
           <p className={ui.notice}>
-            Esta data é anterior ao saldo inicial da conta ({formatDate(startsLater.initialBalanceDate)}). A
+            Esta data é anterior ao saldo inicial da conta ({formatDate(startsLater)}). A
             movimentação fica no histórico e não altera o saldo atual.
           </p>
         )}
@@ -270,6 +279,152 @@ function TransactionForm({ initial, accounts, categories, initialType, transacti
         {!readOnly && (
           <div className={ui.actions}>
             <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+          </div>
+        )}
+      </form>
+
+      {initial && !readOnly && (
+        <CancelSection transaction={initial} transactionApi={transactionApi} onError={showError} />
+      )}
+    </section>
+  )
+}
+
+interface OpeningBalanceFormProps {
+  initial: Transaction | null
+  accounts: Account[]
+  accountId: string | null
+  transactionApi: TransactionApi
+}
+
+/**
+ * Saldo inicial de uma conta (RN-03): quanto ela tinha no início de um dia. Não é receita nem despesa,
+ * pode ser zero ou negativo e não muda de conta. Criado logo depois da conta; editado e cancelado como as
+ * outras movimentações.
+ */
+function OpeningBalanceForm({ initial, accounts, accountId, transactionApi }: OpeningBalanceFormProps) {
+  const navigate = useNavigate()
+  const online = useOnlineStatus()
+  const { activeTenant } = useAuth()
+  const timeZone = activeTenant?.timezone
+  const today = todayIn(timeZone)
+  const account = accounts.find((option) => option.id === accountId)
+
+  // O teclado numérico do celular não tem sinal de menos: o valor é digitado sem sinal e o sinal vem da opção.
+  const [amount, setAmount] = useState(initial ? formatMoneyInput(initial.amount.replace(/^-/, '')) : '')
+  const [negative, setNegative] = useState(initial?.amount.startsWith('-') ?? false)
+  const [date, setDate] = useState(initial?.date ?? today)
+  const [notes, setNotes] = useState(initial?.notes ?? '')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState<FormError | null>(null)
+  const [saving, setSaving] = useState(false)
+  const submitting = useRef(false)
+
+  const canceled = initial?.status === 'CANCELED'
+  const archived = account !== undefined && !account.active
+  const readOnly = canceled || archived
+
+  function showError(error: unknown) {
+    const errors = fieldErrorsOf(error)
+    setFieldErrors(errors)
+    setFormError(Object.keys(errors).length > 0 ? null : toFormError(error))
+  }
+
+  if (!initial && (!account || !account.active)) {
+    return (
+      <section className={`${ui.card} ${ui.empty}`}>
+        <p className={ui.muted}>Conta não encontrada ou arquivada.</p>
+        <Link to="/contas">Voltar para contas</Link>
+      </section>
+    )
+  }
+  if (!initial && account?.openingBalance) {
+    return (
+      <section className={`${ui.card} ${ui.empty}`}>
+        <p className={ui.muted}>Esta conta já tem saldo inicial.</p>
+        <Link to={`/movimentacoes/${account.openingBalance.transactionId}`}>Ver saldo inicial</Link>
+      </section>
+    )
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    // O ref barra o segundo envio antes de o botão ser desabilitado na tela.
+    if (submitting.current || !accountId) return
+    const errors: Record<string, string> = {}
+    const parsed = parseMoneyInput(amount)
+    if (!amount.trim()) errors.amount = 'Informe o valor.'
+    else if (parsed === null) errors.amount = 'Valor inválido. Use o formato 1.234,56.'
+    if (!date) errors.date = 'Informe a data.'
+    else if (date > today) errors.date = 'A data não pode estar no futuro.'
+    setFieldErrors(errors)
+    setFormError(null)
+    if (Object.keys(errors).length > 0 || parsed === null) return
+
+    const input: TransactionInput = {
+      type: 'OPENING_BALANCE',
+      accountId,
+      destinationAccountId: null,
+      categoryId: null,
+      amount: withSign(parsed, negative),
+      date,
+      description: 'Saldo inicial',
+      paymentMethod: null,
+      notes: notes.trim() || null,
+    }
+    submitting.current = true
+    setSaving(true)
+    try {
+      if (initial) {
+        await transactionApi.updateTransaction(initial.id, input)
+        navigate(listPathFor(date))
+      } else {
+        await transactionApi.createTransaction(input)
+        navigate('/contas')
+      }
+    } catch (error) {
+      showError(error)
+      submitting.current = false
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className={ui.card}>
+      <form className={ui.form} onSubmit={handleSubmit} noValidate>
+        {canceled && initial?.canceledAt && (
+          <div className={ui.notice}>
+            <p className={ui.muted}>
+              Cancelado em {formatInstantDate(initial.canceledAt, timeZone)}. Motivo: {initial.cancelReason}
+            </p>
+          </div>
+        )}
+        {!canceled && archived && (
+          <div className={ui.notice}>
+            <p className={ui.muted}>A conta {account.name} está arquivada. Reative-a para alterar o saldo inicial.</p>
+          </div>
+        )}
+        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+
+        <FormField label="Conta" value={account?.name ?? ''} readOnly disabled />
+        <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
+          placeholder="0,00" error={fieldErrors.amount} disabled={readOnly} autoComplete="off" />
+        <label className={ui.checkbox}>
+          <input type="checkbox" checked={negative} onChange={(e) => setNegative(e.target.checked)} disabled={readOnly} />
+          Saldo negativo
+        </label>
+        <FormField label="Saldo em" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)}
+          error={fieldErrors.date} disabled={readOnly} />
+        <p className={ui.muted}>
+          O saldo no início desse dia. O que for lançado antes dessa data fica só no histórico e não muda o saldo.
+        </p>
+        <TextAreaField label="Observações" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000}
+          error={fieldErrors.notes} disabled={readOnly} />
+
+        {!readOnly && (
+          <div className={ui.actions}>
+            <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+            {!initial && <Link to="/contas" className={ui.secondary}>Agora não</Link>}
           </div>
         )}
       </form>
