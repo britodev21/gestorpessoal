@@ -112,6 +112,25 @@ public class ScheduleService {
         return situation == null ? EntrySpecifications.Situation.OPEN : EntrySpecifications.Situation.valueOf(situation.name());
     }
 
+    /**
+     * Sugestão de quitação (RN-19): lançamentos em aberto da direção cujo restante é exatamente o valor e
+     * que vencem até 7 dias antes ou depois da data ({@code date} nulo é hoje), pelo vencimento.
+     */
+    @Transactional(readOnly = true)
+    public List<EntryResponse> matches(EntryDirection direction, BigDecimal amount, LocalDate date) {
+        LocalDate today = today();
+        LocalDate around = date == null ? today : date;
+        List<ScheduledEntry> candidates = repository.findAll(EntrySpecifications.matching(direction,
+                EntrySpecifications.Situation.OPEN, today, around.minusDays(7), around.plusDays(7), null, null),
+                OLDEST_DUE_FIRST);
+        Map<UUID, BigDecimal> paid = balances.paidAmounts(candidates.stream().map(ScheduledEntry::getId).toList());
+        BigDecimal wanted = scaled(amount);
+        return candidates.stream()
+                .filter(entry -> entry.getAmount().subtract(paid.get(entry.getId())).compareTo(wanted) == 0)
+                .map(entry -> EntryResponse.from(entry, paid.get(entry.getId()), today, null))
+                .toList();
+    }
+
     /** Um lançamento, com as quitações dele (as canceladas também, com a situação), da mais antiga à mais nova. */
     @Transactional(readOnly = true)
     public EntryResponse getEntry(UUID id) {

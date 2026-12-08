@@ -1,8 +1,10 @@
 package tech.brunobrito.gestorpessoal.transaction.application;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -19,4 +21,13 @@ public interface Settlements {
      * recalcula a situação dos lançamentos que ela quitou (RN-16). Não faz nada se não era.
      */
     void settlementCanceled(UUID transactionId);
+
+    /** As quitações com alguma alocação num lançamento da categoria (RN-17), mesmo canceladas. */
+    Set<UUID> settlingCategory(UUID categoryId);
+
+    /**
+     * Quanto em dinheiro cada quitação pedida moveu nos lançamentos da categoria: Σ (valor + juros −
+     * desconto) das alocações dela (RN-17). Quitação sem alocação na categoria fica de fora.
+     */
+    Map<UUID, BigDecimal> categoryCash(Collection<UUID> transactionIds, UUID categoryId);
 }

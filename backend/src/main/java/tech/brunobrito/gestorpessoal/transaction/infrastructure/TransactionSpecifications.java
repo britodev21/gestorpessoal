@@ -3,7 +3,9 @@ package tech.brunobrito.gestorpessoal.transaction.infrastructure;
 import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 import tech.brunobrito.gestorpessoal.transaction.domain.FinancialTransaction;
@@ -18,7 +20,8 @@ public final class TransactionSpecifications {
 
     public static Specification<FinancialTransaction> matching(LocalDate from, LocalDate to, UUID accountId,
                                                                UUID categoryId, TransactionType type,
-                                                               boolean includeCanceled) {
+                                                               boolean includeCanceled,
+                                                               Set<UUID> settlementsOfCategory) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (from != null) {
@@ -32,7 +35,10 @@ public final class TransactionSpecifications {
                         cb.equal(root.get("destinationAccountId"), accountId)));
             }
             if (categoryId != null) {
-                predicates.add(cb.equal(root.get("categoryId"), categoryId));
+                // a quitação não tem categoria: entra pela categoria dos lançamentos que quitou (RN-17)
+                Predicate byCategory = cb.equal(root.get("categoryId"), categoryId);
+                predicates.add(settlementsOfCategory.isEmpty() ? byCategory
+                        : cb.or(byCategory, root.get("id").in(settlementsOfCategory)));
             }
             if (type != null) {
                 predicates.add(cb.equal(root.get("type"), type));
@@ -42,5 +48,10 @@ public final class TransactionSpecifications {
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
+    }
+
+    /** Só as movimentações com esses ids. */
+    public static Specification<FinancialTransaction> idIn(Collection<UUID> ids) {
+        return (root, query, cb) -> root.get("id").in(ids);
     }
 }

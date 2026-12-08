@@ -1,8 +1,10 @@
 package tech.brunobrito.gestorpessoal.schedule.api;
 
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -47,6 +49,14 @@ public class ScheduledEntryController {
                    @RequestParam(defaultValue = "50") int size) {
         return scheduleService.listEntries(new EntryFilter(direction, situation, from, to, categoryId, accountId),
                 page, size);
+    }
+
+    /** Sugestão de quitação ao lançar uma receita ou despesa (RN-19). */
+    @GetMapping("/matches")
+    List<EntryResponse> matches(@RequestParam EntryDirection direction, @RequestParam BigDecimal amount,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                                LocalDate date) {
+        return scheduleService.matches(direction, amount, date);
     }
 
     @GetMapping("/{id}")

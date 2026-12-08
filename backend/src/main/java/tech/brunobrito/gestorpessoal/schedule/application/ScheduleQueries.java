@@ -1,9 +1,11 @@
 package tech.brunobrito.gestorpessoal.schedule.application;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -49,6 +51,23 @@ public class ScheduleQueries implements CategoryUsage, Settlements {
         if (!entryIds.isEmpty()) {
             balances.recalculate(entries.findAllByIdInForUpdate(entryIds));
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> settlingCategory(UUID categoryId) {
+        return allocations.findTransactionIdsByEntryCategory(categoryId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> categoryCash(Collection<UUID> transactionIds, UUID categoryId) {
+        Map<UUID, BigDecimal> cash = new HashMap<>();
+        if (!transactionIds.isEmpty()) {
+            allocations.findByTransactionIdInAndEntryCategory(transactionIds, categoryId)
+                    .forEach(a -> cash.merge(a.getTransactionId(), a.cash(), BigDecimal::add));
+        }
+        return cash;
     }
 
     /** Uma categoria usada por algum lançamento previsto, mesmo cancelado, não muda de tipo (RN-02). */

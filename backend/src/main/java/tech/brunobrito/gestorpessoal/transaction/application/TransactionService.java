@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -77,17 +78,46 @@ public class TransactionService {
     public TransactionPage listTransactions(TransactionFilter filter, int page, int size) {
         int pageNumber = Math.max(page, 0);
         int pageSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
-        Page<FinancialTransaction> result = repository.findAll(specification(filter, filter.includeCanceled()),
+        Set<UUID> settlementsOfCategory = filter.categoryId() == null ? Set.of()
+                : settlements.settlingCategory(filter.categoryId());
+        Page<FinancialTransaction> result = repository.findAll(
+                specification(filter, filter.includeCanceled(), settlementsOfCategory),
                 PageRequest.of(pageNumber, pageSize, NEWEST_FIRST));
-        TransactionTotalsQuery.Sums sums = totalsQuery.sum(specification(filter, false));
-        return new TransactionPage(responses(result.getContent()), pageNumber, pageSize, result.getTotalElements(), result.getTotalPages(),
-                new TransactionPage.Totals(TransactionResponse.money(sums.income()),
-                        TransactionResponse.money(sums.expense())));
+        return new TransactionPage(responses(result.getContent()), pageNumber, pageSize, result.getTotalElements(),
+                result.getTotalPages(), totals(filter, settlementsOfCategory));
     }
 
-    private static Specification<FinancialTransaction> specification(TransactionFilter filter, boolean includeCanceled) {
+    /**
+     * Totais de receitas e despesas não canceladas do filtro, em todas as páginas. Com filtro de categoria,
+     * a quitação entra só com a parte daquela categoria (RN-17).
+     */
+    private TransactionPage.Totals totals(TransactionFilter filter, Set<UUID> settlementsOfCategory) {
+        TransactionTotalsQuery.Sums sums = totalsQuery.sum(specification(filter, false, Set.of()));
+        BigDecimal income = sums.income();
+        BigDecimal expense = sums.expense();
+        if (!settlementsOfCategory.isEmpty()) {
+            TransactionFilter others = new TransactionFilter(filter.from(), filter.to(), filter.accountId(), null,
+                    filter.type(), false);
+            List<FinancialTransaction> matched = repository.findAll(specification(others, false, Set.of())
+                    .and(TransactionSpecifications.idIn(settlementsOfCategory)));
+            Map<UUID, BigDecimal> cash = settlements.categoryCash(
+                    matched.stream().map(FinancialTransaction::getId).toList(), filter.categoryId());
+            for (FinancialTransaction transaction : matched) {
+                BigDecimal part = cash.getOrDefault(transaction.getId(), BigDecimal.ZERO);
+                if (transaction.getType() == TransactionType.INCOME) {
+                    income = income.add(part);
+                } else if (transaction.getType() == TransactionType.EXPENSE) {
+                    expense = expense.add(part);
+                }
+            }
+        }
+        return new TransactionPage.Totals(TransactionResponse.money(income), TransactionResponse.money(expense));
+    }
+
+    private static Specification<FinancialTransaction> specification(TransactionFilter filter, boolean includeCanceled,
+                                                                     Set<UUID> settlementsOfCategory) {
         return TransactionSpecifications.matching(filter.from(), filter.to(), filter.accountId(), filter.categoryId(),
-                filter.type(), includeCanceled);
+                filter.type(), includeCanceled, settlementsOfCategory);
     }
 
     @Transactional(readOnly = true)
