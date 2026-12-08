@@ -23,6 +23,15 @@ public final class Movements {
         return body;
     }
 
+    /** Saldo inicial da conta (RN-03), com data padrão (hoje) e sem descrição: a gravada é sempre "Saldo inicial". */
+    public static Map<String, Object> opening(String accountId, String amount) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("type", "OPENING_BALANCE");
+        body.put("accountId", accountId);
+        body.put("amount", amount);
+        return body;
+    }
+
     /** O mesmo corpo, com a data informada. */
     public static Map<String, Object> on(Map<String, Object> body, LocalDate date) {
         body.put("date", date.toString());

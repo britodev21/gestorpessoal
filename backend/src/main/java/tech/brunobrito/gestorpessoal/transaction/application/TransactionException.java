@@ -28,6 +28,12 @@ public class TransactionException extends ApiException {
                 "Esta movimentação já foi cancelada.", Map.of());
     }
 
+    /** Segundo saldo inicial na mesma conta (RN-03: no máximo um não cancelado por conta). */
+    static TransactionException openingAlreadyExists() {
+        return new TransactionException(HttpStatus.CONFLICT, "Saldo inicial já informado",
+                "Esta conta já tem saldo inicial. Edite o que existe ou cancele-o antes de informar outro.", Map.of());
+    }
+
     /** A movimentação envolve uma conta arquivada: mudá-la mudaria o saldo da conta (RN-01). */
     static TransactionException archivedAccount() {
         return new TransactionException(HttpStatus.CONFLICT, "Conta arquivada",

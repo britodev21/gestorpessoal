@@ -24,7 +24,7 @@ public class AccountEffectsQuery {
             SELECT acc.id AS account_id,
                    COALESCE(SUM(CASE
                        WHEN t.destination_account_id = acc.id THEN t.amount
-                       WHEN t.transaction_type = 'INCOME' THEN t.amount
+                       WHEN t.transaction_type IN ('INCOME', 'OPENING_BALANCE') THEN t.amount
                        ELSE -t.amount
                    END), 0) AS net
             FROM unnest(?::uuid[], ?::date[]) AS acc (id, since)

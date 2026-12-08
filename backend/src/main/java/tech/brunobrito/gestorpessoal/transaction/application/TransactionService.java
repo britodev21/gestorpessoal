@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -35,6 +36,10 @@ public class TransactionService {
 
     static final String ENTITY_TYPE = "TRANSACTION";
     static final int MAX_PAGE_SIZE = 100;
+    /** A descrição do saldo inicial é sempre esta (RN-03). */
+    static final String OPENING_BALANCE_DESCRIPTION = "Saldo inicial";
+    /** Índice de um saldo inicial não cancelado por conta (V8). */
+    private static final String OPENING_BALANCE_INDEX = "transactions_opening_balance_key";
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("date"), Sort.Order.desc("createdAt"),
             Sort.Order.desc("id"));
 
@@ -86,16 +91,22 @@ public class TransactionService {
         return TransactionResponse.from(repository.findById(id).orElseThrow(TransactionException::notFound));
     }
 
-    /** Registra uma receita, despesa ou transferência (RN-04 a RN-07) e audita a criação (RN-70). */
+    /**
+     * Registra uma receita, despesa, transferência ou o saldo inicial de uma conta (RN-03 a RN-07) e audita
+     * a criação (RN-70). Um segundo saldo inicial não cancelado na mesma conta é recusado com 409.
+     */
     @Transactional
     public TransactionResponse createTransaction(UUID userId, TransactionCommand command) {
         UUID tenantId = TenantContextHolder.require();
         Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(accountIdsOf(command));
         LocalDate date = validate(tenantId, command, accounts, null);
+        if (isOpening(command.type()) && repository.existsPostedOpening(command.accountId())) {
+            throw TransactionException.openingAlreadyExists();
+        }
         FinancialTransaction transaction = FinancialTransaction.create(tenantId, userId, command.type(),
                 command.accountId(), command.destinationAccountId(), command.categoryId(), scaled(command.amount()),
-                date, command.description(), command.paymentMethod(), command.notes());
-        repository.save(transaction);
+                date, descriptionOf(command), command.paymentMethod(), command.notes());
+        saveNow(transaction);
         auditLog.record(ENTITY_TYPE, transaction.getId(), "CREATE", null, snapshot(transaction));
         return TransactionResponse.from(transaction);
     }
@@ -114,10 +125,10 @@ public class TransactionService {
         Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(
                 Stream.concat(accountIdsOf(transaction), accountIdsOf(command)));
         requireActiveAccounts(transaction, accounts);
-        LocalDate date = validate(transaction.getTenantId(), command, accounts, transaction.getCategoryId());
+        LocalDate date = validate(transaction.getTenantId(), command, accounts, transaction);
         Map<String, Object> before = snapshot(transaction);
         transaction.update(command.type(), command.accountId(), command.destinationAccountId(), command.categoryId(),
-                scaled(command.amount()), date, command.description(), command.paymentMethod(), command.notes());
+                scaled(command.amount()), date, descriptionOf(command), command.paymentMethod(), command.notes());
         auditLog.record(ENTITY_TYPE, id, "UPDATE", before, snapshot(transaction));
         return TransactionResponse.from(transaction);
     }
@@ -137,6 +148,31 @@ public class TransactionService {
         auditLog.record(ENTITY_TYPE, id, "CANCEL", Map.of("status", "POSTED"),
                 Map.of("status", "CANCELED", "cancelReason", reason));
         return TransactionResponse.from(transaction);
+    }
+
+    private static boolean isOpening(TransactionType type) {
+        return type == TransactionType.OPENING_BALANCE;
+    }
+
+    private static String descriptionOf(TransactionCommand command) {
+        return isOpening(command.type()) ? OPENING_BALANCE_DESCRIPTION : command.description();
+    }
+
+    /**
+     * Grava agora, para que o índice de um saldo inicial por conta responda dentro deste método: duas
+     * requisições ao mesmo tempo passam pela checagem, e a segunda para no índice. O nome do índice aparece
+     * na mensagem do PostgreSQL em qualquer idioma.
+     */
+    private void saveNow(FinancialTransaction transaction) {
+        try {
+            repository.saveAndFlush(transaction);
+        } catch (DataIntegrityViolationException ex) {
+            String message = ex.getMostSpecificCause().getMessage();
+            if (message != null && message.contains(OPENING_BALANCE_INDEX)) {
+                throw TransactionException.openingAlreadyExists();
+            }
+            throw ex;
+        }
     }
 
     /** Para alterar: trava a linha, para que cliques duplos e abas paralelas decidam um de cada vez. */
@@ -178,13 +214,15 @@ public class TransactionService {
 
     /**
      * Confere a forma da movimentação, as contas, a categoria e a data, e devolve a data efetiva. Todos
-     * os problemas vão juntos num 400 com erros por campo. {@code currentCategoryId} é a categoria que a
-     * movimentação já usa: ela pode continuar mesmo arquivada.
+     * os problemas vão juntos num 400 com erros por campo. {@code current} é a movimentação editada (nula
+     * ao criar): a categoria que ela já usa pode continuar mesmo arquivada, e um saldo inicial não muda de
+     * tipo nem de conta.
      */
     private LocalDate validate(UUID tenantId, TransactionCommand command, Map<UUID, Optional<AccountSummary>> accounts,
-                               UUID currentCategoryId) {
+                               FinancialTransaction current) {
         Map<String, String> errors = new LinkedHashMap<>();
         boolean transfer = command.type() == TransactionType.TRANSFER;
+        UUID currentCategoryId = current == null ? null : current.getCategoryId();
 
         checkAccount("accountId", accounts.get(command.accountId()), errors);
         if (transfer) {
@@ -202,7 +240,14 @@ public class TransactionService {
             if (command.destinationAccountId() != null) {
                 errors.put("destinationAccountId", "Só transferências têm conta de destino.");
             }
-            checkCategory(command, currentCategoryId, errors);
+            if (isOpening(command.type())) {
+                checkOpeningShape(command, errors);
+            } else {
+                checkCategory(command, currentCategoryId, errors);
+            }
+        }
+        if (current != null) {
+            checkOpeningIdentity(current, command, errors);
         }
 
         LocalDate today = tenantService.today(tenantId);
@@ -221,6 +266,33 @@ public class TransactionService {
             errors.put(field, "Conta não encontrada.");
         } else if (!account.get().active()) {
             errors.put(field, "Esta conta está arquivada.");
+        }
+    }
+
+    /** O saldo inicial não é receita nem despesa: sem categoria nem meio de pagamento (RN-03). */
+    private static void checkOpeningShape(TransactionCommand command, Map<String, String> errors) {
+        if (command.categoryId() != null) {
+            errors.put("categoryId", "O saldo inicial não tem categoria.");
+        }
+        if (command.paymentMethod() != null) {
+            errors.put("paymentMethod", "O saldo inicial não tem meio de pagamento.");
+        }
+    }
+
+    /**
+     * O saldo inicial não muda de tipo nem de conta, e nenhuma movimentação vira saldo inicial (RN-03):
+     * assim a conta nunca fica com dois pontos de partida.
+     */
+    private static void checkOpeningIdentity(FinancialTransaction current, TransactionCommand command,
+                                             Map<String, String> errors) {
+        boolean wasOpening = isOpening(current.getType());
+        boolean isOpening = isOpening(command.type());
+        if (wasOpening && !isOpening) {
+            errors.put("type", "O tipo do saldo inicial não muda.");
+        } else if (!wasOpening && isOpening) {
+            errors.put("type", "Uma movimentação não vira saldo inicial.");
+        } else if (wasOpening && !current.getAccountId().equals(command.accountId())) {
+            errors.putIfAbsent("accountId", "O saldo inicial não muda de conta.");
         }
     }
 

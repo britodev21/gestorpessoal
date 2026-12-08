@@ -12,6 +12,7 @@ class TransactionsTableTest extends IntegrationTest {
 
     private static final String CHECK_VIOLATION = "23514";
     private static final String FOREIGN_KEY_VIOLATION = "23503";
+    private static final String UNIQUE_VIOLATION = "23505";
 
     private UUID inTenant(UUID tenant, String sql, Object... args) {
         return TenantContextHolder.callInTenant(tenant, () -> tx.execute(status ->
@@ -75,6 +76,41 @@ class TransactionsTableTest extends IntegrationTest {
 
         assertSqlState(CHECK_VIOLATION, () ->
                 insert(s.tenant(), s.tenant(), "EXPENSE", s.account(), null, s.category(), "0", s.user()));
+    }
+
+    /** O saldo inicial pode ser zero ou negativo (RN-03, RN-04). */
+    @Test
+    void openingBalanceAcceptsZeroAndNegative() {
+        Setup s = setup();
+
+        insert(s.tenant(), s.tenant(), "OPENING_BALANCE", s.account(), null, null, "0.00", s.user());
+        insert(s.tenant(), s.tenant(), "OPENING_BALANCE", s.other(), null, null, "-10.00", s.user());
+    }
+
+    @Test
+    void openingBalanceHasNoCategoryNorPaymentMethod() {
+        Setup s = setup();
+
+        assertSqlState(CHECK_VIOLATION, () ->
+                insert(s.tenant(), s.tenant(), "OPENING_BALANCE", s.account(), null, s.category(), "10.00", s.user()));
+        assertSqlState(CHECK_VIOLATION, () -> inTenant(s.tenant(), "insert into transactions (tenant_id, "
+                        + "transaction_type, financial_account_id, amount, transaction_date, description, payment_method, "
+                        + "created_by) values (?, 'OPENING_BALANCE', ?, 10, current_date, 'Saldo inicial', 'PIX', ?) "
+                        + "returning id", s.tenant(), s.account(), s.user()));
+    }
+
+    /** No máximo um saldo inicial não cancelado por conta; cancelado, outro pode entrar. */
+    @Test
+    void oneOpeningBalancePerAccount() {
+        Setup s = setup();
+        UUID first = insert(s.tenant(), s.tenant(), "OPENING_BALANCE", s.account(), null, null, "10.00", s.user());
+
+        assertSqlState(UNIQUE_VIOLATION, () ->
+                insert(s.tenant(), s.tenant(), "OPENING_BALANCE", s.account(), null, null, "20.00", s.user()));
+
+        execInTenant(s.tenant(), "update transactions set status = 'CANCELED', canceled_at = now(), canceled_by = ?, "
+                + "cancel_reason = 'errado' where id = ?", s.user(), first);
+        insert(s.tenant(), s.tenant(), "OPENING_BALANCE", s.account(), null, null, "20.00", s.user());
     }
 
     @Test

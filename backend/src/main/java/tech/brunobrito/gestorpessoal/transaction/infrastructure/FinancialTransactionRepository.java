@@ -21,4 +21,10 @@ public interface FinancialTransactionRepository
 
     /** Alguma movimentação (mesmo cancelada) usa a categoria. */
     boolean existsByCategoryId(UUID categoryId);
+
+    /** A conta já tem um saldo inicial não cancelado (RN-03: no máximo um por conta). */
+    @Query("select count(t) > 0 from FinancialTransaction t where t.accountId = :accountId "
+            + "and t.type = tech.brunobrito.gestorpessoal.transaction.domain.TransactionType.OPENING_BALANCE "
+            + "and t.status = tech.brunobrito.gestorpessoal.transaction.domain.TransactionStatus.POSTED")
+    boolean existsPostedOpening(@Param("accountId") UUID accountId);
 }
