@@ -292,6 +292,8 @@ Fluxo de trabalho:
 
 ### 10.2 Fase 1 — Contas e categorias (alinhada em 2026-12-07)
 
+> **Mudou depois:** no ajuste da fase 2, o saldo inicial saiu do cadastro da conta e virou uma movimentação (§10.3, "Ajuste: saldo inicial como movimentação"). O formulário, os campos `initialBalance` e `initialBalanceDate` e a auditoria do saldo inicial descritos abaixo deixaram de existir.
+
 **Telas**
 
 | Rota | Conteúdo |
@@ -364,7 +366,7 @@ Quando a data é anterior à data do saldo inicial da conta, o formulário avisa
 - Cancelar exige motivo, não pode ser desfeito e tira a movimentação do saldo e dos totais (RN-08). Cancelar uma movimentação já cancelada é recusado.
 - Movimentação que envolve uma conta arquivada não pode ser editada nem cancelada: isso mudaria o saldo de uma conta que só pôde ser arquivada porque estava zerada (RN-01). É preciso reativar a conta antes.
 - Movimentações não são excluídas, só canceladas.
-- Saldo atual de cada conta = saldo inicial + efeito das movimentações não canceladas com data igual ou posterior à data do saldo inicial (RN-03). Vale em todas as telas que já mostram saldo, e arquivar continua exigindo saldo zero.
+- Saldo atual de cada conta = saldo inicial + efeito das movimentações não canceladas com data igual ou posterior à data do saldo inicial (RN-03). Vale em todas as telas que já mostram saldo, e arquivar continua exigindo saldo zero. No ajuste abaixo, o saldo inicial passa a ser ele mesmo uma movimentação.
 - A partir desta fase, o tipo de uma categoria usada por alguma movimentação, mesmo cancelada, não muda (RN-02). Conta ou categoria com movimentações, mesmo canceladas, não pode ser excluída, só arquivada (RN-01, RN-02).
 - Alterações concorrentes esperam a vez, como na fase 1: duas edições da mesma movimentação, ou lançar numa conta enquanto ela é arquivada. A conta nunca fica arquivada com saldo.
 - A sugestão de quitar um lançamento previsto parecido (RN-19) entra na fase 3, junto com os lançamentos previstos.
@@ -386,6 +388,39 @@ Resposta da lista: `items`, `page`, `size`, `totalItems`, `totalPages` e `totals
 Erros: id inexistente ou de outro tenant no caminho → 404 (RN-62). Conta ou categoria do corpo inexistente, de outro tenant, arquivada ou de tipo errado → 400 com o erro no campo (`accountId`, `destinationAccountId`, `categoryId`). Data no futuro → 400 no campo `date`. Mudar o tipo de uma categoria em uso → 409 com o erro no campo `type`.
 
 **Auditoria (RN-70):** criar, editar e cancelar movimentações geram um registro em `audit_logs` com o usuário. A edição guarda os valores antes e depois; o cancelamento guarda o motivo.
+
+#### Ajuste: saldo inicial como movimentação (pedido do usuário em 2026-12-07)
+
+Testando a fase 2 no navegador, o usuário notou que o saldo da conta somava um valor que não aparecia na lista de movimentações: o saldo inicial, guardado no cadastro da conta. Ele escolheu o caminho em que o saldo inicial sai da conta e vira uma movimentação de tipo próprio, **Saldo inicial** (`OPENING_BALANCE`), que não é receita nem despesa. A regra da data continua (RN-03): o que for lançado antes do saldo inicial é histórico e não muda o saldo atual.
+
+**Banco:** duas migrações.
+- A primeira aceita o tipo `OPENING_BALANCE` em `transactions`. O valor pode ser zero ou negativo, não há categoria, destino nem meio de pagamento, e cada conta tem no máximo um saldo inicial não cancelado (índice único parcial). Ver `database.md` §3.4.
+- A segunda transforma o saldo inicial de cada conta existente numa movimentação "Saldo inicial", com o mesmo valor e a mesma data e com o dono do espaço como autor. Depois remove `initial_balance` e `initial_balance_date` de `financial_accounts`.
+
+**Telas**
+
+| Rota | Mudança |
+|---|---|
+| `/contas/nova` | Só nome e tipo. Ao salvar, abre o saldo inicial da conta nova |
+| `/contas/:id` | Nome e tipo. Um bloco "Saldo inicial" mostra o valor e a data, com o link "Ver saldo inicial". Se a conta não tem saldo inicial, mostra o link "Informar saldo inicial" |
+| `/movimentacoes/nova?tipo=OPENING_BALANCE&conta=…` | Formulário próprio, com título "Saldo inicial". Campos: a conta (fixa), valor, opção "Saldo negativo", data ("Saldo em", padrão: hoje, nunca no futuro, com a explicação de que o que vier antes fica no histórico) e observações. O link "Agora não" volta para as contas. Se a conta já tem saldo inicial, mostra o link para ele em vez do formulário |
+| `/movimentacoes/:id` | Para um saldo inicial, o mesmo formulário próprio, para editar e cancelar como as outras movimentações |
+| `/movimentacoes` | O saldo inicial aparece como uma linha própria, com o valor sem a cor e o sinal de receita ou despesa (negativo com "−"). Fica fora de Receitas, Despesas e Resultado. O filtro "Tipo" ganha "Saldo inicial" |
+
+**Fluxos**
+
+- Cada conta tem no máximo um saldo inicial não cancelado. Para corrigir, edita-se o que existe; ou cancela-se e informa-se outro.
+- O saldo inicial não muda de tipo nem de conta, e nenhuma outra movimentação vira saldo inicial.
+- Sem saldo inicial, o saldo da conta soma todas as movimentações dela.
+- Data no futuro, conta arquivada, cancelamento e auditoria seguem as regras das outras movimentações.
+- Conta com saldo inicial, mesmo cancelado, não pode ser excluída, só arquivada (RN-01). Para tirar de vista uma conta criada por engano, cancela-se o saldo inicial e arquiva-se a conta.
+
+**Endpoints**
+
+- `POST` e `PUT /api/v1/accounts`: o corpo tem só `name` e `type`. Na resposta da conta, `initialBalance` e `initialBalanceDate` dão lugar a `openingBalance`: `{ transactionId, amount, date }`, ou `null` sem saldo inicial.
+- `POST /api/v1/transactions` com `type` = `OPENING_BALANCE`: `accountId`, `amount` (string decimal; pode ser zero ou negativo), `date` (opcional) e `notes` (opcional). `description` não é exigida, e a gravada é sempre "Saldo inicial". `destinationAccountId`, `categoryId` ou `paymentMethod` preenchidos → 400 no campo. `PUT` segue as mesmas regras.
+- Um segundo saldo inicial na mesma conta → 409 "Saldo inicial já informado". Mudar o tipo ou a conta de um saldo inicial, ou transformar outra movimentação em saldo inicial → 400 no campo (`type` ou `accountId`).
+- A lista aceita `type=OPENING_BALANCE`. Os totais (`income`, `expense`) não somam saldos iniciais.
 
 ## 11. Em aberto
 
@@ -409,7 +444,7 @@ Decisões tomadas ao detalhar o rascunho original. Não foram pedidas explicitam
 12. Valores monetários como string no JSON.
 13. Centavos do arredondamento de parcelas ficam na 1ª parcela.
 14. Recorrências geradas com 60 dias de antecedência e com suporte a intervalo (a cada 2 meses, por exemplo).
-15. Saldo inicial com data de referência: o usuário informa "meu saldo era X em tal data". Movimentações anteriores a essa data viram histórico e não alteram o saldo atual. Assim é possível importar meses passados sem distorcer o saldo (RN-03).
+15. Saldo inicial com data de referência: o usuário informa "meu saldo era X em tal data". Movimentações anteriores a essa data viram histórico e não alteram o saldo atual. Assim é possível importar meses passados sem distorcer o saldo (RN-03). No ajuste da fase 2, o saldo inicial virou movimentação, e a regra da data continua (item 47).
 16. Conta só pode ser arquivada com saldo zero, para o dinheiro não sumir dos totais (RN-01).
 17. Recorrência criada com data de início no passado não gera as ocorrências passadas. A primeira gerada é a primeira a partir do dia da criação (RN-20).
 18. Frequência, intervalo e data de início de uma recorrência não mudam depois de criada. Para mudar a agenda, encerra-se a regra e cria-se outra (RN-25).
@@ -454,3 +489,16 @@ Decisões tomadas pelo implementador depois do alinhamento da fase 2, ainda não
     - **O que é aceito:** só nomes de lugar da base IANA ("Região/Cidade"). Deslocamentos fixos são recusados e viram o padrão: "+03:00", "UTC", "GMT" e os de `Etc/`. Eles não são o fuso de ninguém e não acompanham horário de verão. Navegadores com proteção de privacidade informam "UTC", e o "hoje" dessa pessoa ficaria horas adiantado.
     - **Descartado:** pedir a localização (GPS) e consultar um serviço de fusos, que exigiria permissão e um serviço externo para chegar ao mesmo resultado.
     - **Para depois:** mudar o fuso de um espaço já criado fica para uma tela de configurações futura.
+
+Pedido do usuário depois de testar a fase 2 (2026-12-07):
+
+47. O saldo inicial sai do cadastro da conta e vira uma movimentação de tipo próprio, "Saldo inicial", que aparece na lista e fica fora de receitas e despesas. Logo depois de criar a conta, o app abre o saldo inicial dela, e dá para pular. O usuário escolheu este caminho ("A") entre dois. O outro mantinha o saldo na conta e só o mostrava na lista (§10.3, "Ajuste: saldo inicial como movimentação").
+
+Detalhes do item 47 decididos pelo implementador, ainda não revisados pelo usuário:
+
+48. O valor do saldo inicial pode ser zero. "A conta tinha zero em tal dia" também marca a data a partir da qual o saldo conta, e o que vier antes vira histórico (importação, fase 7). Pode ser negativo, com a opção "Saldo negativo", como era no cadastro da conta.
+49. Um saldo inicial não cancelado por conta, que não muda de tipo nem de conta. Assim nunca há dois pontos de partida, nem a dúvida de qual vale.
+50. A descrição do saldo inicial é sempre "Saldo inicial"; as observações são livres.
+51. Conta com saldo inicial, mesmo cancelado, só pode ser arquivada, não excluída, porque movimentações nunca são apagadas (RN-08). Custo: tirar de vista uma conta criada por engano exige cancelar o saldo inicial e arquivar.
+52. A migração transforma o saldo inicial de toda conta existente em movimentação, inclusive os de valor zero, para manter a data a partir da qual o saldo conta. O autor é o dono do espaço, e não há registro de auditoria, porque é uma migração e não uma ação de alguém.
+53. Depois de salvar o saldo inicial de uma conta nova, a tela volta para Contas, onde aparece o saldo. Editar ou cancelar um saldo inicial volta para a lista de movimentações, como nas outras.

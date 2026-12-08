@@ -14,7 +14,7 @@ Status: **proposta para aprovação** — 2026-12-06 · PostgreSQL 18
 | Chave primária | `id UUID PRIMARY KEY DEFAULT uuidv7()` |
 | Tenant | Toda tabela do domínio financeiro tem `tenant_id UUID NOT NULL REFERENCES tenants(id)` e `UNIQUE (tenant_id, id)` |
 | Chaves estrangeiras entre tabelas do tenant | **Sempre compostas**: `FOREIGN KEY (tenant_id, x_id) REFERENCES x (tenant_id, id)`. Assim o banco impede, por exemplo, uma transação do tenant A apontar para uma conta do tenant B. Com `x_id` nulo, a FK não é verificada (MATCH SIMPLE). |
-| Dinheiro | `NUMERIC(15,2)`. Em movimentos, sempre **positivo** (`CHECK (amount > 0)`); o tipo define a direção. Única exceção: `financial_accounts.initial_balance`, que pode ser negativo. |
+| Dinheiro | `NUMERIC(15,2)`. Em movimentos, sempre **positivo** (`CHECK (amount > 0)`); o tipo define a direção. Única exceção: o saldo inicial (`transaction_type = 'OPENING_BALANCE'`), que pode ser zero ou negativo. |
 | Datas de negócio | `DATE` (vencimento, data da movimentação, competência) |
 | Instantes do sistema | `TIMESTAMPTZ` (`created_at`, `updated_at`, `canceled_at`, ...) |
 | Auditoria de linha | `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`; `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()` nas tabelas editáveis (atualização a critério do implementador: Hibernate ou trigger) |
@@ -128,7 +128,6 @@ erDiagram
         uuid id PK
         varchar name
         varchar account_type
-        numeric initial_balance
         boolean is_active
     }
     CATEGORIES {
@@ -345,15 +344,15 @@ Conteúdo inicial (cores e ícones a critério do implementador):
 | tenant_id | UUID | não | |
 | name | VARCHAR(100) | não | |
 | account_type | VARCHAR(30) | não | `BANK`, `WALLET`, `CASH`, `CREDIT_CARD` |
-| initial_balance | NUMERIC(15,2) | não | padrão `0`; pode ser negativo; saldo no **início** do dia `initial_balance_date` |
-| initial_balance_date | DATE | não | padrão: data de criação da conta; ver [RN-03](business-rules.md#movimentações) |
 | currency | CHAR(3) | não | padrão `BRL`; `CHECK (currency = 'BRL')` |
 | is_active | BOOLEAN | não | padrão `true` |
 | created_at, updated_at | TIMESTAMPTZ | não | |
 
 UQ `(tenant_id, id)` · UQ `(tenant_id, lower(name))`.
 
-O saldo **não é armazenado**. Ver [RN-03](business-rules.md#movimentações).
+O saldo **não é armazenado**, e o saldo inicial é uma movimentação (`OPENING_BALANCE`). Ver [RN-03](business-rules.md#movimentações).
+
+> Até a fase 2, a conta tinha as colunas `initial_balance` e `initial_balance_date`. A migração do ajuste da fase 2 transformou cada uma num saldo inicial em `transactions` e removeu as colunas.
 
 > `CREDIT_CARD` só passa a ser aceito na fase 5 (cartões). Até lá, o CHECK lista apenas `BANK`, `WALLET` e `CASH`.
 
@@ -382,12 +381,12 @@ Movimentação efetiva de dinheiro. Com a abordagem B, **uma quitação (pagamen
 |---|---|---|---|
 | id | UUID | não | PK |
 | tenant_id | UUID | não | |
-| transaction_type | VARCHAR(30) | não | `INCOME`, `EXPENSE`, `TRANSFER` |
+| transaction_type | VARCHAR(30) | não | `INCOME`, `EXPENSE`, `TRANSFER`, `OPENING_BALANCE` (saldo inicial) |
 | status | VARCHAR(30) | não | `POSTED`, `CANCELED`; padrão `POSTED` |
 | financial_account_id | UUID | não | FK composta `financial_accounts`; conta de entrada (INCOME) ou de saída (EXPENSE/TRANSFER) |
 | destination_account_id | UUID | sim | FK composta `financial_accounts`; só em TRANSFER |
 | category_id | UUID | sim | FK composta `categories` |
-| amount | NUMERIC(15,2) | não | `> 0` |
+| amount | NUMERIC(15,2) | não | `> 0`; no saldo inicial, qualquer valor (zero ou negativo também) |
 | transaction_date | DATE | não | |
 | description | VARCHAR(255) | não | |
 | payment_method | VARCHAR(30) | sim | `PIX`, `BOLETO`, `DEBIT_CARD`, `CREDIT_CARD`, `CASH`, `BANK_TRANSFER`, `AUTO_DEBIT`, `OTHER` |
@@ -407,10 +406,11 @@ CHECK (destination_account_id IS NULL OR destination_account_id <> financial_acc
 CHECK (transaction_type <> 'TRANSFER' OR category_id IS NULL)
 CHECK ((status = 'CANCELED') = (canceled_at IS NOT NULL))
 CHECK (status <> 'CANCELED' OR (canceled_by IS NOT NULL AND cancel_reason IS NOT NULL))
-CHECK (amount > 0)
+CHECK (amount > 0 OR transaction_type = 'OPENING_BALANCE')
+CHECK (transaction_type <> 'OPENING_BALANCE' OR (category_id IS NULL AND payment_method IS NULL))
 ```
 
-UQ `(tenant_id, id)` · UQ parcial `(tenant_id, import_fingerprint) WHERE import_fingerprint IS NOT NULL` (o fingerprint já inclui a conta do extrato, que numa transferência de entrada é o destino, não a origem).
+UQ `(tenant_id, id)` · UQ parcial `(tenant_id, financial_account_id) WHERE transaction_type = 'OPENING_BALANCE' AND status = 'POSTED'` (um saldo inicial não cancelado por conta) · UQ parcial `(tenant_id, import_fingerprint) WHERE import_fingerprint IS NOT NULL` (o fingerprint já inclui a conta do extrato, que numa transferência de entrada é o destino, não a origem).
 
 Índices: `(tenant_id, transaction_date DESC)`, `(tenant_id, financial_account_id, transaction_date)`, `(tenant_id, destination_account_id) WHERE destination_account_id IS NOT NULL`, `(tenant_id, category_id)`.
 
@@ -751,8 +751,8 @@ Concedidas nas migrações, com `ALTER DEFAULT PRIVILEGES` na primeira migraçã
 
 | Valor | Fórmula |
 |---|---|
-| Saldo atual da conta | `initial_balance` + Σ efeitos das transações `POSTED` com `transaction_date >= initial_balance_date` (efeito: INCOME +, EXPENSE −, TRANSFER − na origem e + no destino) |
-| Saldo ao fim de um dia D anterior a `initial_balance_date` | `initial_balance` − Σ efeitos das transações `POSTED` com `D < transaction_date < initial_balance_date` |
+| Saldo atual da conta | Σ efeitos das transações `POSTED` da conta com `transaction_date >=` a data do saldo inicial `POSTED` dela (sem saldo inicial, todas). Efeito: OPENING_BALANCE + o próprio valor, INCOME +, EXPENSE −, TRANSFER − na origem e + no destino |
+| Saldo ao fim de um dia D anterior ao saldo inicial | valor do saldo inicial − Σ efeitos das transações `POSTED` com `D < transaction_date <` data do saldo inicial |
 | Valor quitado de um lançamento previsto | Σ `payment_allocations.amount` cujas transações estão `POSTED` |
 | Restante de um lançamento previsto | `scheduled_entries.amount` − valor quitado (zero se `CANCELED`) |
 | Situação efetiva do lançamento previsto | ver [RN-12](business-rules.md#lançamentos-previstos-a-pagar-e-a-receber) |

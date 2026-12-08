@@ -13,6 +13,7 @@ Status: **proposta para aprovação** — 2026-12-06
 | Espaço financeiro (tenant) | Unidade de isolamento dos dados. Hoje, um por usuário; no futuro, compartilhável | `tenants` |
 | Conta financeira | Onde o dinheiro está ou onde a dívida se acumula: banco, carteira, dinheiro, cartão | `financial_accounts` |
 | Movimentação | Dinheiro que efetivamente entrou, saiu ou mudou de conta | `transactions` |
+| Saldo inicial | Movimentação que diz quanto a conta tinha no início de um dia; o saldo atual parte dela (RN-03). Não é receita nem despesa | `transactions` (`OPENING_BALANCE`) |
 | Lançamento previsto | Valor com data prevista que ainda vai sair (**a pagar**, direção `OUT`) ou entrar (**a receber**, direção `IN`). Não movimenta saldo até ser quitado | `scheduled_entries` |
 | Quitação | Movimentação que paga (OUT) ou recebe (IN) um ou mais lançamentos previstos | `transactions` + `payment_allocations` |
 | Alocação | Quanto de uma quitação foi para cada lançamento previsto | `payment_allocations` |
@@ -31,7 +32,7 @@ Status: **proposta para aprovação** — 2026-12-06
 | Status do vínculo | `ACTIVE`, `REMOVED` |
 | Tipo de conta | `BANK`, `WALLET`, `CASH`, `CREDIT_CARD` (a partir da fase 5) |
 | Tipo de categoria | `INCOME`, `EXPENSE` |
-| Tipo de movimentação | `INCOME`, `EXPENSE`, `TRANSFER` |
+| Tipo de movimentação | `INCOME`, `EXPENSE`, `TRANSFER`, `OPENING_BALANCE` (saldo inicial) |
 | Status da movimentação | `POSTED`, `CANCELED` |
 | Meio de pagamento | `PIX`, `BOLETO`, `DEBIT_CARD`, `CREDIT_CARD`, `CASH`, `BANK_TRANSFER`, `AUTO_DEBIT`, `OTHER` |
 | Direção do lançamento previsto | `OUT` (a pagar), `IN` (a receber) |
@@ -57,20 +58,20 @@ Status: **proposta para aprovação** — 2026-12-06
 
 ## Contas e categorias
 
-- **RN-01** — Uma conta só pode ser excluída enquanto nada a referencia (movimentações, lançamentos previstos, regras, cartões, importações). Depois disso, só pode ser arquivada (`is_active = false`), e **só com saldo atual zero**, para que o dinheiro não suma dos totais. Conta arquivada não aparece nas listas de seleção, não recebe movimentações novas, não pode ser editada e continua nos relatórios e no histórico. As movimentações dela também não podem ser editadas nem canceladas, porque isso mudaria o saldo de uma conta arquivada. Pode ser reativada.
+- **RN-01** — Uma conta só pode ser excluída enquanto nada a referencia (movimentações, inclusive o saldo inicial e as canceladas, lançamentos previstos, regras, cartões, importações). Depois disso, só pode ser arquivada (`is_active = false`), e **só com saldo atual zero**, para que o dinheiro não suma dos totais. Conta arquivada não aparece nas listas de seleção, não recebe movimentações novas, não pode ser editada e continua nos relatórios e no histórico. As movimentações dela também não podem ser editadas nem canceladas, porque isso mudaria o saldo de uma conta arquivada. Pode ser reativada.
 - **RN-02** — Categorias seguem a mesma regra de exclusão e arquivamento, sem a condição de saldo. O tipo (`INCOME`/`EXPENSE`) de uma categoria em uso não pode ser alterado.
 
 ## Movimentações
 
-- **RN-03** — **Saldo da conta.** O usuário informa o saldo inicial e a data a que ele se refere (`initial_balance_date`, padrão: o dia da criação da conta). O saldo informado é o do **início** daquele dia.
-  - Efeito de cada movimentação `POSTED`: `INCOME` soma na conta; `EXPENSE` subtrai; `TRANSFER` subtrai da origem e soma no destino.
-  - **Saldo atual** = saldo inicial + efeitos das movimentações com data ≥ `initial_balance_date`.
-  - Movimentações anteriores a `initial_balance_date` são **histórico**: já estão contidas no saldo informado e não alteram o saldo atual. Servem para relatórios e para calcular o saldo em datas passadas.
+- **RN-03** — **Saldo da conta.** O saldo parte da movimentação **Saldo inicial** da conta (`OPENING_BALANCE`): quanto a conta tinha no **início** de um dia. Ela é opcional, e cada conta tem no máximo uma não cancelada. *(Até a fase 2, o saldo inicial era um campo da conta. Virou movimentação a pedido do usuário em 2026-12-07, para que tudo o que forma o saldo apareça na lista de movimentações.)*
+  - Efeito de cada movimentação `POSTED`: `OPENING_BALANCE` soma o próprio valor, que pode ser zero ou negativo; `INCOME` soma na conta; `EXPENSE` subtrai; `TRANSFER` subtrai da origem e soma no destino.
+  - **Saldo atual** = soma dos efeitos das movimentações `POSTED` da conta com data ≥ a data do saldo inicial. Sem saldo inicial, todas as movimentações da conta contam.
+  - Movimentações anteriores à data do saldo inicial são **histórico**: já estão contidas no saldo informado e não alteram o saldo atual. Servem para relatórios e para calcular o saldo em datas passadas.
   - Assim, quem informa "hoje tenho R$ 2.000" e depois importa os 3 meses anteriores continua com o saldo atual correto.
-  - A data do saldo inicial não pode estar no futuro (no fuso do tenant).
-  - Alterar o saldo inicial ou a data dele é permitido e auditado (RN-70).
+  - O saldo inicial não é receita nem despesa: não tem categoria nem meio de pagamento e fica fora dos totais e relatórios de receitas e despesas, como a transferência (RN-05). A descrição é sempre "Saldo inicial".
+  - Segue as regras das outras movimentações: data nunca no futuro (RN-07), cancelamento (RN-08) e auditoria (RN-70). Não muda de tipo nem de conta, e nenhuma outra movimentação vira saldo inicial. Para trocar a conta, cancela-se e informa-se de novo na outra.
   - O saldo nunca é gravado; é sempre calculado.
-- **RN-04** — Valores são sempre positivos. A direção vem do tipo.
+- **RN-04** — Valores são sempre positivos. A direção vem do tipo. Única exceção: o saldo inicial (RN-03), que pode ser zero ou negativo (conta no cheque especial).
 - **RN-05** — Transferência não é receita nem despesa: não tem categoria e não entra em relatórios de receitas/despesas. Origem e destino devem ser contas diferentes do mesmo tenant.
 - **RN-06** — `INCOME` e `EXPENSE` **sem alocações** exigem categoria do mesmo tipo (receita → categoria `INCOME`, despesa → categoria `EXPENSE`). Quitações (com alocações) não têm categoria própria (`category_id` nulo); a categoria vem de cada lançamento previsto quitado (RN-17).
 - **RN-07** — `transaction_date` não pode ser posterior a hoje. O que está no futuro é lançamento previsto, recorrência ou parcela de fatura.
@@ -189,7 +190,7 @@ Status: **proposta para aprovação** — 2026-12-06
 
 ## Auditoria
 
-- **RN-70** — Geram registro em `audit_logs`, na mesma transação de banco da operação: criação, edição e cancelamento de movimentações e lançamentos previstos; registro e cancelamento de quitações; criação, alteração e desativação de recorrências, parcelamentos e cartões; alteração de saldo inicial ou da data dele; exclusão, arquivamento e reativação de contas e categorias; confirmação de importação. Edições guardam os valores antes e depois.
+- **RN-70** — Geram registro em `audit_logs`, na mesma transação de banco da operação: criação, edição e cancelamento de movimentações (inclusive o saldo inicial) e lançamentos previstos; registro e cancelamento de quitações; criação, alteração e desativação de recorrências, parcelamentos e cartões; exclusão, arquivamento e reativação de contas e categorias; confirmação de importação. Edições guardam os valores antes e depois.
 
 ## Datas e valores
 
