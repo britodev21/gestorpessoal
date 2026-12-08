@@ -161,14 +161,14 @@ class ScheduledEntryApiTest extends IntegrationTest {
     /** Vence hoje não é atraso; o "hoje" é o do fuso do espaço (RN-12, RN-80). */
     @Test
     void overdueUsesTheSpaceToday() {
-        // 23:30 de 07/12 em Campo Grande; em UTC já é 08/12
-        clock.set(Instant.parse("2026-12-08T03:30:00Z"));
+        // 23:59 de 07/12 em Campo Grande; em UTC já é 08/12
+        clock.set(Instant.parse("2026-12-08T03:59:00Z"));
         Session s = newSession("Ana");
         String id = rent(s, "100.00", LocalDate.parse("2026-12-07"));
         assertThat((String) json(send(s, HttpMethod.GET, ENTRIES + "/" + id, null), "$.status")).isEqualTo("PENDING");
 
-        // 00:30 de 08/12 em Campo Grande
-        clock.set(Instant.parse("2026-12-08T04:30:00Z"));
+        // 00:01 de 08/12 em Campo Grande (o token de 15 minutos continua valendo)
+        clock.set(Instant.parse("2026-12-08T04:01:00Z"));
 
         assertThat((String) json(send(s, HttpMethod.GET, ENTRIES + "/" + id, null), "$.status")).isEqualTo("OVERDUE");
     }
