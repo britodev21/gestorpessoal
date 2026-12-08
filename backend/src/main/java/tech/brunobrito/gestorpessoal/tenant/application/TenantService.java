@@ -20,6 +20,7 @@ import tech.brunobrito.gestorpessoal.tenant.domain.Tenant;
 import tech.brunobrito.gestorpessoal.tenant.domain.MemberStatus;
 import tech.brunobrito.gestorpessoal.tenant.domain.TenantMember;
 import tech.brunobrito.gestorpessoal.tenant.domain.TenantRole;
+import tech.brunobrito.gestorpessoal.tenant.domain.TenantStatus;
 import tech.brunobrito.gestorpessoal.tenant.infrastructure.TenantMemberRepository;
 import tech.brunobrito.gestorpessoal.tenant.infrastructure.TenantRepository;
 
@@ -88,6 +89,12 @@ public class TenantService implements TenantAccessVerifier {
         return memberRepository.findByTenantIdAndUserId(tenantId, userId)
                 .filter(TenantMember::isActive)
                 .map(TenantMember::getRole);
+    }
+
+    /** Ids de todos os espaços ativos, para os jobs que percorrem um espaço por vez (RN-24). */
+    @Transactional(readOnly = true)
+    public List<UUID> activeTenantIds() {
+        return tenantRepository.findIdsByStatus(TenantStatus.ACTIVE);
     }
 
     /** A data de hoje no fuso do tenant (RN-80). */
