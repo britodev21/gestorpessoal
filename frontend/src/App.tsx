@@ -9,6 +9,7 @@ import { CategoriesPage } from './modules/categories/CategoriesPage'
 import { CategoryFormPage } from './modules/categories/CategoryFormPage'
 import { ScheduledEntriesPage } from './modules/schedule/ScheduledEntriesPage'
 import { ScheduledEntryFormPage } from './modules/schedule/ScheduledEntryFormPage'
+import { SettlementPage } from './modules/schedule/SettlementPage'
 import { TransactionFormPage } from './modules/transactions/TransactionFormPage'
 import { TransactionsPage } from './modules/transactions/TransactionsPage'
 import { HomePage } from './pages/HomePage'
@@ -32,6 +33,7 @@ export function AppRoutes() {
           <Route path="movimentacoes/:id" element={<TransactionFormPage />} />
           <Route path="previstos" element={<ScheduledEntriesPage />} />
           <Route path="previstos/novo" element={<ScheduledEntryFormPage />} />
+          <Route path="previstos/quitar" element={<SettlementPage />} />
           <Route path="previstos/:id" element={<ScheduledEntryFormPage />} />
           <Route path="contas" element={<AccountsPage />} />
           <Route path="contas/nova" element={<AccountFormPage />} />
