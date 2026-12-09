@@ -249,7 +249,7 @@ A aplicação **nunca** conecta como dono das tabelas: o dono ignora RLS (por is
 
 - VPS com Docker Compose: `postgres:18`, backend (JRE 21) e nginx servindo o build do frontend e fazendo proxy de `/api`.
 - HTTPS obrigatório.
-- Backup diário com `pg_dump`, retenção de 14 dias, cópia fora da VPS e teste de restauração mensal.
+- Backup diário com `pg_dump`, retenção de 14 dias, cópia fora da VPS e teste de restauração mensal. **Adiado por decisão do usuário em 2026-12-09:** por enquanto o banco fica só na VPS, sem backup (§10.10).
 
 ## 10. Fases de entrega
 
@@ -265,7 +265,7 @@ Cada fase é uma **fatia vertical** (banco + backend + frontend + testes) e segu
 | 5 — Cartão de crédito (básico) | Cartão, compras à vista e parceladas, faturas, pagamento da fatura | `credit_cards`, `invoices`, `invoice_items` |
 | 6 — Dashboard e agenda | Visão geral, calendário financeiro e saldo projetado (§10.7) | — |
 | 7 — Importação | Upload, mapeamento, prévia, deduplicação, quitação e transferência pela revisão, confirmação | `import_batches`, `import_rows` |
-| 8 — PWA e deploy | Instalação, ajustes mobile, Docker, VPS, backups | — |
+| 8 — PWA e deploy | Instalação, ajustes mobile, Docker, VPS, testes automáticos (backups adiados pelo usuário, §10.10) | — |
 | Pós-MVP | Cartão avançado, empréstimos, compartilhamento, notificações, planos | `loan_contracts`, `plans`, `subscriptions`, `notifications` |
 
 Fluxo de trabalho:
@@ -920,6 +920,66 @@ A entrada é o botão "Importar extrato" em Movimentações. O passo a passo ("1
 - **Quitação:** principal = menor valor entre a linha e o restante, e o que exceder vira juros (RN-52a). Só aceita lançamentos `PENDING`/`PARTIALLY_PAID` da mesma direção.
 - **Movimentação importada (RN-59):** valor, data, tipo e contas ficam travados na edição, com o aviso "Veio de um extrato: valor, data, tipo e conta não mudam". A API recusa a troca com 400.
 
+### 10.10 Fase 8 — PWA e deploy (alinhada em 2026-12-09, aprovação delegada pelo usuário; revisar no PR)
+
+**O que entra:** o app instala na tela inicial do celular, avisa quando há versão nova, respeita a área segura do iPhone, e o deploy da prévia passa a ter testes automáticos antes de publicar, contêineres endurecidos e volta de versão. **Backup fica de fora:** o usuário decidiu em 2026-12-09 deixar o banco só na VPS, sem backup, por enquanto (decisão 109).
+
+**Instalar o app**
+
+| Onde | Quando aparece | O que faz |
+|---|---|---|
+| "Mais" (celular) e rodapé do menu lateral (desktop) | O navegador oferece a instalação (Chrome, Edge, Samsung Internet) ou é iPhone/iPad | "Instalar app". No Android e no desktop, abre o pedido de instalação do navegador. No iPhone/iPad, mostra o passo a passo: "Toque em Compartilhar e depois em Adicionar à Tela de Início" |
+| — | Já instalado (aberto como app) ou navegador sem instalação | Nada |
+
+Atalhos no ícone do app (tocar e segurar): "Lançar despesa", "Lançar receita" e "Importar extrato".
+
+**Versão nova:** o app confere se há versão nova a cada hora e quando volta para a tela. Havendo, aparece no topo "Versão nova do app disponível." com o botão "Atualizar", que recarrega já na versão nova. Não recarrega sozinho.
+
+**Esboços**
+
+```
+Celular — "Mais"                   Desktop — rodapé do menu lateral
+┌──────────────────────────────┐   ┌──────────────────────┐
+│ Mais                      ✕  │   │ (BB) Bruno Brito     │
+│ ▣ Categorias                 │   │ Tema [Sis][Cla][Esc] │
+│ Tema [Sistema][Claro][Escuro]│   │ ⤓ Instalar app       │
+│ ⤓ Instalar app               │   │ ⎋ Sair               │
+│ ⎋ Sair                       │   └──────────────────────┘
+└──────────────────────────────┘
+iPhone, depois de tocar em "Instalar app":
+│ ⤓ Instalar app               │
+│   No iPhone: toque em        │
+│   Compartilhar e depois em   │
+│   "Adicionar à Tela de       │
+│   Início".                   │
+
+Topo de qualquer tela, com versão nova (celular e desktop):
+┌──────────────────────────────────────────────┐
+│ Versão nova do app disponível.   [Atualizar] │
+└──────────────────────────────────────────────┘
+```
+
+**Ajustes mobile**
+
+- `viewport-fit=cover`: o menu inferior e o "+" ficam acima da barra de gestos do iPhone quando o app está instalado.
+- Campos de seleção e texto longo com fonte de 16 px: o iPhone não dá zoom ao tocar.
+- A cor da barra do sistema acompanha o tema escolhido (fundo claro ou escuro).
+- Nome curto "Gestor" na tela inicial do iPhone.
+
+**Deploy (prévia na VPS)**
+
+- A infraestrutura (Dockerfiles, nginx, Compose da VPS, workflows) passa a viver nos branches das fases e vai para o `main` com a revisão. O branch `deploy-fase5` continua sendo o que dispara a publicação.
+- **Testes automáticos** (GitHub Actions) em todo push e PR: backend (`./mvnw verify` contra um PostgreSQL 18 de serviço) e frontend (lint, testes, build).
+- **Publicação** (push em `deploy-fase5`): testes → imagens marcadas com o commit (`sha-xxxxxxx`) → teste de fumaça (sobe banco, backend e web com o Compose da VPS, cria uma conta e confere `/`, o manifesto, a API e os cabeçalhos) → só então a marca `latest` passa para a versão nova.
+- **Voltar versão:** `GESTOR_TAG=sha-xxxxxxx` no `.env` do projeto na VPS e atualizar.
+- **Contêineres:**
+  - nginx sem root (porta 8080), sistema de arquivos só leitura;
+  - backend com sistema de arquivos só leitura e `/tmp` em memória, `healthcheck` em `/actuator/health` (não exposto pelo nginx); o web só sobe com o backend saudável;
+  - todos com `no-new-privileges`, sem capabilities extras e logs limitados a 3 arquivos de 10 MB, para não encher o disco da VPS dividida.
+- **nginx:** `Content-Security-Policy` (só a própria origem), `Strict-Transport-Security`, `Permissions-Policy`, gzip e sem versão no cabeçalho `Server`.
+
+**Fica de fora:** backup (decisão do usuário), domínio próprio, envio de e-mail de "Esqueci a senha" (precisa de um servidor SMTP do usuário).
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1070,3 +1130,12 @@ Decisões da repaginada visual (2026-12-09), propostas pelo implementador com ap
 106. O XLSX é lido com o fastexcel-reader 0.19.0, que é leve e só de leitura, em vez do Apache POI. Só a primeira aba é lida.
 107. Transferência para cartão não entra na importação: pagar a fatura é quitar o lançamento da fatura (RN-96), que já aparece entre as sugestões.
 108. Codificação do CSV: UTF-8 (com ou sem BOM) e, se o arquivo não for UTF-8 válido, ISO-8859-1. O separador é o que mais aparece na primeira linha entre `;`, `,` e tabulação.
+
+Decisões da fase 8 (2026-12-09). A 109 é do usuário; as outras foram propostas pelo implementador com aprovação delegada; revisar no PR:
+
+109. **Do usuário:** sem backup por enquanto; o banco fica só no volume da VPS. Se a VPS ou o volume se perderem, os dados se perdem. O README da prévia traz o comando para uma cópia manual.
+110. "Instalar app" fica no "Mais" e no rodapé do menu lateral, ao lado do tema, e só aparece quando dá para instalar. No iPhone, que não tem o pedido de instalação, o botão mostra o passo a passo.
+111. Versão nova pede um toque em "Atualizar" em vez de recarregar sozinha: um formulário pela metade não se perde. Quem já tinha o app aberto na versão anterior recebe a nova quando fechar e abrir o app.
+112. A cor da barra do sistema passa do verde da marca para o fundo da tela (claro ou escuro, conforme o tema), como no Wise: a barra some na tela em vez de virar uma faixa verde.
+113. A `latest` só anda depois do teste de fumaça: uma imagem que não sobe nunca chega à VPS. Cada imagem também fica marcada com o commit, para voltar versão sem compilar.
+114. O CSP não permite script de fora nem inline (o `tema.js` já é um arquivo). Estilos inline são permitidos, porque os gráficos e as barras usam `style`.
