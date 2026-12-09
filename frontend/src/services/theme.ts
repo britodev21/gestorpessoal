@@ -8,6 +8,8 @@ export type Theme = 'light' | 'dark'
 
 const KEY = 'gestor.tema'
 const QUERY = '(prefers-color-scheme: dark)'
+/** A barra do sistema com o fundo da tela de cada tema (`--color-bg`, decisão 112). */
+const BAR_COLOR: Record<Theme, string> = { light: '#f4f6f3', dark: '#0f1412' }
 
 /** O que `applyTheme` precisa do `matchMedia`. */
 export interface DarkQuery {
@@ -40,7 +42,9 @@ function darkQuery(): DarkQuery | null {
 export function applyTheme(preference: ThemePreference, root: HTMLElement = document.documentElement,
   media: DarkQuery | null = darkQuery()): () => void {
   const apply = () => {
-    root.dataset.theme = resolveTheme(preference, media?.matches ?? false)
+    const theme = resolveTheme(preference, media?.matches ?? false)
+    root.dataset.theme = theme
+    root.ownerDocument.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOR[theme])
   }
   apply()
   if (preference !== 'system' || !media) return () => undefined

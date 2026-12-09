@@ -14,6 +14,8 @@ body,
 
 body {
   margin: 0;
+  /* Com viewport-fit=cover, o iPhone deitado não esconde nada atrás do recorte da câmera. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-family);
@@ -33,8 +35,11 @@ a {
   color: var(--color-primary);
 }
 
+/* Campos com a fonte do texto (16 px): abaixo disso o iPhone dá zoom ao tocar. */
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 

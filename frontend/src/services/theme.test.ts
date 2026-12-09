@@ -55,6 +55,21 @@ describe('theme', () => {
     expect(media.listeners.size).toBe(0)
   })
 
+  it('paints the system bar with the background of the chosen theme', () => {
+    const meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    meta.content = '#f4f6f3'
+    document.head.append(meta)
+    const media = fakeMedia(false)
+
+    applyTheme('system', document.documentElement, media)
+    expect(meta.content).toBe('#f4f6f3')
+    media.change(true)
+    expect(meta.content).toBe('#0f1412')
+
+    meta.remove()
+  })
+
   it('does not follow the device with a fixed preference', () => {
     const media = fakeMedia(false)
     const root = document.documentElement
