@@ -42,7 +42,8 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
     if (tenant && tenantId) {
       finalHeaders.set('X-Tenant-Id', tenantId)
     }
-    if (init.body !== undefined && !finalHeaders.has('Content-Type')) {
+    // No envio de arquivo (FormData) o navegador põe o multipart com a fronteira.
+    if (init.body !== undefined && !(init.body instanceof FormData) && !finalHeaders.has('Content-Type')) {
       finalHeaders.set('Content-Type', 'application/json')
     }
     return fetchImpl(API_PREFIX + path, { ...init, headers: finalHeaders, credentials: 'same-origin' })

@@ -94,6 +94,8 @@ export interface Transaction {
   installmentCount: number | null
   creditCardId: string | null
   invoices: string[]
+  /** Veio de um extrato: valor, data, tipo e contas não mudam (RN-59). */
+  imported?: boolean
 }
 
 /** Quanto de uma quitação foi para um lançamento previsto, com a descrição e a categoria dele. */
@@ -313,6 +315,72 @@ export interface InstallmentPlanInput {
 }
 
 /** Erro da API no formato Problem Details (RFC 9457). */
+/** Quais colunas (a partir de 0) têm a data, a descrição e o valor, ou débito e crédito (§10.9). */
+export interface ColumnMapping {
+  hasHeader: boolean
+  dateColumn: number | null
+  descriptionColumn: number | null
+  amountColumn: number | null
+  debitColumn: number | null
+  creditColumn: number | null
+}
+
+export type ImportBatchStatus = 'PROCESSING' | 'READY' | 'CONFIRMED' | 'CANCELED' | 'FAILED'
+export type ImportRowStatus = 'PENDING' | 'VALID' | 'INVALID' | 'DUPLICATE' | 'IGNORED' | 'IMPORTED'
+export type ImportRowType = 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'SETTLEMENT'
+
+/** Uma linha do extrato na revisão (RN-52 a RN-57). */
+export interface ImportRow {
+  id: string
+  rowNumber: number
+  raw: string[]
+  date: string | null
+  description: string | null
+  amount: string | null
+  direction: 'IN' | 'OUT' | null
+  rowType: ImportRowType | null
+  categoryId: string | null
+  counterpartAccountId: string | null
+  scheduledEntryId: string | null
+  status: ImportRowStatus
+  possibleDuplicate: boolean
+  errors: string[]
+  transactionId: string | null
+}
+
+/** Um extrato enviado; na lista, `sample` e `rows` vêm vazias. */
+export interface ImportBatch {
+  id: string
+  accountId: string
+  accountName: string | null
+  fileName: string
+  fileType: 'CSV' | 'XLSX'
+  status: ImportBatchStatus
+  createdAt: string
+  confirmedAt: string | null
+  totalRows: number
+  validRows: number
+  invalidRows: number
+  duplicateRows: number
+  ignoredRows: number
+  importedRows: number
+  columnCount: number
+  mapping: ColumnMapping
+  sample: string[][]
+  rows: ImportRow[]
+}
+
+/** Ajuste de uma linha: campos ausentes ficam como estão (RN-56). */
+export interface ImportRowInput {
+  rowType?: ImportRowType
+  categoryId?: string | null
+  counterpartAccountId?: string | null
+  scheduledEntryId?: string | null
+  description?: string
+  ignored?: boolean
+  applyToSimilar?: boolean
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly title: string

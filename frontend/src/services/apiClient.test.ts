@@ -43,6 +43,18 @@ describe('apiClient', () => {
     expect(result).toEqual([{ id: '1' }])
   })
 
+  it('lets the browser set the multipart content type of a file upload', async () => {
+    const { client, fetchImpl } = setup()
+    fetchImpl.mockResolvedValue(jsonResponse(201, { id: 'b1' }))
+    const form = new FormData()
+    form.append('accountId', 'a1')
+
+    await client.request('/imports', { method: 'POST', body: form, tenant: true })
+
+    expect(headersOf(fetchImpl, 0).has('Content-Type')).toBe(false)
+    expect(fetchImpl.mock.calls[0][1]?.body).toBe(form)
+  })
+
   it('does not send tenant header when tenant is false', async () => {
     const { client, fetchImpl } = setup()
     fetchImpl.mockResolvedValue(jsonResponse(200, {}))

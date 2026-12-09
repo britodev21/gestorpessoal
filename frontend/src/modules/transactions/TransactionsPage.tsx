@@ -94,7 +94,10 @@ export function TransactionsPage() {
     <div className={ui.page}>
       <header className={ui.headerRow}>
         <h1 className={ui.title}>Movimentações</h1>
-        <Link to="/movimentacoes/nova" className={ui.primary}>Nova movimentação</Link>
+        <div className={ui.actions}>
+          <Link to="/movimentacoes/importar" className={ui.secondary}>Importar extrato</Link>
+          <Link to="/movimentacoes/nova" className={ui.primary}>Nova movimentação</Link>
+        </div>
       </header>
 
       <div className={styles.monthNav}>
