@@ -6,6 +6,8 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { AccountFormPage } from './modules/accounts/AccountFormPage'
 import { AccountsPage } from './modules/accounts/AccountsPage'
 import { CreditCardFormPage } from './modules/cards/CreditCardFormPage'
+import { CreditCardPage } from './modules/cards/CreditCardPage'
+import { InvoicePage } from './modules/cards/InvoicePage'
 import { CategoriesPage } from './modules/categories/CategoriesPage'
 import { CategoryFormPage } from './modules/categories/CategoryFormPage'
 import { InstallmentPlanFormPage } from './modules/schedule/InstallmentPlanFormPage'
@@ -51,7 +53,9 @@ export function AppRoutes() {
           <Route path="contas/nova" element={<AccountFormPage />} />
           <Route path="contas/:id" element={<AccountFormPage />} />
           <Route path="cartoes/novo" element={<CreditCardFormPage />} />
+          <Route path="cartoes/:id" element={<CreditCardPage />} />
           <Route path="cartoes/:id/editar" element={<CreditCardFormPage />} />
+          <Route path="cartoes/:id/faturas/:mes" element={<InvoicePage />} />
           <Route path="categorias" element={<CategoriesPage />} />
           <Route path="categorias/nova" element={<CategoryFormPage />} />
           <Route path="categorias/:id" element={<CategoryFormPage />} />
