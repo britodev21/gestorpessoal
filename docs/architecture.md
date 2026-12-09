@@ -807,37 +807,32 @@ Saldo previsto no fim do dia: R$ 3.240,00
 | Tema | Claro e escuro, com as mesmas variáveis de cor. Por padrão segue o tema do aparelho; a chave "Tema: Sistema · Claro · Escuro" fica no menu e é lembrada no aparelho. O escuro tem superfícies grafite, texto claro e o verde da marca mais aceso. As cores dos gráficos são validadas para daltonismo também no fundo escuro |
 | Navegação no celular | Sai a faixa de abas do topo. Entra um **menu inferior flutuante** com "Início", "Movimentações", o botão **"+"** no centro (nova movimentação), "A pagar" e "Contas". O topo mostra a marca, o espaço e um botão "Mais", que abre Categorias, Tema e Sair |
 | Navegação no desktop | O menu lateral ganha ícones, Categorias e a chave de tema no rodapé |
-| Visão geral | Saldo nas contas em destaque, com os centavos apagados. Ações rápidas em ícones: "Despesa", "Receita", "Transferir" e "Pagar". Receitas e despesas do mês mostram a variação contra o mês anterior ("↑ 8% vs nov"). No gráfico de fluxo, o mês atual fica destacado e os anteriores apagados. Novo bloco "Últimas movimentações" (as 5 mais recentes, com o ícone da categoria e o valor com sinal: receita em verde com "+", despesa com "−", transferência neutra) |
+| Visão geral | **No formato do Wise** (`03-wise-estatisticas-claro-escuro.jpg`, pedido do usuário): título, a data e o botão "+ Nova movimentação", e uma grade de **6 cartões grandes** (3 colunas no desktop, 1 no celular), cada um com uma ideia só e um número grande. (1) **Despesas do mês**, cartão de destaque na cor de acento: rosca por categoria com o total no centro, legenda das 3 maiores e a variação; (2) **Saldo nas contas**: número grande com os centavos apagados, "Previsto em 31/12" e o link "Ver contas"; (3) **Próximos dias**, cartão claro no tema escuro (e escuro no claro): pílulas "7 dias" e "30 dias", a pagar e a receber no período, os atrasados em vermelho e o link para a agenda; (4) **Receitas do mês**: número grande, variação e linha fina dos 6 meses; (5) **Faturas em aberto**, com cara de cartão de crédito: total e "Pagar" na fatura mais próxima; (6) **Fluxo dos últimos 6 meses**: barras de receitas e despesas, o mês atual destacado e o resultado do mês num balão. Saem da visão geral a lista de próximos lançamentos (está na agenda) e a lista de contas (está em Contas) |
 | Seções e filtros | A navegação de "A pagar e receber" e as abas de direção viram **pílulas** |
 | Acabamento | Cartões mais arredondados (16 px) e com mais respiro; títulos de página maiores no celular |
 
-**Esboços** (360 px; no desktop o menu lateral continua e a visão geral fica em 2 colunas)
+**Esboços** (desktop; no celular os 6 cartões ficam um embaixo do outro)
 
 ```
-┌ G  Gestor Pessoal        [⋯ Mais] ┐
-│ Olá, Ana                          │
-│ Saldo nas contas                  │
-│ R$ 5.720,00                       │   centavos apagados
-│ [−]Despesa [+]Receita [⇄]Transf. [✓]Pagar │
-│ ┌ Receitas do mês ┐┌ Despesas do mês ┐ │
-│ │ R$ 5.200,00     ││ R$ 2.980,45     │ │
-│ │ ↑ 8% vs nov     ││ ↓ 12% vs nov    │ │
-│ └─────────────────┘└─────────────────┘ │
-│ ⚠ 2 atrasados · R$ 1.687,40 a pagar   │
-│ Fluxo  ░▒ ░▒ ░▒ ░▒ ░▒ ██  (dez destacado) │
-│ Últimas movimentações       Ver todas │
-│ [🛒] Supermercado   07/12   −R$ 318,20 │
-│ [💼] Salário        05/12  +R$ 5.200,00│
-└───────────────────────────────────┘
-  ╭───────────────────────────────╮
-  │ Início  Movim.  (+)  A pagar  Contas │   menu inferior flutuante
-  ╰───────────────────────────────╯
+┌ G Gestor Pessoal ┐  Visão geral · quarta, 9 de dezembro        [+ Nova movimentação]
+│ (AS) Ana Souza   │  ┌ ▓ Despesas do mês ▓┐ ┌ Saldo nas contas ┐ ┌ Próximos dias  (claro) ┐
+│                  │  │   ◯ R$ 2.980       │ │ R$ 5.720,00      │ │ [7 dias] 30 dias       │
+│ ◉ Visão geral    │  │ ■ Moradia   50%    │ │ Previsto 31/12   │ │ R$ 1.359,90 a pagar    │
+│ ○ Movimentações  │  │ ■ Alimentação 21%  │ │ R$ 5.592,90      │ │ R$ 0,00 a receber      │
+│ ○ A pagar        │  │ ↓ 12% vs nov       │ │ Ver contas →     │ │ ⚠ 2 atrasados  Agenda →│
+│ ○ Contas         │  └────────────────────┘ └──────────────────┘ └────────────────────────┘
+│ ○ Categorias     │  ┌ Receitas do mês ───┐ ┌ ▣ Faturas em aberto┐ ┌ Fluxo 6 meses ─────────┐
+│                  │  │ R$ 5.200,00        │ │ Nubank · vence 10/12│ │        [+R$ 2.219]     │
+│ Tema ◐ Claro/Esc │  │ ↑ 8% vs nov  ╱╲╱   │ │ R$ 1.240,00 [Pagar]│ │ ▂▃ ▂▃ ▂▃ ▂▃ ▂▃ ██      │
+│ Sair             │  └────────────────────┘ └────────────────────┘ └────────────────────────┘
 ```
 
 **Regras de tela**
 
 - **Variação contra o mês anterior:** (atual − anterior) ÷ anterior, arredondada para o inteiro, a partir do fluxo de 6 meses que o dashboard já devolve. Sem valor no mês anterior, não aparece. Para receitas, subir é bom (verde); para despesas, subir é ruim (terracota). O selo tem seta e texto, nunca só cor.
-- **"+" no centro:** abre a nova movimentação (despesa). "Pagar" leva a "A pagar".
+- **"+" no centro** (celular) e **"+ Nova movimentação"** (desktop): abrem a nova movimentação (despesa).
+- **Rosca por categoria:** as 3 maiores com a cor da categoria, e o resto como "Outras", em cinza; a porcentagem é sobre o total de despesas do mês.
+- **Faturas em aberto:** mostra a fatura em aberto de vencimento mais próximo (o "Pagar" leva à quitação dela) e o total de todas.
 - **Menu "Mais":**
   - fecha com Esc e com toque fora;
   - o foco vai para o primeiro item ao abrir e volta para o botão ao fechar.
@@ -985,3 +980,6 @@ Decisões da repaginada visual (2026-12-09), propostas pelo implementador com ap
 93. A variação dos cartões compara com o mês anterior inteiro, mesmo no começo do mês. Comparar com o mesmo pedaço do mês anterior fica para depois.
 94. Despesa subindo aparece em terracota e receita subindo em verde; o selo sempre tem seta e texto, nunca só a cor.
 95. O mês atual em destaque no fluxo usa as mesmas duas cores, e os meses anteriores ficam com 40% de opacidade: a leitura do mês continua igual, só a atenção muda.
+96. A visão geral segue a disposição do Wise, pedido do usuário: 6 cartões grandes, cada um com uma ideia, em vez de muitos blocos pequenos. As listas de próximos lançamentos e de contas saem dela, porque já estão na agenda e em Contas.
+97. O cartão de destaque usa uma cor de acento própria (amarelo-limão `#e3f264`, com texto escuro), e não o verde da marca: o verde continua nos botões e links, e o destaque aparece só uma vez por tela.
+98. No desktop, o nome do usuário e o "Sair" vão para o menu lateral, como no Wise; a barra do topo sai.
