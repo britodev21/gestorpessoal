@@ -843,6 +843,83 @@ Saldo previsto no fim do dia: R$ 3.240,00
 
 **Fica para depois:** orçamento mensal ("falta gastar") e seletor de período no dashboard; o "+" com escolha de tipo.
 
+### 10.9 Fase 7 — Importação de extrato (alinhada em 2026-12-09, aprovação delegada pelo usuário; revisar no PR)
+
+**O que entra:** o extrato do banco em CSV ou XLSX vira movimentações em 3 passos: arquivo, colunas e revisão. Na revisão, cada linha pode virar receita, despesa, transferência entre contas próprias ou a quitação de um lançamento previsto (RN-50 a RN-59).
+
+**Telas**
+
+| Tela | Rota | Conteúdo |
+|---|---|---|
+| Importar extrato (passo 1) | `/movimentacoes/importar` | A conta do extrato (só `BANK`, `WALLET` e `CASH` ativas) e o arquivo (CSV ou XLSX, até 5 MB). Link para "Importações anteriores" |
+| Colunas (passo 2) | `/movimentacoes/importar/:id/colunas` | Prévia das 5 primeiras linhas em tabela (rola para o lado no celular). A caixa "A primeira linha é o cabeçalho" e as escolhas de Data, Descrição e Valor ("uma coluna com sinal" ou "débito e crédito separados"), já preenchidas pela sugestão |
+| Revisão (passo 3) | `/movimentacoes/importar/:id` | O resumo em pílulas ("38 para importar · 3 ignoradas · 2 já importadas · 1 com erro"), que também filtra a lista. Cada linha mostra data, descrição, valor com sinal, o tipo e o que o tipo pede (categoria, a outra conta ou o lançamento previsto), "Ignorar" e os avisos ("Possível duplicata", "Já importada", os erros). A barra fixa embaixo tem "Importar 38 movimentações". Depois de confirmada, a tela vira o recibo, só de leitura |
+| Importações anteriores | `/movimentacoes/importacoes` | Os lotes, dos mais novos aos mais antigos: arquivo, conta, data, situação e contagens. Os em revisão continuam de onde pararam |
+
+A entrada é o botão "Importar extrato" em Movimentações. O passo a passo ("1 Arquivo · 2 Colunas · 3 Revisão") aparece no topo das três telas.
+
+**Esboços** (celular; no desktop a revisão vira tabela com as mesmas colunas)
+
+```
+┌ Importar extrato ────────────┐  ┌ Revisão ─────────────────────┐
+│ ① Arquivo ─ ② Colunas ─ ③ Rev│  │ ①─②─③ Revisão                │
+│ Conta  [Banco do Brasil   ▾] │  │ (38 para importar)(3 ignor.) │
+│ Arquivo [Escolher arquivo]   │  │ (2 já importadas)(1 com erro)│
+│  CSV ou XLSX, até 5 MB       │  │ ┌──────────────────────────┐ │
+│ [Enviar]                     │  │ │ 08/12 Mercado Extra −R$ 312,45│
+│ Importações anteriores →     │  │ │ [Despesa ▾] [Alimentação ▾]  │
+└──────────────────────────────┘  │ │                 ☐ Ignorar │ │
+┌ Colunas ─────────────────────┐  │ ├──────────────────────────┤ │
+│ ☑ A primeira linha é o cabeç.│  │ │ 05/12 Salário  +R$ 5.200,00 │
+│ │Data │Histórico│Valor │…    │  │ │ [Quitação ▾] [Salário 05/12▾]│
+│ │08/12│Mercado  │-312,4│     │  │ ├──────────────────────────┤ │
+│ Data       [Data       ▾]    │  │ │ ⚠ Possível duplicata  Ignorada│
+│ Descrição  [Histórico  ▾]    │  │ └──────────────────────────┘ │
+│ Valor (•) uma coluna com sinal│  │ [ Importar 38 movimentações ]│
+│       ( ) débito e crédito   │  └──────────────────────────────┘
+│ [Valor ▾]       [Continuar]  │
+└──────────────────────────────┘
+```
+
+**Endpoints** (todos com `X-Tenant-Id`)
+
+| Método e rota | O que faz |
+|---|---|
+| `GET /api/v1/imports` | Lotes, dos mais novos aos mais antigos (sem as linhas) |
+| `POST /api/v1/imports` (multipart: `file`, `accountId`) | Lê o arquivo e cria o lote `PROCESSING` com as colunas, a prévia e a sugestão de mapeamento → 201. 413 acima de 5 MB; 422 formato desconhecido, mais de 5.000 linhas, arquivo vazio ou conta inválida; 409 com o mesmo arquivo para a mesma conta (RN-53) |
+| `GET /api/v1/imports/{id}` | O lote com a prévia ou, depois do mapeamento, com as linhas |
+| `PUT /api/v1/imports/{id}/mapping` | `{ hasHeader, dateColumn, descriptionColumn, amountColumn \| debitColumn + creditColumn }`: interpreta as linhas, valida, marca repetidas e possíveis duplicatas e sugere tipo, categoria e quitação → `READY`. Pode ser refeito enquanto o lote está `READY`; as linhas são refeitas |
+| `PATCH /api/v1/imports/{id}/rows/{rowId}` | `{ rowType, categoryId, counterpartAccountId, scheduledEntryId, description, ignored, applyToSimilar }`. Com `applyToSimilar`, o tipo e a categoria valem para as linhas válidas de mesma descrição normalizada e mesma direção |
+| `POST /api/v1/imports/{id}/confirm` | Cria tudo numa transação (RN-57) → `CONFIRMED`. 422 lista as linhas incompletas ou recusadas, e nada é gravado |
+| `POST /api/v1/imports/{id}/cancel` | `PROCESSING` ou `READY` → `CANCELED` |
+
+**Regras de tela e de negócio desta fase**
+- **Datas aceitas:** `dd/MM/aaaa`, `dd/MM/aa`, `aaaa-MM-dd`, `dd-MM-aaaa` e a data de célula do XLSX.
+- **Valores aceitos:**
+  - `1.234,56`, `-1.234,56`, `1234.56`, `R$ 1.234,56` e `(1.234,56)`, que é negativo;
+  - com `.` e `,` juntos, o último separador é o decimal;
+  - só com `.`, ele é decimal, a não ser que venham exatamente 3 dígitos depois dele (`1.234` = mil duzentos e trinta e quatro).
+- **Colunas de débito e crédito:** a que estiver preenchida dá a direção, e o sinal é ignorado.
+- **Sugestão de mapeamento:** pelo nome da coluna, sem acento e em minúsculas.
+  - data: `data`, `date`, `dt`;
+  - descrição: `descricao`, `historico`, `lancamento`, `detalhes`, `memo`, `estabelecimento`;
+  - valor: `valor`, `amount`, `quantia`;
+  - débito: `debito`, `saida`;
+  - crédito: `credito`, `entrada`.
+- **Tipo sugerido:**
+  - a direção dá o tipo: `OUT` é despesa e `IN` é receita;
+  - **quitação** quando existe **um único** lançamento previsto aberto da mesma direção, com restante igual ao valor e vencimento até 7 dias antes ou depois da data da linha;
+  - cada lançamento é sugerido a uma linha só, na ordem do arquivo.
+- **Categoria sugerida:**
+  - a da movimentação mais recente do mesmo tipo com a mesma descrição normalizada;
+  - sem histórico, "Outras despesas" ou "Outras receitas", se ainda estiverem ativas;
+  - se não estiverem, a linha pede a categoria.
+- **Possível duplicata (RN-55):** a linha entra **ignorada**, com o aviso, e pode ser reativada.
+- **Já importada (RN-54):** fica `DUPLICATE`, sem opção de importar.
+- **Transferência:** a outra conta não pode ser a do extrato nem um cartão; o pagamento da fatura é a quitação do lançamento da fatura.
+- **Quitação:** principal = menor valor entre a linha e o restante, e o que exceder vira juros (RN-52a). Só aceita lançamentos `PENDING`/`PARTIALLY_PAID` da mesma direção.
+- **Movimentação importada (RN-59):** valor, data, tipo e contas ficam travados na edição, com o aviso "Veio de um extrato: valor, data, tipo e conta não mudam". A API recusa a troca com 422.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -985,3 +1062,11 @@ Decisões da repaginada visual (2026-12-09), propostas pelo implementador com ap
 98. No desktop, o nome do usuário e o "Sair" vão para o menu lateral, como no Wise; a barra do topo sai.
 99. Com a disposição do Wise, saem da visão geral as ações rápidas em ícones e as "Últimas movimentações" que o plano anterior previa: ficam um botão "Nova movimentação" no topo (no celular, o "+" do menu) e os 6 cartões. As movimentações recentes continuam a um toque, em Movimentações.
 100. O "Saldo nas contas" vem primeiro (também no celular), e o cartão de destaque em limão é o segundo: o saldo é o número que a pessoa procura ao abrir o app.
+101. A importação fica dentro de Movimentações (botão "Importar extrato" e rotas `/movimentacoes/importar…`), sem item novo no menu: o menu inferior do celular já tem quatro destinos.
+102. As linhas lidas ficam `PENDING` até o mapeamento (situação nova em `import_rows`), e o mapeamento pode ser refeito enquanto o lote está em revisão: errar a coluna não obriga a enviar o arquivo de novo.
+103. A possível duplicata entra ignorada (RN-55: "a sugestão padrão é ignorá-las"). A coluna `possible_duplicate` guarda o aviso mesmo depois que o usuário reativa a linha.
+104. A quitação só é sugerida quando há um único lançamento candidato. Com dois ou mais, a linha fica como receita ou despesa e o usuário escolhe, para não quitar o lançamento errado sem perceber.
+105. A categoria sugerida vem do histórico (mesma descrição normalizada) e, sem histórico, de "Outras despesas" ou "Outras receitas": a revisão de um extrato de 200 linhas não pode exigir 200 escolhas.
+106. O XLSX é lido com o fastexcel-reader 0.19.0, que é leve e só de leitura, em vez do Apache POI. Só a primeira aba é lida.
+107. Transferência para cartão não entra na importação: pagar a fatura é quitar o lançamento da fatura (RN-96), que já aparece entre as sugestões.
+108. Codificação do CSV: UTF-8 (com ou sem BOM) e, se o arquivo não for UTF-8 válido, ISO-8859-1. O separador é o que mais aparece na primeira linha entre `;`, `,` e tabulação.

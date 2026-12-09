@@ -553,7 +553,7 @@ UQ `(tenant_id, id)` · UQ `(installment_plan_id, number)`.
 | file_type | VARCHAR(30) | não | `CSV`, `XLSX` |
 | file_sha256 | CHAR(64) | não | |
 | status | VARCHAR(30) | não | `PROCESSING`, `READY`, `CONFIRMED`, `CANCELED`, `FAILED` |
-| column_mapping | JSONB | sim | mapeamento de colunas usado |
+| column_mapping | JSONB | sim | os cabeçalhos lidos (`headers`) e o mapeamento usado (`hasHeader`, `dateColumn`, `descriptionColumn`, `amountColumn`, `debitColumn`, `creditColumn`) |
 | total_rows | INTEGER | não | padrão `0` |
 | valid_rows | INTEGER | não | padrão `0` |
 | invalid_rows | INTEGER | não | padrão `0` |
@@ -573,7 +573,7 @@ UQ `(tenant_id, id)` · UQ parcial `(tenant_id, financial_account_id, file_sha25
 | tenant_id | UUID | não | |
 | import_batch_id | UUID | não | FK composta `import_batches` |
 | row_number | INTEGER | não | linha no arquivo |
-| raw_data | JSONB | não | conteúdo original da linha |
+| raw_data | JSONB | não | conteúdo original da linha, uma lista com o texto de cada célula |
 | transaction_date | DATE | sim | valor interpretado |
 | description | VARCHAR(255) | sim | valor interpretado |
 | amount | NUMERIC(15,2) | sim | valor interpretado, sempre positivo |
@@ -583,7 +583,8 @@ UQ `(tenant_id, id)` · UQ parcial `(tenant_id, financial_account_id, file_sha25
 | counterpart_account_id | UUID | sim | FK composta `financial_accounts`; para `TRANSFER`: a outra conta própria |
 | scheduled_entry_id | UUID | sim | FK composta `scheduled_entries`; para `SETTLEMENT`: o lançamento previsto quitado (mesma direção) |
 | fingerprint | CHAR(64) | sim | |
-| status | VARCHAR(30) | não | `VALID`, `INVALID`, `DUPLICATE`, `IGNORED`, `IMPORTED` |
+| status | VARCHAR(30) | não | `PENDING` (lida, à espera do mapeamento), `VALID`, `INVALID`, `DUPLICATE`, `IGNORED`, `IMPORTED` |
+| possible_duplicate | BOOLEAN | não | padrão `false`; coincide em data e valor com uma movimentação da mesma conta ([RN-55](business-rules.md#importação-fase-7)) |
 | errors | JSONB | sim | lista de mensagens de validação |
 | transaction_id | UUID | sim | FK composta `transactions`; UQ; preenchida ao confirmar |
 | created_at, updated_at | TIMESTAMPTZ | não | |
