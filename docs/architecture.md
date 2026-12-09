@@ -263,7 +263,7 @@ Cada fase é uma **fatia vertical** (banco + backend + frontend + testes) e segu
 | 3 — Lançamentos previstos | A pagar e a receber: cadastro, quitação (parcial, juros, desconto, vários lançamentos), atraso, sugestão de quitação (RN-19) | `scheduled_entries`, `payment_allocations` |
 | 4 — Recorrências e parcelamentos | Regras (inclusive salário), job de geração, parcelamento em boleto/carnê | `recurrence_rules`, `installment_plans`, `installments` |
 | 5 — Cartão de crédito (básico) | Cartão, compras à vista e parceladas, faturas, pagamento da fatura | `credit_cards`, `invoices`, `invoice_items` |
-| 6 — Dashboard e agenda | Visão geral, calendário financeiro e saldo projetado | — |
+| 6 — Dashboard e agenda | Visão geral, calendário financeiro e saldo projetado (§10.7) | — |
 | 7 — Importação | Upload, mapeamento, prévia, deduplicação, quitação e transferência pela revisão, confirmação | `import_batches`, `import_rows` |
 | 8 — PWA e deploy | Instalação, ajustes mobile, Docker, VPS, backups | — |
 | Pós-MVP | Cartão avançado, empréstimos, compartilhamento, notificações, planos | `loan_contracts`, `plans`, `subscriptions`, `notifications` |
@@ -690,6 +690,112 @@ Arquivar e reativar usam os endpoints da conta (`/api/v1/accounts/{accountId}/ar
 
 **Fica para outras fases:** total das faturas em aberto no dashboard e a fatura na agenda (fase 6); importação de extrato do cartão (RN-51, fora do MVP); rotativo, juros, estorno, cashback, saque, cartão adicional e virada de fatura antecipada (pós-MVP).
 
+### 10.7 Fase 6 — Dashboard e agenda (alinhada em 2026-12-09, aprovação delegada pelo usuário; revisar no PR)
+
+**Banco:** nenhuma tabela nova. Tudo é calculado a partir de contas, movimentações, lançamentos previstos e faturas (docs/database.md §6).
+
+**Telas**
+
+| Rota | Conteúdo |
+|---|---|
+| `/` (Visão geral) | O dashboard (RN-40). Detalhes abaixo da tabela |
+| `/previstos/agenda` | A agenda (RN-41), como quarta aba de "A pagar e receber" ("Lançamentos · Recorrências · Parcelamentos · Agenda"). Detalhes abaixo da tabela |
+
+A **visão geral** mostra, de cima para baixo:
+- "Olá, {nome}", o mês atual e os atalhos "Nova despesa", "Nova receita" e "Transferir";
+- quatro cartões: "Saldo nas contas", "Faturas em aberto", "Receitas do mês" e "Despesas do mês";
+- a faixa de atrasados, só quando há algum: "3 atrasados · R$ 450,00 a pagar · R$ 200,00 a receber", com link para a lista;
+- o bloco "Próximos dias", com a pagar e a receber em 7 e em 30 dias, e "Saldo previsto em 31/12";
+- "Fluxo dos últimos 6 meses": barras de receitas e despesas por mês;
+- "Despesas do mês por categoria": barras horizontais, as 6 maiores e "Outras";
+- "Próximos lançamentos": os 5 em aberto de vencimento mais próximo, com link para a agenda;
+- as contas ativas, como hoje.
+
+A **agenda** tem:
+- o mês com setas "‹ ›" e um calendário de 7 colunas;
+- em cada dia, marcas de a pagar, a receber e atrasado; no desktop, até 2 lançamentos com valor, e "+N";
+- abaixo, o dia escolhido: "Saldo previsto no fim do dia" (de hoje em diante) e os lançamentos do dia, cada um com "Pagar" ou "Receber" se está em aberto e link para o lançamento ou a fatura;
+- o dia aberto ao entrar: hoje, se é o mês atual; senão, o primeiro dia com lançamento.
+
+**Esboços** (360 px; no desktop, os cartões ficam em 4 colunas, os blocos em 2 colunas e o calendário mostra os lançamentos dentro dos dias)
+
+```
+Olá, Ana                      dezembro de 2026
+[Nova despesa] [Nova receita] [Transferir]
+┌───────────────┐ ┌───────────────┐
+│ Saldo nas     │ │ Faturas em    │
+│ contas        │ │ aberto        │
+│ R$ 3.240,00   │ │ R$ 1.240,00   │
+└───────────────┘ └───────────────┘
+┌───────────────┐ ┌───────────────┐
+│ Receitas mês  │ │ Despesas mês  │
+│ R$ 5.200,00   │ │ R$ 2.980,45   │
+└───────────────┘ └───────────────┘
+⚠ 2 atrasados · R$ 450,00 a pagar
+Próximos dias          7 dias     30 dias
+ A pagar           R$ 620,00  R$ 2.310,00
+ A receber             —      R$ 5.200,00
+ Saldo previsto em 31/12      R$ 6.130,00
+Fluxo dos últimos 6 meses
+ ▇▅  ▇▆  ▆▇  ▇▅  ▇▆  ▇▃
+ jul ago set out nov dez   ■ receitas ■ despesas
+Despesas do mês por categoria
+ Moradia      ███████████  R$ 1.500,00
+ Alimentação  █████        R$   640,30
+
+Agenda        ‹ dezembro de 2026 ›
+ D  S  T  Q  Q  S  S
+       1  2  3  4  5
+ 6  7  8 [9]10 11 12      • a pagar  • a receber
+         •  ••
+Quarta, 9 de dezembro
+Saldo previsto no fim do dia: R$ 3.240,00
+ Internet           R$ 119,90   [Pagar]
+ Fatura Nubank      R$ 1.240,00 [Pagar]
+```
+
+**Cálculos**
+
+- **Cartões (RN-40):**
+  - o saldo nas contas soma as contas ativas que não são cartão (§12 item 26);
+  - as faturas em aberto somam o restante dos lançamentos de fatura em aberto, inclusive os atrasados;
+  - receitas e despesas do mês são os totais de Movimentações para o mês atual: a quitação conta, a transferência e o pagamento de fatura não contam, e a compra no cartão é despesa no mês da compra.
+- **Atrasados:** lançamentos em aberto vencidos antes de hoje, com quantidade e restante, separados em a pagar e a receber.
+- **Próximos dias:** restante dos lançamentos em aberto que vencem de hoje até hoje + 7, e de hoje até hoje + 30. Os atrasados ficam de fora, porque já aparecem na faixa.
+- **Saldo previsto (RN-42):** saldo nas contas + Σ restante a receber em aberto com vencimento ≤ D − Σ restante a pagar em aberto com vencimento ≤ D. Os atrasados entram; as faturas entram como a pagar. No dashboard, D é o último dia do mês; na agenda, cada dia de hoje em diante.
+- **Despesas por categoria (RN-17):**
+  - despesas do mês, não canceladas;
+  - a quitação entra repartida pelas categorias dos lançamentos que quitou, com o valor em dinheiro (valor + juros − desconto);
+  - a compra no cartão entra pela categoria dela;
+  - em ordem decrescente.
+- **Fluxo:** receitas e despesas de cada um dos últimos 6 meses, incluindo o atual, do mais antigo ao mais novo.
+- **Próximos lançamentos:** os 5 lançamentos em aberto, a pagar e a receber, com o vencimento mais próximo, atrasados primeiro.
+- **"Hoje"** é o do fuso do espaço (RN-80).
+
+**Endpoints** (todos exigem `X-Tenant-Id`)
+
+| Método e rota | Função |
+|---|---|
+| `GET /api/v1/dashboard` | Os números da visão geral do mês atual |
+| `GET /api/v1/agenda?month=aaaa-mm` | Os lançamentos do mês (sem os cancelados), por vencimento, e o saldo previsto de cada dia de hoje em diante dentro do mês. Sem `month`, é o mês atual |
+
+**Respostas:**
+- **Dashboard:**
+  - `month`, `today`, `balance`, `openInvoices`, `income` e `expense`;
+  - `overdue` (`payable` e `receivable`, cada um com `count` e `amount`);
+  - `next7` e `next30` (`payable` e `receivable`);
+  - `projectedDate` e `projectedBalance`;
+  - `expensesByCategory` (`categoryId` e `amount`);
+  - `monthlyFlow` (`month`, `income` e `expense`);
+  - `upcoming` (lançamentos, como em `/scheduled-entries`).
+- **Agenda:** `month`, `today`, `entries` (lançamentos) e `projection` (`date` e `balance`).
+
+**Erros:** `month` inválido dá 400 no campo `month` ("Use o formato aaaa-mm.").
+
+**Auditoria:** nada é gravado, então não há auditoria.
+
+**Fica para outras fases:** escolher o mês do dashboard; gráfico de saldo previsto em linha; despesas do cartão por fatura (pós-MVP).
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -808,3 +914,14 @@ Decisões do alinhamento da fase 5 (2026-12-08), propostas pelo implementador e 
 80. Mudar os dias de fechamento e vencimento vale só para as faturas criadas depois. As que já existem mantêm as datas, para nenhuma compra mudar de fatura sozinha.
 81. Situação da fatura na tela: "Aberta" até o fechamento; depois, "Fechada", "Parcial" ou "Paga"; "Atrasada" quando venceu com restante.
 82. A fatura no "A pagar" se chama "Fatura {cartão} — {mês}/{ano}".
+
+Decisões do alinhamento da fase 6 (2026-12-09), propostas pelo implementador com aprovação delegada pelo usuário ("pode seguir com todas as fases e fazer o que você acha recomendado"); revisar no PR:
+
+83. A agenda é a quarta aba de "A pagar e receber", e não um item novo no menu: ela mostra os mesmos lançamentos por data, e o menu do celular já tem cinco itens.
+84. O dashboard é sempre do mês atual. Escolher outro mês fica para depois; Movimentações já navega por mês.
+85. "Próximos 7 e 30 dias" vão de hoje até hoje + 7 e + 30, sem os atrasados, que têm a faixa própria. Assim nenhum valor aparece duas vezes.
+86. O saldo previsto do dashboard é o do último dia do mês atual; a agenda mostra o de cada dia, de hoje em diante. Dias passados não têm saldo previsto.
+87. Despesas por categoria: as 6 maiores e "Outras". A quitação é repartida pelas categorias dos lançamentos (RN-17), e o pagamento de fatura não conta, porque as compras já contaram.
+88. Os gráficos são SVG feitos à mão, sem biblioteca: são poucos (barras do fluxo e barras por categoria), e o app evita bibliotecas de componentes (§8). Cada gráfico tem uma tabela acessível com os mesmos números.
+89. No celular, a agenda mostra o calendário com marcas e, abaixo, a lista do dia escolhido. No desktop, os lançamentos aparecem dentro dos dias.
+90. "Próximos lançamentos" traz a pagar e a receber juntos, atrasados primeiro, até 5.
