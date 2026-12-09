@@ -88,7 +88,7 @@ class CardPurchaseTest extends IntegrationTest {
     }
 
     private static String fieldError(MvcTestResult result, String field) {
-        return json(result, "$.errors." + field);
+        return json(result, "$.errors['" + field + "']");
     }
 
     @Test

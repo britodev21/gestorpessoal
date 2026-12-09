@@ -3,6 +3,7 @@ package tech.brunobrito.gestorpessoal.schedule.application;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryDirection;
+import tech.brunobrito.gestorpessoal.schedule.domain.EntrySourceType;
 import tech.brunobrito.gestorpessoal.schedule.domain.PaymentAllocation;
 import tech.brunobrito.gestorpessoal.schedule.domain.ScheduledEntry;
 import tech.brunobrito.gestorpessoal.schedule.infrastructure.PaymentAllocationRepository;
@@ -32,13 +34,16 @@ public class SettlementService {
     private final PaymentAllocationRepository allocations;
     private final EntryBalances balances;
     private final TransactionService transactionService;
+    private final CardInvoices cardInvoices;
 
     public SettlementService(ScheduledEntryRepository entries, PaymentAllocationRepository allocations,
-                             EntryBalances balances, TransactionService transactionService) {
+                             EntryBalances balances, TransactionService transactionService,
+                             CardInvoices cardInvoices) {
         this.entries = entries;
         this.allocations = allocations;
         this.balances = balances;
         this.transactionService = transactionService;
+        this.cardInvoices = cardInvoices;
     }
 
     /**
@@ -69,13 +74,22 @@ public class SettlementService {
             audit.add(values);
         }
         UUID transactionId = transactionService.createSettlement(userId, new SettlementTransaction(
-                direction == EntryDirection.IN, command.accountId(), total, command.date(), command.description(),
-                command.paymentMethod(), command.notes(), audit));
+                direction == EntryDirection.IN, command.accountId(), cardAccountOf(locked.values()), total,
+                command.date(), command.description(), command.paymentMethod(), command.notes(), audit));
         allocations.saveAllAndFlush(requested.stream().map(allocation -> PaymentAllocation.create(tenantId,
                 transactionId, allocation.scheduledEntryId(), scaled(allocation.amount()),
                 orZero(allocation.interestAmount()), orZero(allocation.discountAmount()))).toList());
         balances.recalculate(locked.values());
         return transactionService.getTransaction(transactionId);
+    }
+
+    /** A conta do cartão, quando a quitação é de uma fatura (RN-96); nula nas outras. */
+    private UUID cardAccountOf(Collection<ScheduledEntry> lockedEntries) {
+        return lockedEntries.stream()
+                .filter(entry -> entry.getSourceType() == EntrySourceType.INVOICE)
+                .findFirst()
+                .map(entry -> cardInvoices.cardsOf(List.of(entry.getInvoiceId())).get(entry.getInvoiceId()).accountId())
+                .orElse(null);
     }
 
     /**
@@ -111,11 +125,28 @@ public class SettlementService {
             if (orZero(allocation.discountAmount()).compareTo(scaled(allocation.amount())) >= 0) {
                 errors.put(field + "discountAmount", "O desconto deve ser menor que o valor quitado.");
             }
+            if (entry != null && entry.getSourceType() == EntrySourceType.INVOICE) {
+                checkInvoice(allocation, field, requested.size(), errors);
+            }
         }
         if (!errors.isEmpty()) {
             throw ScheduleException.invalid(errors);
         }
         return direction;
+    }
+
+    /** A fatura é paga sozinha, sem juros nem desconto (decisão 78); juros e multa do banco são uma despesa. */
+    private static void checkInvoice(SettlementCommand.Allocation allocation, String field, int allocationCount,
+                                     Map<String, String> errors) {
+        if (allocationCount > 1) {
+            errors.put(field + "scheduledEntryId", "A fatura é paga sozinha, sem outros lançamentos.");
+        }
+        if (orZero(allocation.interestAmount()).signum() > 0) {
+            errors.put(field + "interestAmount", "A fatura não tem juros aqui. Lance juros e multa como uma despesa.");
+        }
+        if (orZero(allocation.discountAmount()).signum() > 0) {
+            errors.put(field + "discountAmount", "A fatura não tem desconto.");
+        }
     }
 
     private static BigDecimal scaled(BigDecimal value) {

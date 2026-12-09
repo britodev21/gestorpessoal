@@ -22,6 +22,12 @@ public class ScheduleException extends ApiException {
                 "Um lançamento quitado não pode ser alterado. Cancele a quitação antes.", Map.of());
     }
 
+    /** O lançamento da fatura acompanha as compras do cartão (RN-94, decisão 77). */
+    static ScheduleException invoiceEntry() {
+        return new ScheduleException(HttpStatus.CONFLICT, "Lançamento de fatura",
+                "O lançamento da fatura acompanha as compras do cartão e não é editado nem cancelado à mão.", Map.of());
+    }
+
     static ScheduleException canceled() {
         return new ScheduleException(HttpStatus.CONFLICT, "Lançamento cancelado",
                 "Um lançamento cancelado não pode ser alterado.", Map.of());

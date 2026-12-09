@@ -34,7 +34,7 @@ public interface CardPurchases {
      * parcelas é cancelado e os totais são recalculados (RN-98). Recusa com 409 se uma fatura ficaria abaixo do que
      * já foi pago nela (RN-97). Não faz nada se a movimentação não é uma compra no cartão.
      */
-    void purchaseCanceled(UUID transactionId, String reason);
+    void purchaseCanceled(UUID userId, UUID transactionId, String reason);
 
     /** As compras entre as movimentações pedidas; quem não é compra no cartão fica de fora do mapa. */
     Map<UUID, PurchaseInfo> purchasesOf(Collection<UUID> transactionIds);

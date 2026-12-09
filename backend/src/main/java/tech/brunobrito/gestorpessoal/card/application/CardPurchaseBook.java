@@ -95,11 +95,31 @@ class CardPurchaseBook implements CardPurchases {
         return new PurchaseInfo(card.getId(), purchase.installmentCount(), months);
     }
 
-    /** Implementado com o cancelamento da compra (RN-97, RN-98). */
+    /**
+     * Os itens da compra cancelada deixam de contar: os totais são recalculados e nenhum fica abaixo do já pago na
+     * fatura (RN-97); o plano de parcelas é cancelado com "Compra cancelada: {motivo}" (RN-98).
+     */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void purchaseCanceled(UUID transactionId, String reason) {
-        // sem itens, não é compra no cartão
+    public void purchaseCanceled(UUID userId, UUID transactionId, String reason) {
+        List<InvoiceItem> found = items.findByTransactionIdIn(List.of(transactionId));
+        if (found.isEmpty()) {
+            return;
+        }
+        List<UUID> invoiceIds = found.stream().map(InvoiceItem::getInvoiceId).distinct().toList();
+        UUID cardId = invoices.findAllById(invoiceIds).getFirst().getCreditCardId();
+        CreditCard card = cards.findByIdForUpdate(cardId)
+                .orElseThrow(() -> new IllegalStateException("Fatura sem cartão: " + cardId));
+        Map<Invoice, BigDecimal> totals = totals(invoices.findAllByIdInForUpdate(invoiceIds));
+        Map<UUID, InvoiceEntries.InvoicePayment> payments = entries.paymentsOf(invoiceIds);
+        totals.forEach((invoice, total) -> {
+            InvoiceEntries.InvoicePayment payment = payments.get(invoice.getId());
+            if (payment != null && total.compareTo(payment.paid()) < 0) {
+                throw CardException.belowPaid(InvoiceMonths.label(invoice.getMonth()));
+            }
+        });
+        installments.cancelCardPlan(transactionId, "Compra cancelada: " + reason);
+        follow(userId, card, totals);
     }
 
     @Override

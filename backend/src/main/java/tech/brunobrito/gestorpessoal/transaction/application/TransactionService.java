@@ -154,17 +154,25 @@ public class TransactionService {
     /**
      * Cria a movimentação de uma quitação (RN-15), pedida pelo módulo de lançamentos previstos na mesma
      * transação de banco em que ele grava as alocações: recebimento vira receita, pagamento vira despesa,
-     * sem categoria. A conta é travada e precisa estar ativa; a data nunca fica no futuro. A auditoria da
+     * sem categoria, e o pagamento da fatura vira transferência para a conta do cartão (RN-96). As contas são
+     * travadas e precisam estar ativas; a que paga ou recebe não é cartão; a data nunca fica no futuro. A auditoria da
      * criação leva as alocações (RN-70). Devolve o id da movimentação.
      */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public UUID createSettlement(UUID userId, SettlementTransaction command) {
         UUID tenantId = TenantContextHolder.require();
         Map<String, String> errors = new LinkedHashMap<>();
+        Map<UUID, Optional<AccountSummary>> accounts =
+                lockAccounts(Stream.of(command.accountId(), command.destinationAccountId()));
         if (command.accountId() == null) {
             errors.put("accountId", "Escolha a conta.");
+        } else if (isCard(accounts.get(command.accountId()))) {
+            errors.put("accountId", "Escolha uma conta que não seja cartão.");
         } else {
-            checkAccount("accountId", accountService.lockForMovement(command.accountId()), errors);
+            checkAccount("accountId", accounts.get(command.accountId()), errors);
+        }
+        if (command.destinationAccountId() != null) {
+            checkAccount("destinationAccountId", accounts.get(command.destinationAccountId()), errors);
         }
         LocalDate today = tenantService.today(tenantId);
         LocalDate date = command.date() == null ? today : command.date();
@@ -175,9 +183,11 @@ public class TransactionService {
         if (!errors.isEmpty()) {
             throw TransactionException.invalid(errors);
         }
-        FinancialTransaction transaction = FinancialTransaction.create(tenantId, userId,
-                command.receipt() ? TransactionType.INCOME : TransactionType.EXPENSE, command.accountId(), null, null,
-                scaled(command.amount()), date, command.description(), paymentMethod, command.notes());
+        TransactionType type = command.destinationAccountId() != null ? TransactionType.TRANSFER
+                : command.receipt() ? TransactionType.INCOME : TransactionType.EXPENSE;
+        FinancialTransaction transaction = FinancialTransaction.create(tenantId, userId, type, command.accountId(),
+                command.destinationAccountId(), null, scaled(command.amount()), date, command.description(),
+                paymentMethod, command.notes());
         saveNow(transaction);
         Map<String, Object> after = snapshot(transaction);
         after.put("allocations", command.allocations());
@@ -283,7 +293,7 @@ public class TransactionService {
         // grava antes de recalcular os lançamentos e as faturas, para a movimentação já aparecer cancelada
         repository.flush();
         settlements.settlementCanceled(id);
-        cardPurchases.purchaseCanceled(id, reason);
+        cardPurchases.purchaseCanceled(userId, id, reason);
         auditLog.record(ENTITY_TYPE, id, "CANCEL", Map.of("status", "POSTED"),
                 Map.of("status", "CANCELED", "cancelReason", reason));
         return response(transaction);
@@ -432,6 +442,9 @@ public class TransactionService {
         }
         if (scaled(command.amount()).compareTo(current.getAmount()) != 0) {
             errors.put("amount", "O valor da quitação não muda. Cancele e registre de novo.");
+        }
+        if (!Objects.equals(current.getDestinationAccountId(), command.destinationAccountId())) {
+            errors.put("destinationAccountId", "A conta de destino da quitação não muda.");
         }
     }
 

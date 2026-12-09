@@ -14,6 +14,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryDirection;
+import tech.brunobrito.gestorpessoal.schedule.domain.EntrySourceType;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryStatus;
 import tech.brunobrito.gestorpessoal.schedule.domain.PaymentAllocation;
 import tech.brunobrito.gestorpessoal.schedule.domain.ScheduledEntry;
@@ -194,6 +195,9 @@ public class ScheduleService {
     }
 
     private static void requireOpen(ScheduledEntry entry) {
+        if (entry.getSourceType() == EntrySourceType.INVOICE) {
+            throw ScheduleException.invoiceEntry();
+        }
         if (entry.getStatus() == EntryStatus.CANCELED) {
             throw ScheduleException.canceled();
         }
