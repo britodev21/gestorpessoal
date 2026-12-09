@@ -886,11 +886,11 @@ A entrada é o botão "Importar extrato" em Movimentações. O passo a passo ("1
 | Método e rota | O que faz |
 |---|---|
 | `GET /api/v1/imports` | Lotes, dos mais novos aos mais antigos (sem as linhas) |
-| `POST /api/v1/imports` (multipart: `file`, `accountId`) | Lê o arquivo e cria o lote `PROCESSING` com as colunas, a prévia e a sugestão de mapeamento → 201. 413 acima de 5 MB; 422 formato desconhecido, mais de 5.000 linhas, arquivo vazio ou conta inválida; 409 com o mesmo arquivo para a mesma conta (RN-53) |
+| `POST /api/v1/imports` (multipart: `file`, `accountId`) | Lê o arquivo e cria o lote `PROCESSING` com as colunas, a prévia e a sugestão de mapeamento → 201. 413 acima de 5 MB; 400 formato desconhecido, mais de 5.000 linhas, arquivo vazio ou conta inválida; 409 com o mesmo arquivo para a mesma conta (RN-53) |
 | `GET /api/v1/imports/{id}` | O lote com a prévia ou, depois do mapeamento, com as linhas |
 | `PUT /api/v1/imports/{id}/mapping` | `{ hasHeader, dateColumn, descriptionColumn, amountColumn \| debitColumn + creditColumn }`: interpreta as linhas, valida, marca repetidas e possíveis duplicatas e sugere tipo, categoria e quitação → `READY`. Pode ser refeito enquanto o lote está `READY`; as linhas são refeitas |
 | `PATCH /api/v1/imports/{id}/rows/{rowId}` | `{ rowType, categoryId, counterpartAccountId, scheduledEntryId, description, ignored, applyToSimilar }`. Com `applyToSimilar`, o tipo e a categoria valem para as linhas válidas de mesma descrição normalizada e mesma direção |
-| `POST /api/v1/imports/{id}/confirm` | Cria tudo numa transação (RN-57) → `CONFIRMED`. 422 lista as linhas incompletas ou recusadas, e nada é gravado |
+| `POST /api/v1/imports/{id}/confirm` | Cria tudo numa transação (RN-57) → `CONFIRMED`. 400 lista as linhas incompletas ou recusadas (`rows[n]`), e nada é gravado |
 | `POST /api/v1/imports/{id}/cancel` | `PROCESSING` ou `READY` → `CANCELED` |
 
 **Regras de tela e de negócio desta fase**
@@ -918,7 +918,7 @@ A entrada é o botão "Importar extrato" em Movimentações. O passo a passo ("1
 - **Já importada (RN-54):** fica `DUPLICATE`, sem opção de importar.
 - **Transferência:** a outra conta não pode ser a do extrato nem um cartão; o pagamento da fatura é a quitação do lançamento da fatura.
 - **Quitação:** principal = menor valor entre a linha e o restante, e o que exceder vira juros (RN-52a). Só aceita lançamentos `PENDING`/`PARTIALLY_PAID` da mesma direção.
-- **Movimentação importada (RN-59):** valor, data, tipo e contas ficam travados na edição, com o aviso "Veio de um extrato: valor, data, tipo e conta não mudam". A API recusa a troca com 422.
+- **Movimentação importada (RN-59):** valor, data, tipo e contas ficam travados na edição, com o aviso "Veio de um extrato: valor, data, tipo e conta não mudam". A API recusa a troca com 400.
 
 ## 11. Em aberto
 
