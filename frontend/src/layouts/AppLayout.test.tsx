@@ -6,6 +6,8 @@ import { AuthProvider } from '../contexts/AuthContext'
 import { fakeApi, json, sessionResponse } from '../test/fakeApi'
 import { nubankCard } from '../modules/cards/cardFixtures'
 import { renderApp } from '../test/renderApp'
+import { markUpdateReady, resetPwaState, startInstallWatch } from '../services/pwa'
+import { IPHONE, fakeWindow } from '../test/pwaFakes'
 import { AppLayout } from './AppLayout'
 
 function renderLoggedIn(logout: () => Response) {
@@ -32,6 +34,7 @@ function renderLoggedIn(logout: () => Response) {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  resetPwaState()
 })
 
 describe('AppLayout', () => {
@@ -96,6 +99,25 @@ describe('AppLayout', () => {
 
     expect(screen.queryByRole('dialog', { name: 'Mais' })).not.toBeInTheDocument()
     expect(more).toHaveFocus()
+  })
+
+  it('offers to install the app in "Mais" and in the sidebar when the browser allows it', async () => {
+    startInstallWatch(fakeWindow(IPHONE))
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Mais' }))
+
+    expect(within(screen.getByRole('dialog', { name: 'Mais' })).getByRole('button', { name: 'Instalar app' }))
+      .toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Instalar app' })).toHaveLength(2)
+  })
+
+  it('shows the new version notice', async () => {
+    markUpdateReady(async () => undefined)
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+
+    expect(await screen.findByText('Versão nova do app disponível.')).toBeInTheDocument()
   })
 
   it('logs out from "Mais" too', async () => {

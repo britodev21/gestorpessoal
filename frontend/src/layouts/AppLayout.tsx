@@ -3,8 +3,10 @@ import {
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { InstallApp } from '../components/InstallApp'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { ThemeSwitch } from '../components/ThemeSwitch'
+import { UpdateBanner } from '../components/UpdateBanner'
 import { useAuth } from '../contexts/useAuth'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import styles from './AppLayout.module.css'
@@ -119,6 +121,7 @@ export function AppLayout() {
         </nav>
         <div className={styles.sidebarFooter}>
           <ThemeSwitch />
+          <InstallApp className={styles.logout} />
           <button className={styles.logout} type="button" onClick={handleLogout} disabled={!online || loggingOut}>
             <LogOut size={18} aria-hidden="true" />
             Sair
@@ -126,6 +129,7 @@ export function AppLayout() {
         </div>
       </aside>
       <div className={styles.content}>
+        <UpdateBanner />
         <OfflineBanner />
         {logoutError && <p className={styles.logoutError} role="alert">{logoutError}</p>}
         <main className={styles.main}>
@@ -137,7 +141,7 @@ export function AppLayout() {
 }
 
 /**
- * "Mais", só no celular (decisão 92): Categorias, Tema e Sair. Esc e toque fora fecham; o foco vai para o primeiro
+ * "Mais", só no celular (decisão 92): Categorias, Tema, Instalar app (decisão 110) e Sair. Esc e toque fora fecham; o foco vai para o primeiro
  * item ao abrir e volta para o botão ao fechar.
  */
 function MoreMenu({ onLogout, logoutDisabled }: { onLogout: () => void; logoutDisabled: boolean }) {
@@ -190,6 +194,7 @@ function MoreMenu({ onLogout, logoutDisabled }: { onLogout: () => void; logoutDi
             Categorias
           </Link>
           <ThemeSwitch />
+          <InstallApp className={styles.logout} />
           <button type="button" className={styles.logout} onClick={onLogout} disabled={logoutDisabled}>Sair</button>
         </div>
       )}

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { OfflineBanner } from '../components/OfflineBanner'
+import { UpdateBanner } from '../components/UpdateBanner'
 import styles from './AuthLayout.module.css'
 
 interface AuthLayoutProps {
@@ -12,6 +13,7 @@ interface AuthLayoutProps {
 export function AuthLayout({ title, subtitle, footer, children }: AuthLayoutProps) {
   return (
     <div className={styles.page}>
+      <UpdateBanner />
       <OfflineBanner />
       <div className={styles.layout}>
         <aside className={styles.brand}>
