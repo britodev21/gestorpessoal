@@ -1,0 +1,70 @@
+# Gestor Pessoal na VPS (docs/architecture.md §9): PostgreSQL 18, backend (JRE 21) e nginx com o PWA.
+# Uso: copie .env.example para .env, preencha e rode `docker compose up -d --build` nesta pasta.
+# O nginx só escuta em 127.0.0.1:${HTTP_PORT}. O HTTPS vem do proxy da VPS ou do Caddy (perfil "https").
+name: gestorpessoal
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?defina DB_OWNER_PASSWORD no .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?defina DB_APP_PASSWORD no .env}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-gestor.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d gestorpessoal"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ../../backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/gestorpessoal
+      DB_APP_USER: gestor_app
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_OWNER_USER: gestor_owner
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env (openssl rand -base64 32)}
+      FRONTEND_BASE_URL: ${PUBLIC_URL:?defina PUBLIC_URL no .env}
+      # O IP de quem acessa vem do X-Forwarded-For dos proxies da rede interna (limite de tentativas por IP).
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    mem_limit: 768m
+
+  web:
+    build: ../../frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8088}:80"
+
+  # HTTPS automático (Let's Encrypt) quando as portas 80 e 443 da VPS estão livres: --profile https
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - web
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?defina PUBLIC_HOST no .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

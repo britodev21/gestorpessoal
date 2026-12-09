@@ -1,0 +1,59 @@
+# Gestor Pessoal na VPS da Hostinger, atrás do Traefik que já roda lá (HTTPS automático pelo Let's Encrypt).
+# As imagens vêm prontas do GitHub Container Registry (workflow "Imagens da prévia"): nada é compilado na VPS.
+# Variáveis (no .env do projeto): PUBLIC_HOST, POSTGRES_PASSWORD, DB_OWNER_PASSWORD, DB_APP_PASSWORD, JWT_SECRET.
+# A VPS é dividida com outros projetos: cada serviço tem limite de memória.
+name: gestorpessoal
+
+services:
+  db:
+    image: ghcr.io/britodev21/gestorpessoal-db:latest
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?defina DB_OWNER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?defina DB_APP_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d gestorpessoal"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    image: ghcr.io/britodev21/gestorpessoal-backend:latest
+    pull_policy: always
+    restart: unless-stopped
+    mem_limit: 640m
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/gestorpessoal
+      DB_APP_USER: gestor_app
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_OWNER_USER: gestor_owner
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
+      FRONTEND_BASE_URL: https://${PUBLIC_HOST:?defina PUBLIC_HOST}
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+
+  web:
+    image: ghcr.io/britodev21/gestorpessoal-web:latest
+    pull_policy: always
+    restart: unless-stopped
+    mem_limit: 64m
+    depends_on:
+      - backend
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.gestorpessoal.rule=Host(`${PUBLIC_HOST}`)
+      - traefik.http.routers.gestorpessoal.entrypoints=websecure
+      - traefik.http.routers.gestorpessoal.tls=true
+      - traefik.http.routers.gestorpessoal.tls.certresolver=letsencrypt
+      - traefik.http.services.gestorpessoal.loadbalancer.server.port=80
+
+volumes:
+  db-data:
