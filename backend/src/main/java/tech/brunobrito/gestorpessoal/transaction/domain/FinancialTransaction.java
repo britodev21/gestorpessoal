@@ -11,8 +11,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Movimentação: dinheiro que entrou, saiu ou mudou de conta (docs/database.md §3.4). Tabela com RLS.
@@ -74,6 +76,11 @@ public class FinancialTransaction {
     @Column(name = "cancel_reason", length = 255)
     private String cancelReason;
 
+    /** Preenchido quando veio de um extrato (RN-54); valor, data, tipo e contas não mudam mais (RN-59). */
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "import_fingerprint", length = 64)
+    private String importFingerprint;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -114,6 +121,15 @@ public class FinancialTransaction {
     }
 
     /** Cancela: sai do saldo e dos totais e não pode ser desfeito (RN-08). */
+    /** Marca a movimentação como vinda de um extrato, logo depois de criada (RN-57). */
+    public void markImported(String fingerprint) {
+        this.importFingerprint = fingerprint;
+    }
+
+    public boolean isImported() {
+        return importFingerprint != null;
+    }
+
     public void cancel(Instant at, UUID by, String reason) {
         this.status = TransactionStatus.CANCELED;
         this.canceledAt = at;
@@ -141,6 +157,7 @@ public class FinancialTransaction {
     public Instant getCanceledAt() { return canceledAt; }
     public UUID getCanceledBy() { return canceledBy; }
     public String getCancelReason() { return cancelReason; }
+    public String getImportFingerprint() { return importFingerprint; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }
