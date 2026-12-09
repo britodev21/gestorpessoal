@@ -82,6 +82,35 @@ describe('ImportReviewPage (passo 3)', () => {
     expect(bodyOf(callsTo(fetchMock, '/imports/b1/rows/r1')[0][1])).toEqual({ ignored: true })
   })
 
+  it('renames a row', async () => {
+    const fetchMock = renderApp('/movimentacoes/importar/b1', api(readyBatch, (path, init) =>
+      path === '/imports/b1/rows/r1' && init?.method === 'PATCH'
+        ? json(200, { ...readyBatch, rows: [{ ...marketRow, description: 'Feira do mês' }] }) : undefined))
+    const user = userEvent.setup()
+
+    await user.click(within(await rowOf('Mercado Bom Preço')).getByRole('button', { name: 'Editar descrição' }))
+    const field = screen.getByRole('textbox', { name: 'Descrição' })
+    expect(field).toHaveValue('Mercado Bom Preço')
+    await user.clear(field)
+    await user.type(field, 'Feira do mês{Enter}')
+
+    expect(bodyOf(callsTo(fetchMock, '/imports/b1/rows/r1')[0][1])).toEqual({ description: 'Feira do mês' })
+    expect(await screen.findByText('Feira do mês')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Descrição' })).not.toBeInTheDocument()
+  })
+
+  it('cancels renaming with Esc', async () => {
+    const fetchMock = renderApp('/movimentacoes/importar/b1', api())
+    const user = userEvent.setup()
+
+    await user.click(within(await rowOf('Mercado Bom Preço')).getByRole('button', { name: 'Editar descrição' }))
+    await user.type(screen.getByRole('textbox', { name: 'Descrição' }), ' xyz{Escape}')
+
+    expect(screen.queryByRole('textbox', { name: 'Descrição' })).not.toBeInTheDocument()
+    expect(screen.getByText('Mercado Bom Preço')).toBeInTheDocument()
+    expect(callsTo(fetchMock, '/imports/b1/rows/r1')).toHaveLength(0)
+  })
+
   it('uses the category on the rows with the same description', async () => {
     const twin = { ...marketRow, id: 'r9', rowNumber: 9, description: 'MERCADO  bom preço', categoryId: 'c2' }
     const batch = { ...readyBatch, rows: [marketRow, twin] }

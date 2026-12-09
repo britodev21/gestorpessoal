@@ -1,4 +1,5 @@
-import { useId, type ReactNode } from 'react'
+import { Pencil } from 'lucide-react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Account, Category, ImportRow, ImportRowInput, ImportRowType, ScheduledEntry } from '../../services/types'
 import { formatDate } from '../../services/dates'
@@ -39,14 +40,44 @@ export function ImportRowCard({ row, choices, editable, busy, similar, errors, o
   const entries = choices.entries.filter((entry) => entry.direction === row.direction)
   const missing = missingOf(row)
   const amount = row.amount && row.direction ? `${out ? '−' : '+'}${formatMoney(row.amount)}` : ''
+  // A API só aceita trocar a descrição das linhas que ainda podem ser importadas.
+  const renamable = editable && (row.status === 'VALID' || row.status === 'IGNORED')
+  const [draft, setDraft] = useState<string | null>(null)
+  const inputId = useId()
+
+  function saveName(event: FormEvent) {
+    event.preventDefault()
+    const name = draft?.trim() ?? ''
+    setDraft(null)
+    if (name && name !== row.description) onChange({ description: name })
+  }
 
   return (
     <li className={`${styles.row} ${row.status === 'VALID' ? '' : styles.rowMuted}`}>
       <div className={styles.rowTop}>
         <span className={styles.rowDate}>{row.date ? formatDate(row.date).slice(0, 5) : `Linha ${row.rowNumber}`}</span>
-        <span className={styles.rowDescription}>{row.description ?? '—'}</span>
+        <span className={styles.rowName}>
+          <span className={styles.rowDescription}>{row.description ?? '—'}</span>
+          {renamable && draft === null && (
+            <button type="button" className={styles.rename} aria-label="Editar descrição" disabled={busy}
+              onClick={() => setDraft(row.description ?? '')}>
+              <Pencil size={16} aria-hidden="true" />
+            </button>
+          )}
+        </span>
         <span className={`${styles.rowAmount} ${out ? '' : styles.rowIn}`}>{amount}</span>
       </div>
+      {draft !== null && (
+        <form className={styles.renameForm} onSubmit={saveName}>
+          <label className={styles.choiceLabel} htmlFor={inputId}>Descrição</label>
+          <input id={inputId} className={styles.renameInput} value={draft} maxLength={255} autoFocus
+            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setDraft(null) }} />
+          <div className={styles.renameActions}>
+            <button type="submit" className={styles.renameSave}>Salvar</button>
+            <button type="button" className={styles.renameCancel} onClick={() => setDraft(null)}>Cancelar</button>
+          </div>
+        </form>
+      )}
       <div className={styles.badges}>
         {row.possibleDuplicate && <span className={`${styles.badge} ${styles.badgeWarn}`}>Possível duplicata</span>}
         {row.status === 'DUPLICATE' && <span className={styles.badge}>Já importada</span>}
