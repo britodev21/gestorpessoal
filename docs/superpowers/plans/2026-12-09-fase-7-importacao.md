@@ -99,3 +99,12 @@
 - Autorrevisão.
 - PR #10 com base em `repaginada-visual`.
 - Atualizar a prévia na VPS.
+
+## Registro da execução
+
+- **Task 3: Ruling:** os testes de integração do envio e do mapeamento foram escritos antes do código, mas só rodaram depois da implementação. A checagem de mutação confirmou que eles pegam os erros: desligar a possível duplicata e a sugestão de quitação derrubou exatamente os 2 testes correspondentes. Custo se errado: algum outro teste desta task pode passar sem provar nada.
+- **Task 3: Ruling:** os enums de `domain` não atravessam módulos (ModuleBoundariesTest). Por isso surgiram `CategoryOption` (tipo em texto), `ImportedMovements.Categorized` e `ImportedMovement` (tipo em texto), e a conta do extrato é conferida com `AccountService.lockForMovement`. Custo se errado: nenhum na regra; são só mais registros de fronteira.
+- **Task 4: Ruling:** a restrição de `import_rows` foi relaxada em relação ao database.md: a transferência sem a outra conta e a quitação sem o lançamento podem ficar gravadas na revisão, e a confirmação exige. Sem isso, trocar o tipo na tela daria erro até escolher a conta. Custo se errado: nenhum, porque a confirmação confere linha por linha.
+- **Task 6: minor (deferred):** a API aceita trocar a descrição da linha (RN-56), mas a tela de revisão ainda não tem esse campo. A descrição pode ser editada depois, na movimentação importada.
+- **Task 6: minor (deferred):** confirmar ao mesmo tempo dois extratos diferentes com a mesma linha faz o segundo esbarrar no UQ do fingerprint e responder 500, em vez de 409.
+- **Depois: Ruling:** o `nginx.conf` da prévia (branch `deploy-fase5`) passou de `client_max_body_size 2m` para `6m`, para caber o extrato de 5 MB.

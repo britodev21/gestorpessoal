@@ -591,13 +591,16 @@ UQ `(tenant_id, id)` · UQ parcial `(tenant_id, financial_account_id, file_sha25
 
 UQ `(tenant_id, id)` · UQ `(import_batch_id, row_number)`.
 
+Na revisão a linha pode ficar incompleta (transferência sem a outra conta, despesa sem categoria): quem exige o que cada tipo pede é a confirmação (RN-56). O banco garante que nada sobra fora do tipo.
+
 ```sql
 CHECK (row_type IS NULL OR direction IS NOT NULL)
 CHECK (row_type IS DISTINCT FROM 'INCOME'   OR direction = 'IN')
 CHECK (row_type IS DISTINCT FROM 'EXPENSE'  OR direction = 'OUT')
-CHECK ((row_type = 'TRANSFER')   = (counterpart_account_id IS NOT NULL))
-CHECK ((row_type = 'SETTLEMENT') = (scheduled_entry_id IS NOT NULL))
-CHECK (row_type NOT IN ('TRANSFER', 'SETTLEMENT') OR row_type IS NULL OR category_id IS NULL)
+CHECK (counterpart_account_id IS NULL OR row_type IS NOT DISTINCT FROM 'TRANSFER')
+CHECK (scheduled_entry_id IS NULL OR row_type IS NOT DISTINCT FROM 'SETTLEMENT')
+CHECK (category_id IS NULL OR row_type IN ('INCOME', 'EXPENSE'))
+CHECK ((status = 'IMPORTED') = (transaction_id IS NOT NULL))
 ```
 
 ### 3.7 Auditoria (fase 0)
