@@ -24,6 +24,17 @@ describe('ThemeSwitch', () => {
     expect(screen.getByRole('radio', { name: 'Claro' })).toBeChecked()
   })
 
+  it('keeps two switches in step (sidebar and "Mais")', async () => {
+    render(<><ThemeSwitch /><ThemeSwitch /></>)
+    const user = userEvent.setup()
+
+    await user.click(screen.getAllByRole('radio', { name: 'Escuro' })[0])
+
+    const dark = screen.getAllByRole('radio', { name: 'Escuro' })
+    expect(dark[0]).toBeChecked()
+    expect(dark[1]).toBeChecked()
+  })
+
   it('starts on Sistema when nothing is stored', () => {
     render(<ThemeSwitch />)
 

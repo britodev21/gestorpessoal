@@ -1,5 +1,5 @@
-import { useId, useState } from 'react'
-import { readPreference, setThemePreference, type ThemePreference } from '../services/theme'
+import { useId } from 'react'
+import { setThemePreference, type ThemePreference, useThemePreference } from '../services/theme'
 import styles from './ThemeSwitch.module.css'
 
 const OPTIONS: { value: ThemePreference; label: string }[] = [
@@ -10,14 +10,9 @@ const OPTIONS: { value: ThemePreference; label: string }[] = [
 
 /** "Tema: Sistema · Claro · Escuro" (§10.8, decisão 91). A escolha fica no aparelho. */
 export function ThemeSwitch() {
-  const [preference, setPreference] = useState<ThemePreference>(() => readPreference())
+  const preference = useThemePreference()
   const name = useId()
   const labelId = useId()
-
-  function choose(next: ThemePreference) {
-    setPreference(next)
-    setThemePreference(next)
-  }
 
   return (
     <div role="radiogroup" aria-labelledby={labelId} className={styles.group}>
@@ -26,7 +21,7 @@ export function ThemeSwitch() {
         {OPTIONS.map((option) => (
           <label key={option.value} className={styles.option}>
             <input type="radio" name={name} value={option.value} checked={preference === option.value}
-              onChange={() => choose(option.value)} />
+              onChange={() => setThemePreference(option.value)} />
             <span>{option.label}</span>
           </label>
         ))}

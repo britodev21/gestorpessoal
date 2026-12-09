@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 /**
  * Tema claro e escuro (docs/architecture.md §10.8, decisão 91). A preferência fica no aparelho; "system" segue o
  * tema do aparelho e muda junto com ele. O tema aplicado vai em `data-theme` no `<html>`, e o CSS troca as cores.
@@ -60,8 +62,21 @@ export function startTheme(): void {
   stop = applyTheme(readPreference())
 }
 
-/** Troca a preferência, salva no aparelho e aplica. */
+const listeners = new Set<() => void>()
+
+/** Troca a preferência, salva no aparelho, aplica e avisa as chaves de tema abertas (menu lateral e "Mais"). */
 export function setThemePreference(preference: ThemePreference): void {
   savePreference(preference)
   startTheme()
+  listeners.forEach((listener) => listener())
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** A preferência salva; todas as chaves de tema mostram a mesma. */
+export function useThemePreference(): ThemePreference {
+  return useSyncExternalStore(subscribe, () => readPreference(), () => 'system')
 }
