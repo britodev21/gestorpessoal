@@ -1,11 +1,10 @@
 import { toCents } from '../../services/money'
 import type { Category, Dashboard } from '../../services/types'
-import { Money } from './Money'
 import styles from './Charts.module.css'
 
 const SHOWN = 3
-const SIZE = 148
-const STROKE = 14
+const SIZE = 112
+const STROKE = 12
 const RADIUS = (SIZE - STROKE) / 2
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 /** O vão de 2 px entre as fatias, na cor do cartão. */
@@ -20,13 +19,9 @@ interface Slice {
 
 /**
  * Despesas do mês por categoria numa rosca (§10.8): as 3 maiores com a cor da categoria e o resto como "Outras", com
- * o total do mês no centro. A legenda diz o nome e a porcentagem de cada fatia, então a cor nunca é a única pista.
+ * a fatia da maior no centro. A legenda diz o nome e a porcentagem de cada fatia, então a cor nunca é a única pista.
  */
-export function CategoryDonut({ items, categories, total }: {
-  items: Dashboard['expensesByCategory']
-  categories: Category[]
-  total: string
-}) {
+export function CategoryDonut({ items, categories }: { items: Dashboard['expensesByCategory']; categories: Category[] }) {
   if (items.length === 0) return <p className={styles.emptyNote}>Nenhuma despesa neste mês.</p>
   const slices: Slice[] = items.slice(0, SHOWN).map((item) => {
     const category = categories.find((option) => option.id === item.categoryId)
@@ -58,8 +53,9 @@ export function CategoryDonut({ items, categories, total }: {
           ))}
         </svg>
         <p className={styles.donutCenter}>
-          <span className={styles.donutCaption}>gasto no mês</span>
-          <Money value={total} className={styles.donutValue} />
+          <span className={styles.donutValue}>{Math.round(arcs[0].share * 100)}%</span>
+          <span className={styles.donutName}>{arcs[0].name}</span>
+          <span className={styles.donutCaption}>maior gasto</span>
         </p>
       </div>
       <ul className={styles.donutLegend} aria-label="Despesas por categoria">

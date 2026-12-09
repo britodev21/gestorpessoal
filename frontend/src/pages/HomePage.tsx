@@ -31,10 +31,7 @@ export function HomePage() {
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1 className={styles.title}>Olá, {firstName}</h1>
-          <p className={styles.subtitle}>
-            {activeTenant?.name}
-            {state.status === 'ready' && <> · {formatMonth(state.data[1].month)}</>}
-          </p>
+          {state.status === 'ready' && <p className={styles.subtitle}>{formatMonth(state.data[1].month)}</p>}
         </div>
         {hasAccounts && (
           <Link to="/movimentacoes/nova?tipo=EXPENSE" className={`${ui.primary} ${styles.new}`}>

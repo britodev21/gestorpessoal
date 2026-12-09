@@ -45,7 +45,23 @@ describe('HomePage (visão geral no formato do Wise)', () => {
     const card = await screen.findByRole('region', { name: 'Saldo nas contas' })
     expect(card).toHaveTextContent(/R\$\s5\.720,00/)
     expect(within(card).getByText(/Previsto em 31\/01/).parentElement).toHaveTextContent(/R\$\s5\.440,00/)
+    expect(within(card).getByText(/^↓ R\$\s280,00 até 31\/01$/)).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: /Ver contas/ })).toHaveAttribute('href', '/contas')
+  })
+
+  it('says the balance goes up when more comes in than goes out until the end of the month', async () => {
+    renderApp('/', api(undefined, { ...dashboard, projectedBalance: '6000.00' }))
+
+    const card = await screen.findByRole('region', { name: 'Saldo nas contas' })
+    expect(within(card).getByText(/^↑ R\$\s280,00 até 31\/01$/)).toBeInTheDocument()
+  })
+
+  it('shows the share of the biggest category inside the donut', async () => {
+    renderApp('/', api(undefined, { ...dashboard, expensesByCategory: [
+      { categoryId: 'c1', amount: '300.00' }, { categoryId: 'c9', amount: '100.00' }] }))
+
+    const card = await screen.findByRole('region', { name: 'Despesas do mês' })
+    expect(within(card).getByText('maior gasto').parentElement).toHaveTextContent(/75%.*Moradia/)
   })
 
   it('switches the next days between 7 and 30 days and warns about overdue entries', async () => {
