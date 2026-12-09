@@ -21,6 +21,21 @@
   /* Gráficos: receitas e despesas, validados para daltonismo (dataviz, ΔE protan 17,1). */
   --color-chart-income: #2f6fb0;
   --color-chart-expense: #d0644a;
+  /* Destaque em limão (decisão 97), o cartão invertido e o cartão com cara de cartão de crédito (§10.8). */
+  --color-highlight: #e3f264;
+  --color-on-highlight: #18210f;
+  --color-on-highlight-muted: #4a5530;
+  --color-on-highlight-border: rgb(24 33 15 / 16%);
+  --color-inverse-surface: #18201c;
+  --color-on-inverse: #eef3f0;
+  --color-inverse-muted: #a9b7b0;
+  --color-inverse-border: #2e3a35;
+  --color-inverse-alert: #f29a82;
+  --color-art-start: #2a7a5e;
+  --color-art-end: #0f3328;
+  --color-art-glow: rgb(255 255 255 / 7%);
+  --color-on-art: #ffffff;
+  --color-on-art-muted: rgb(255 255 255 / 74%);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -69,5 +84,12 @@
   --color-on-accent: #0b1a14;
   --color-chart-income: #5b9bd8;
   --color-chart-expense: #e07a5f;
+  --color-inverse-surface: #e3e9e5;
+  --color-on-inverse: #121916;
+  --color-inverse-muted: #4f5d56;
+  --color-inverse-border: #c6d0cb;
+  --color-inverse-alert: #a8361f;
+  --color-art-start: #1f6b52;
+  --color-art-end: #0b261e;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 16px rgb(0 0 0 / 30%);
 }

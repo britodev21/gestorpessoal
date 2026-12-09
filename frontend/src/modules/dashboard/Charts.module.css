@@ -28,9 +28,30 @@
   fill: var(--color-chart-expense);
 }
 
+/* Meses anteriores apagados; o atual em destaque (decisão 95). */
+.past {
+  opacity: 0.4;
+}
+
 .income:hover,
 .expense:hover {
   opacity: 0.8;
+}
+
+.axisCurrent {
+  fill: var(--color-text);
+  font-weight: 700;
+}
+
+.bubble rect,
+.bubble path {
+  fill: var(--color-highlight);
+}
+
+.bubble text {
+  fill: var(--color-on-highlight);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .axisLabel {
@@ -67,61 +88,128 @@
   background: var(--color-chart-expense);
 }
 
-.bars {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.barRow {
-  display: grid;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.barName {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--space-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .dot {
   width: 10px;
   height: 10px;
   flex: none;
   border-radius: 50%;
-  background: var(--color-muted);
-}
-
-.barValue {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.track {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--color-primary-soft);
-  grid-column: 1 / -1;
-}
-
-.fill {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--color-chart-expense);
 }
 
 .emptyNote {
   margin: 0;
   color: var(--color-muted);
+}
+
+/* Centavos apagados (§10.8). */
+.cents {
+  opacity: 0.45;
+}
+
+/* Rosca das despesas por categoria. */
+.donutBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.donut {
+  position: relative;
+  width: 148px;
+  height: 148px;
+}
+
+.donut svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.restArc {
+  stroke-opacity: 0.28;
+}
+
+.donutCenter {
+  position: absolute;
+  inset: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  text-align: center;
+}
+
+.donutCaption {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+.donutValue {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.donutLegend {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.donutLegend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  font-size: var(--font-size-sm);
+}
+
+.donutLegend li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.legendName {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legendShare {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.restDot {
+  background: currentColor;
+  opacity: 0.28;
+}
+
+/* Linha fina das receitas, com o ponto no mês atual. */
+.spark {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sparkLine {
+  fill: none;
+  stroke: var(--color-chart-income);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.sparkDot {
+  fill: var(--color-chart-income);
+  stroke: var(--color-surface);
+  stroke-width: 2;
 }

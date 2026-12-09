@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, CalendarClock, House, type LucideIcon, Menu, Plus, Tags, Wallet,
+  ArrowLeftRight, CalendarClock, House, LogOut, type LucideIcon, Menu, Plus, Tags, Wallet,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
@@ -29,6 +29,15 @@ const ITEMS: Item[] = [
   { to: '/categorias', label: 'Categorias', short: 'Categorias', icon: Tags, desktopOnly: true },
 ]
 
+/** "Ana Souza" → "AS": as iniciais do primeiro e do último nome, para o avatar do menu. */
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return ''
+  const first = parts[0][0]
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : ''
+  return `${first}${last}`.toUpperCase()
+}
+
 function isActive(item: Item, pathname: string): boolean {
   if (item.to === '/') return pathname === '/'
   const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`)
@@ -36,8 +45,9 @@ function isActive(item: Item, pathname: string): boolean {
 }
 
 /**
- * O esqueleto das telas logadas (§10.8): no desktop, o menu lateral com ícones e a chave de tema; no celular, o
- * mesmo menu vira o menu inferior flutuante com o "+" no centro, e o "Mais" do topo traz Categorias, Tema e Sair.
+ * O esqueleto das telas logadas (§10.8): no desktop, o menu lateral com o usuário, os ícones, a chave de tema e o
+ * "Sair" (decisão 98); no celular, o mesmo menu vira o menu inferior flutuante com o "+" no centro, e o "Mais" do
+ * topo traz Categorias, Tema e Sair.
  */
 export function AppLayout() {
   const { user, tenants, activeTenant, selectTenant, logout } = useAuth()
@@ -81,6 +91,10 @@ export function AppLayout() {
           <span className={styles.mark} aria-hidden="true">G</span>
           <span className={styles.brandName}>Gestor Pessoal</span>
         </div>
+        <div className={styles.profile}>
+          <span className={styles.avatar} aria-hidden="true">{initialsOf(user?.name ?? '')}</span>
+          <span className={styles.userName}>{user?.name}</span>
+        </div>
         {tenants.length > 1 ? (
           <select
             className={styles.tenantSelect}
@@ -105,17 +119,15 @@ export function AppLayout() {
         </nav>
         <div className={styles.sidebarFooter}>
           <ThemeSwitch />
+          <button className={styles.logout} type="button" onClick={handleLogout} disabled={!online || loggingOut}>
+            <LogOut size={18} aria-hidden="true" />
+            Sair
+          </button>
         </div>
       </aside>
       <div className={styles.content}>
         <OfflineBanner />
-        <header className={styles.topbar}>
-          {logoutError && <span className={styles.logoutError} role="alert">{logoutError}</span>}
-          <span className={styles.userName}>{user?.name}</span>
-          <button className={styles.logout} type="button" onClick={handleLogout} disabled={!online || loggingOut}>
-            Sair
-          </button>
-        </header>
+        {logoutError && <p className={styles.logoutError} role="alert">{logoutError}</p>}
         <main className={styles.main}>
           <Outlet />
         </main>

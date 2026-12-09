@@ -319,7 +319,7 @@ describe('TransactionFormPage', () => {
 
       expect(await screen.findByRole('heading', { name: 'Saldo inicial' })).toBeInTheDocument()
       expect(await screen.findByLabelText('Conta')).toHaveValue('Banco antigo')
-      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      expect(within(screen.getByRole('main')).queryByRole('radio')).not.toBeInTheDocument()
       expect(screen.queryByLabelText('Categoria')).not.toBeInTheDocument()
       expect(screen.queryByLabelText('Meio de pagamento')).not.toBeInTheDocument()
       await user.type(screen.getByLabelText('Valor'), '150,50')

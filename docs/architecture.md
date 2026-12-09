@@ -811,20 +811,20 @@ Saldo previsto no fim do dia: R$ 3.240,00
 | Seções e filtros | A navegação de "A pagar e receber" e as abas de direção viram **pílulas** |
 | Acabamento | Cartões mais arredondados (16 px) e com mais respiro; títulos de página maiores no celular |
 
-**Esboços** (desktop; no celular os 6 cartões ficam um embaixo do outro)
+**Esboços** (desktop; no celular os 6 cartões ficam um embaixo do outro, na mesma ordem)
 
 ```
-┌ G Gestor Pessoal ┐  Visão geral · quarta, 9 de dezembro        [+ Nova movimentação]
-│ (AS) Ana Souza   │  ┌ ▓ Despesas do mês ▓┐ ┌ Saldo nas contas ┐ ┌ Próximos dias  (claro) ┐
-│                  │  │   ◯ R$ 2.980       │ │ R$ 5.720,00      │ │ [7 dias] 30 dias       │
-│ ◉ Visão geral    │  │ ■ Moradia   50%    │ │ Previsto 31/12   │ │ R$ 1.359,90 a pagar    │
-│ ○ Movimentações  │  │ ■ Alimentação 21%  │ │ R$ 5.592,90      │ │ R$ 0,00 a receber      │
-│ ○ A pagar        │  │ ↓ 12% vs nov       │ │ Ver contas →     │ │ ⚠ 2 atrasados  Agenda →│
-│ ○ Contas         │  └────────────────────┘ └──────────────────┘ └────────────────────────┘
-│ ○ Categorias     │  ┌ Receitas do mês ───┐ ┌ ▣ Faturas em aberto┐ ┌ Fluxo 6 meses ─────────┐
-│                  │  │ R$ 5.200,00        │ │ Nubank · vence 10/12│ │        [+R$ 2.219]     │
-│ Tema ◐ Claro/Esc │  │ ↑ 8% vs nov  ╱╲╱   │ │ R$ 1.240,00 [Pagar]│ │ ▂▃ ▂▃ ▂▃ ▂▃ ▂▃ ██      │
-│ Sair             │  └────────────────────┘ └────────────────────┘ └────────────────────────┘
+┌ G Gestor Pessoal ┐  Olá, Ana                                    [+ Nova movimentação]
+│ (AS) Ana Souza   │  Finanças de Ana · janeiro de 2027
+│                  │  ┌ Saldo nas contas ↗┐ ┌▓ Despesas do mês ▓┐ ┌ Próximos dias (inv.) ↗┐
+│ ◉ Visão geral    │  │ R$ 5.720,00       │ │ ↓ 86% vs dez       │ │ [7 dias] 30 dias       │
+│ ○ Movimentações  │  │                   │ │    ◯ R$ 580,00     │ │ R$ 100,00 │ R$ 0,00    │
+│ ○ A pagar        │  │ Previsto 31/01    │ │ ● Moradia     34%  │ │ a pagar   │ a receber  │
+│ ○ Contas         │  │ R$ 5.440,00       │ │ ● Outras      66%  │ │ ⚠ 2 atrasados · R$ 180 │
+│ ○ Categorias     │  └───────────────────┘ └────────────────────┘ └────────────────────────┘
+│                  │  ┌ Receitas do mês ──┐ ┌▣ Faturas em aberto─┐ ┌ Fluxo 6 meses ─────────┐
+│ Tema: Sist|Cl|Esc│  │ R$ 5.000,00       │ │ R$ 300,00          │ │            [+R$ 4.420] │
+│ [Sair]           │  │ ↓ 19% vs dez  ╱╲╱●│ │ Fatura Nubank [Pagar]│ │ ▂▃ ▂▃ ▂▃ ▂▃ ▂▃ ██      │
 ```
 
 **Regras de tela**
@@ -981,5 +981,7 @@ Decisões da repaginada visual (2026-12-09), propostas pelo implementador com ap
 94. Despesa subindo aparece em terracota e receita subindo em verde; o selo sempre tem seta e texto, nunca só a cor.
 95. O mês atual em destaque no fluxo usa as mesmas duas cores, e os meses anteriores ficam com 40% de opacidade: a leitura do mês continua igual, só a atenção muda.
 96. A visão geral segue a disposição do Wise, pedido do usuário: 6 cartões grandes, cada um com uma ideia, em vez de muitos blocos pequenos. As listas de próximos lançamentos e de contas saem dela, porque já estão na agenda e em Contas.
-97. O cartão de destaque usa uma cor de acento própria (amarelo-limão `#e3f264`, com texto escuro), e não o verde da marca: o verde continua nos botões e links, e o destaque aparece só uma vez por tela.
+97. O destaque usa uma cor própria (amarelo-limão `#e3f264`, com texto escuro), e não o verde da marca: o verde continua nos botões e links, e o limão marca o cartão de destaque e as escolhas dentro dos cartões (a pílula marcada, o balão do mês, o "Pagar" da fatura e o avatar).
 98. No desktop, o nome do usuário e o "Sair" vão para o menu lateral, como no Wise; a barra do topo sai.
+99. Com a disposição do Wise, saem da visão geral as ações rápidas em ícones e as "Últimas movimentações" que o plano anterior previa: ficam um botão "Nova movimentação" no topo (no celular, o "+" do menu) e os 6 cartões. As movimentações recentes continuam a um toque, em Movimentações.
+100. O "Saldo nas contas" vem primeiro (também no celular), e o cartão de destaque em limão é o segundo: o saldo é o número que a pessoa procura ao abrir o app.

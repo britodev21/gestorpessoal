@@ -66,6 +66,13 @@ export function formatMonth(month: string): string {
   return monthFormat.format(new Date(Date.UTC(year, monthNumber - 1, 1)))
 }
 
+const SHORT_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+/** "2026-12" → "dez". */
+export function shortMonth(month: string): string {
+  return SHORT_MONTHS[monthParts(month)[1] - 1]
+}
+
 /** O dia de um instante (ISO-8601) no fuso do espaço, como "dd/MM/aaaa". */
 export function formatInstantDate(instant: string, timeZone: string = DEFAULT_TIMEZONE): string {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })

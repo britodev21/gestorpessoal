@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bancoAntigo, carteira, nubank } from '../modules/accounts/accountFixtures'
-import { nubankCardAccount } from '../modules/cards/cardFixtures'
 import { moradia, salario } from '../modules/categories/categoryFixtures'
 import { calmDashboard, dashboard } from '../modules/dashboard/dashboardFixtures'
 import type { Account, Dashboard } from '../services/types'
@@ -22,67 +22,74 @@ function api(accounts: Account[] = [nubank, carteira, bancoAntigo], body: Dashbo
   }
 }
 
-describe('HomePage (dashboard)', () => {
-  it('shows the month numbers in four cards', async () => {
+describe('HomePage (visão geral no formato do Wise)', () => {
+  it('greets and offers one button to record a transaction', async () => {
     renderApp('/', api())
 
-    const summary = await screen.findByRole('region', { name: 'Resumo do mês' })
-    expect(within(summary).getByText('Saldo nas contas').parentElement).toHaveTextContent(/R\$\s5\.720,00/)
-    expect(within(summary).getByText('Faturas em aberto').parentElement).toHaveTextContent(/R\$\s300,00/)
-    expect(within(summary).getByText('Receitas do mês').parentElement).toHaveTextContent(/R\$\s5\.000,00/)
-    expect(within(summary).getByText('Despesas do mês').parentElement).toHaveTextContent(/R\$\s580,00/)
-    expect(screen.getByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument()
-    expect(screen.getByText('janeiro de 2027', { selector: 'header p' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Nova movimentação' })).toHaveAttribute('href', '/movimentacoes/nova?tipo=EXPENSE')
   })
 
-  it('warns about overdue entries with a link to them', async () => {
+  it('shows the month expenses by category with the change against the previous month', async () => {
     renderApp('/', api())
 
-    const alert = await screen.findByRole('link', { name: /2 atrasados/ })
-    expect(alert).toHaveTextContent(/R\$\s180,00 a pagar/)
-    expect(alert).not.toHaveTextContent('a receber')
-    expect(alert).toHaveAttribute('href', '/previstos?situacao=atrasados')
+    const card = await screen.findByRole('region', { name: 'Despesas do mês' })
+    expect(card).toHaveTextContent(/R\$\s580,00/)
+    expect(within(card).getByRole('list', { name: 'Despesas por categoria' })).toHaveTextContent(/Moradia/)
+    expect(card).toHaveTextContent('↓ 86% vs dez')
   })
 
-  it('has no overdue strip when nothing is late', async () => {
+  it('shows the balance with the projection and a link to the accounts', async () => {
+    renderApp('/', api())
+
+    const card = await screen.findByRole('region', { name: 'Saldo nas contas' })
+    expect(card).toHaveTextContent(/R\$\s5\.720,00/)
+    expect(within(card).getByText(/Previsto em 31\/01/).parentElement).toHaveTextContent(/R\$\s5\.440,00/)
+    expect(within(card).getByRole('link', { name: /Ver contas/ })).toHaveAttribute('href', '/contas')
+  })
+
+  it('switches the next days between 7 and 30 days and warns about overdue entries', async () => {
+    renderApp('/', api())
+    const user = userEvent.setup()
+
+    const card = await screen.findByRole('region', { name: 'Próximos dias' })
+    expect(within(card).getByText('a pagar').parentElement).toHaveTextContent(/R\$\s100,00/)
+    await user.click(within(card).getByRole('radio', { name: '30 dias' }))
+    expect(within(card).getByText('a pagar').parentElement).toHaveTextContent(/R\$\s400,00/)
+    expect(within(card).getByText('a receber').parentElement).toHaveTextContent(/R\$\s500,00/)
+    expect(within(card).getByRole('link', { name: /2 atrasados/ })).toHaveAttribute('href', '/previstos?situacao=atrasados')
+    expect(within(card).getByRole('link', { name: /Agenda/ })).toHaveAttribute('href', '/previstos/agenda')
+  })
+
+  it('hides the overdue warning when nothing is late', async () => {
     renderApp('/', api(undefined, calmDashboard))
 
-    expect(await screen.findByRole('region', { name: 'Resumo do mês' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /atrasado/ })).not.toBeInTheDocument()
-    expect(screen.getByText('Nada em aberto.')).toBeInTheDocument()
+    const card = await screen.findByRole('region', { name: 'Próximos dias' })
+    expect(within(card).queryByRole('link', { name: /atrasado/ })).not.toBeInTheDocument()
   })
 
-  it('shows the next days and the projected balance', async () => {
+  it('shows the month income with its change', async () => {
     renderApp('/', api())
 
-    const next = await screen.findByRole('region', { name: 'Próximos dias' })
-    const payable = within(next).getByRole('row', { name: /A pagar/ })
-    expect(payable).toHaveTextContent(/R\$\s100,00.*R\$\s400,00/)
-    expect(within(next).getByRole('row', { name: /A receber/ })).toHaveTextContent(/R\$\s500,00/)
-    expect(within(next).getByText('Saldo previsto em 31/01').parentElement).toHaveTextContent(/R\$\s5\.440,00/)
+    const card = await screen.findByRole('region', { name: 'Receitas do mês' })
+    expect(card).toHaveTextContent(/R\$\s5\.000,00/)
+    expect(card).toHaveTextContent('↓ 19% vs dez')
   })
 
-  it('lists the upcoming entries, overdue first, with a link to the agenda', async () => {
+  it('shows the open invoices with the nearest one to pay', async () => {
     renderApp('/', api())
 
-    const upcoming = await screen.findByRole('region', { name: 'Próximos lançamentos' })
-    const items = within(upcoming).getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent('Aluguel')
-    expect(items[0]).toHaveTextContent('Atrasado')
-    expect(within(items[2]).getByRole('link')).toHaveAttribute('href', '/cartoes/k1/faturas/2027-02')
-    expect(within(upcoming).getByRole('link', { name: 'Ver agenda' })).toHaveAttribute('href', '/previstos/agenda')
+    const card = await screen.findByRole('region', { name: 'Faturas em aberto' })
+    expect(card).toHaveTextContent(/R\$\s300,00/)
+    expect(await within(card).findByText(/Fatura Nubank — fevereiro\/2027/)).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: /Pagar/ })).toHaveAttribute('href', '/previstos/quitar?ids=e9')
   })
 
-  it('keeps the shortcuts and the account list without cards', async () => {
-    const card = { ...nubankCardAccount, name: 'Roxinho', balance: '-500.00' }
-    renderApp('/', api([nubank, card]))
+  it('shows the six-month flow', async () => {
+    renderApp('/', api())
 
-    expect(await screen.findByRole('link', { name: 'Nova despesa' })).toHaveAttribute('href', '/movimentacoes/nova?tipo=EXPENSE')
-    expect(screen.getByRole('link', { name: 'Nova receita' })).toHaveAttribute('href', '/movimentacoes/nova?tipo=INCOME')
-    expect(screen.getByRole('link', { name: 'Transferir' })).toHaveAttribute('href', '/movimentacoes/nova?tipo=TRANSFER')
-    const list = screen.getByRole('list', { name: 'Contas ativas' })
-    expect(within(list).getByRole('link', { name: /Nubank/ })).toBeInTheDocument()
-    expect(within(list).queryByText('Roxinho')).not.toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Fluxo dos últimos 6 meses' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Fluxo dos últimos 6 meses' })).toBeInTheDocument()
   })
 
   it('shows the first-account call to action when there are none', async () => {

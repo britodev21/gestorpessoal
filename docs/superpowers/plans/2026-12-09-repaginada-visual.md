@@ -79,13 +79,15 @@
   - "Mais" abre o menu com Categorias, Tema e Sair, Esc fecha e o foco volta;
   - o "Sair" do menu funciona como o do topo.
 
-### Task 3: Visão geral repaginada
-- **Create:** `modules/dashboard/trend.ts` (+ test) e `modules/dashboard/RecentTransactions.tsx`.
-- **Modify:** `pages/HomePage.tsx` (+ test) e `FlowChart.tsx` (destaque do mês atual).
+### Task 3: Visão geral no formato do Wise (pedido do usuário em 09/12, decisões 96–100)
+- **Create:** `modules/dashboard/trend.ts` (+ test), `OverviewCards.tsx`, `CategoryDonut.tsx`, `Sparkline.tsx` e `Money.tsx`.
+- **Modify:** `pages/HomePage.tsx` (+ test), `FlowChart.tsx` (+ test: destaque do mês atual e balão com o resultado) e `layouts/AppLayout.tsx` (usuário e "Sair" no menu lateral, sem a barra do topo).
+- **Remove:** `CategoryBars.tsx` (a rosca substitui as barras).
 - **Testes:**
   - `trend.test.ts`: subir de 1000 para 1080 dá "↑ 8%"; anterior zero não dá selo; igual dá "= 0%";
-  - `HomePage`: o saldo em destaque, os selos "↑ … vs dez" e as 5 últimas movimentações com sinal e link "Ver todas";
-  - as ações "Nova despesa", "Nova receita", "Transferir" e "Pagar".
+  - `HomePage`: os 6 cartões, cada um como região com o nome; as pílulas 7 e 30 dias; os atrasados; a fatura mais próxima com o "Pagar";
+  - `FlowChart`: 2 barras do mês atual em destaque, 10 apagadas, balão "+R$ 4.420" e "−R$ 250".
+- **Ruling:** a fatura mais próxima vem do `upcoming` do dashboard (os 5 próximos em aberto), sem mexer no backend. Se ela não estiver entre os 5, o cartão mostra o total e o link "Cartões". Custo se errado: com muitos atrasados, o "Pagar" da fatura some da visão geral, e a pessoa chega à fatura por Contas.
 
 ### Task 4: Pílulas e acabamento
 - **Modify:** `Schedule.module.css` (`ScheduleNav` e as abas de direção) e `ui.module.css` (raio dos cartões).
