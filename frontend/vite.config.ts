@@ -10,7 +10,7 @@ export default defineConfig({
     // cacheadas (docs/architecture.md §8).
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.svg'],
+      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.svg', 'tema.js'],
       manifest: {
         name: 'Gestor Pessoal',
         short_name: 'Gestor',

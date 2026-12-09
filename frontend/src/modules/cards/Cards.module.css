@@ -171,7 +171,7 @@
 
 .tagAlert {
   background: var(--color-negative);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 /* Fatura na lista: duas linhas no celular, colunas a partir de 720 px. */

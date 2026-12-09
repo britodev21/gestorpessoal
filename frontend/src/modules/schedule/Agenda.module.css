@@ -196,7 +196,7 @@
 
 .tagLate {
   background: var(--color-negative);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .settle {

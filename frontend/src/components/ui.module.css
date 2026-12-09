@@ -71,7 +71,7 @@
 .primary {
   composes: button;
   background: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 .primary:hover:not(:disabled) {
@@ -99,7 +99,7 @@
 .dangerSolid {
   composes: button;
   background: var(--color-error);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 .checkbox {

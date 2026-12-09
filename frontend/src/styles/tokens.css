@@ -1,5 +1,6 @@
-/* Tokens visuais. Paleta inspirada em docs/imagens-exemplo/ (painel "Money"). */
+/* Tokens visuais. Paleta inspirada em docs/imagens-exemplo/ (painel "Money"); escuro em §10.8. */
 :root {
+  color-scheme: light;
   --color-primary: #1f5f4a;
   --color-primary-strong: #174a3a;
   --color-primary-soft: #e3efe9;
@@ -14,6 +15,9 @@
   --color-error: #b3402a;
   --color-warning-bg: #fff4d6;
   --color-warning-text: #6b4e00;
+  --color-error-soft: #fbeae6;
+  /* Texto sobre a cor de destaque (botões, selos): branco no claro, quase preto no escuro. */
+  --color-on-accent: #ffffff;
   /* Gráficos: receitas e despesas, validados para daltonismo (dataviz, ΔE protan 17,1). */
   --color-chart-income: #2f6fb0;
   --color-chart-expense: #d0644a;
@@ -31,6 +35,7 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
+  --radius-card: 16px;
 
   --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-size-xs: 12px;
@@ -40,4 +45,29 @@
   --font-size-xl: 28px;
 
   --shadow-card: 0 1px 2px rgb(27 36 32 / 6%), 0 4px 16px rgb(27 36 32 / 6%);
+}
+
+/* Tema escuro (§10.8, decisão 91): superfícies grafite, texto claro, verde da marca mais aceso. As cores dos gráficos
+   foram validadas para daltonismo sobre #171d1a (validate_palette.js --mode dark). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-primary: #3fae84;
+  --color-primary-strong: #6cc9a2;
+  --color-primary-soft: #1d3a2f;
+  --color-positive: #4cb886;
+  --color-negative: #e07a5f;
+  --color-bg: #0f1412;
+  --color-surface: #171d1a;
+  --color-text: #e7ede9;
+  --color-muted: #9aa8a1;
+  --color-border: #2a3430;
+  --color-focus: #7fb3e0;
+  --color-error: #f08a70;
+  --color-error-soft: #3a201a;
+  --color-warning-bg: #3a2f12;
+  --color-warning-text: #f2d48a;
+  --color-on-accent: #0b1a14;
+  --color-chart-income: #5b9bd8;
+  --color-chart-expense: #e07a5f;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 16px rgb(0 0 0 / 30%);
 }

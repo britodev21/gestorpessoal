@@ -10,7 +10,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-on-accent);
   font-weight: 600;
   cursor: pointer;
 }

@@ -14,7 +14,7 @@
   padding: var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  box-shadow: var(--shadow-card);
 }
 
 .kpiLabel {
@@ -31,11 +31,12 @@
 
 .kpiPrimary {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .kpiPrimary .kpiLabel {
-  color: rgb(255 255 255 / 80%);
+  color: var(--color-on-accent);
+  opacity: 0.8;
 }
 
 .alert {
@@ -173,7 +174,7 @@
 
 .tagAlert {
   background: var(--color-negative);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 @media (min-width: 720px) {

@@ -81,7 +81,7 @@
 .tab[aria-selected='true'] {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 .summary {
@@ -187,7 +187,7 @@
 
 .overdue {
   background: var(--color-negative);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .more {
