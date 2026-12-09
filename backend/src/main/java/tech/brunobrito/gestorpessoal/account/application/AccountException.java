@@ -33,6 +33,16 @@ public class AccountException extends ApiException {
         return of(HttpStatus.CONFLICT, "Conta arquivada", "Reative a conta para editá-la.");
     }
 
+    /** A conta de um cartão é editada pela página do cartão (docs/architecture.md §10.6). */
+    static AccountException cardAccount() {
+        return of(HttpStatus.CONFLICT, "Conta de cartão", "Edite o cartão pela página dele.");
+    }
+
+    static AccountException invalid(Map<String, String> fieldErrors) {
+        return new AccountException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.",
+                fieldErrors);
+    }
+
     static AccountException inUse() {
         return of(HttpStatus.CONFLICT, "Conta em uso", "Esta conta já tem lançamentos. Arquive-a em vez de excluir.");
     }

@@ -54,6 +54,14 @@ public interface ScheduledEntryRepository
             + "and e.status = tech.brunobrito.gestorpessoal.schedule.domain.EntryStatus.PENDING order by e.id")
     List<ScheduledEntry> findPendingOfInstallmentsForUpdate(@Param("installmentIds") Collection<UUID> installmentIds);
 
+    /** Os lançamentos das faturas pedidas (um por fatura, RN-94). */
+    List<ScheduledEntry> findByInvoiceIdIn(Collection<UUID> invoiceIds);
+
+    /** O lançamento da fatura, travado: compras, cancelamentos e quitações da mesma fatura esperam a vez. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from ScheduledEntry e where e.invoiceId = :invoiceId")
+    Optional<ScheduledEntry> findByInvoiceIdForUpdate(@Param("invoiceId") UUID invoiceId);
+
     /** A ocorrência mais recente já gerada pela regra, cancelada ou não. */
     @Query("select max(e.recurrenceDate) from ScheduledEntry e where e.recurrenceRuleId = :ruleId")
     Optional<LocalDate> maxRecurrenceDate(@Param("ruleId") UUID ruleId);

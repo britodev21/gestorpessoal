@@ -1,7 +1,6 @@
 package tech.brunobrito.gestorpessoal.card.infrastructure;
 
 import jakarta.persistence.LockModeType;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -23,6 +22,4 @@ public interface CreditCardRepository extends JpaRepository<CreditCard, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CreditCard c where c.accountId = :accountId")
     Optional<CreditCard> findByAccountIdForUpdate(@Param("accountId") UUID accountId);
-
-    List<CreditCard> findAllByOrderByCreatedAtAsc();
 }

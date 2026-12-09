@@ -9,6 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tech.brunobrito.gestorpessoal.account.domain.AccountType;
 import tech.brunobrito.gestorpessoal.account.domain.FinancialAccount;
 import tech.brunobrito.gestorpessoal.account.infrastructure.FinancialAccountRepository;
 import tech.brunobrito.gestorpessoal.shared.audit.AuditLog;
@@ -50,9 +51,13 @@ public class AccountService {
         return toResponse(find(id));
     }
 
+    /** Cria a conta; a de cartão só nasce com o cartão ("Novo cartão", RN-90). */
     @Transactional
     public AccountResponse createAccount(AccountCommand command) {
         UUID tenantId = TenantContextHolder.require();
+        if (command.type() == AccountType.CREDIT_CARD) {
+            throw AccountException.invalid(Map.of("type", "Para cadastrar um cartão, use \"Novo cartão\"."));
+        }
         if (repository.existsByNameIgnoreCase(command.name())) {
             throw AccountException.duplicateName();
         }
@@ -64,7 +69,7 @@ public class AccountService {
 
     /**
      * Substitui nome e tipo, sem auditoria (RN-70). O saldo inicial é uma movimentação, auditada como as
-     * outras (RN-03).
+     * outras (RN-03). A conta de cartão é editada pelo cartão, e nenhuma conta vira cartão (RN-90).
      */
     @Transactional
     public AccountResponse updateAccount(UUID id, AccountCommand command) {
@@ -72,12 +77,48 @@ public class AccountService {
         if (!account.isActive()) {
             throw AccountException.archived();
         }
+        if (account.getType() == AccountType.CREDIT_CARD) {
+            throw AccountException.cardAccount();
+        }
+        if (command.type() == AccountType.CREDIT_CARD) {
+            throw AccountException.invalid(Map.of("type", "Uma conta não vira cartão."));
+        }
         if (repository.existsByNameIgnoreCaseAndIdNot(command.name(), id)) {
             throw AccountException.duplicateName();
         }
         account.update(command.name(), command.type());
         flushOrDuplicateName();
         return toResponse(account);
+    }
+
+    /**
+     * Cria a conta de um cartão novo, na transação de quem cria o cartão (RN-90), e devolve o id. O nome é único
+     * entre todas as contas.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID createCardAccount(String name) {
+        UUID tenantId = TenantContextHolder.require();
+        if (repository.existsByNameIgnoreCase(name)) {
+            throw AccountException.duplicateName();
+        }
+        FinancialAccount account = FinancialAccount.create(tenantId, name, AccountType.CREDIT_CARD);
+        repository.save(account);
+        flushOrDuplicateName();
+        return account.getId();
+    }
+
+    /** Renomeia a conta de um cartão, na transação de quem edita o cartão. Arquivada não muda (RN-01). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void renameCardAccount(UUID accountId, String name) {
+        FinancialAccount account = findForUpdate(accountId);
+        if (!account.isActive()) {
+            throw AccountException.archived();
+        }
+        if (repository.existsByNameIgnoreCaseAndIdNot(name, accountId)) {
+            throw AccountException.duplicateName();
+        }
+        account.update(name, AccountType.CREDIT_CARD);
+        flushOrDuplicateName();
     }
 
     /** Arquiva a conta; só com saldo atual zero (RN-01). Arquivar uma conta já arquivada não muda nada. */
@@ -125,7 +166,8 @@ public class AccountService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<AccountSummary> lockForMovement(UUID id) {
-        return repository.findByIdForShare(id).map(account -> new AccountSummary(account.getId(), account.isActive()));
+        return repository.findByIdForShare(id).map(account -> new AccountSummary(account.getId(), account.isActive(),
+                account.getType() == AccountType.CREDIT_CARD));
     }
 
     /** Saldo atual e saldo inicial da conta (RN-03), calculados a partir das movimentações. */

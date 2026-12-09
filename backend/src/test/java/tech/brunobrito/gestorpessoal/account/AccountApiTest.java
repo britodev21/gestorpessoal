@@ -22,6 +22,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
+import tech.brunobrito.gestorpessoal.support.Cards;
 import tech.brunobrito.gestorpessoal.support.Entries;
 import tech.brunobrito.gestorpessoal.support.IntegrationTest;
 import tech.brunobrito.gestorpessoal.support.ReferencingTable;
@@ -343,5 +344,45 @@ class AccountApiTest extends IntegrationTest {
         assertThat(result).hasStatus(HttpStatus.OK);
         assertThat((Boolean) json(result, "$.active")).isTrue();
         assertThat(auditActions(s.tenantId(), UUID.fromString(id))).containsExactly("ARCHIVE");
+    }
+
+    /** Conta de um cartão novo (docs/architecture.md §10.6). */
+    private String cardAccount(Session s) {
+        MvcTestResult result = send(s, HttpMethod.POST, Cards.CARDS, Cards.nubank());
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        return json(result, "$.accountId");
+    }
+
+    /** O cartão é cadastrado e editado pela página dele; uma conta não vira cartão (RN-90). */
+    @Test
+    void creditCardTypeIsRefusedOnAccounts() {
+        Session s = newSession("Ana");
+
+        MvcTestResult created = send(s, HttpMethod.POST, ACCOUNTS, account("Inter", "CREDIT_CARD"));
+        assertThat(created).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat((String) json(created, "$.errors.type")).isEqualTo("Para cadastrar um cartão, use \"Novo cartão\".");
+
+        String card = cardAccount(s);
+        MvcTestResult editCard = send(s, HttpMethod.PUT, ACCOUNTS + "/" + card, account("Roxinho", "CREDIT_CARD"));
+        assertThat(editCard).hasStatus(HttpStatus.CONFLICT);
+        assertThat((String) json(editCard, "$.title")).isEqualTo("Conta de cartão");
+        assertThat((String) json(editCard, "$.detail")).isEqualTo("Edite o cartão pela página dele.");
+
+        String bank = create(s, "Banco");
+        MvcTestResult toCard = send(s, HttpMethod.PUT, ACCOUNTS + "/" + bank, account("Banco", "CREDIT_CARD"));
+        assertThat(toCard).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat((String) json(toCard, "$.errors.type")).isEqualTo("Uma conta não vira cartão.");
+    }
+
+    @Test
+    void cardAccountArchivesWithZeroBalance() {
+        Session s = newSession("Ana");
+        String card = cardAccount(s);
+
+        MvcTestResult archived = send(s, HttpMethod.POST, ACCOUNTS + "/" + card + "/archive", null);
+        assertThat(archived).hasStatus(HttpStatus.OK);
+        assertThat((Boolean) json(archived, "$.active")).isFalse();
+        MvcTestResult reactivated = send(s, HttpMethod.POST, ACCOUNTS + "/" + card + "/reactivate", null);
+        assertThat((Boolean) json(reactivated, "$.active")).isTrue();
     }
 }
