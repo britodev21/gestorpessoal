@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -69,6 +69,43 @@ describe('AppLayout', () => {
     expect(await screen.findByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/contas')
     expect(screen.getByRole('link', { name: 'Categorias' })).toHaveAttribute('href', '/categorias')
     expect(screen.getByRole('link', { name: 'Movimentações' })).toHaveAttribute('href', '/movimentacoes')
+  })
+
+  it('offers a button to record a new transaction', async () => {
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+
+    expect(await screen.findByRole('link', { name: 'Lançar movimentação' }))
+      .toHaveAttribute('href', '/movimentacoes/nova?tipo=EXPENSE')
+    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('opens "Mais" with Categorias, Tema and Sair, and Esc gives the focus back', async () => {
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+    const user = userEvent.setup()
+
+    const more = await screen.findByRole('button', { name: 'Mais' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    await user.click(more)
+
+    const menu = screen.getByRole('dialog', { name: 'Mais' })
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+    expect(within(menu).getByRole('link', { name: 'Categorias' })).toHaveFocus()
+    expect(within(menu).getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument()
+    expect(within(menu).getByRole('button', { name: 'Sair' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog', { name: 'Mais' })).not.toBeInTheDocument()
+    expect(more).toHaveFocus()
+  })
+
+  it('logs out from "Mais" too', async () => {
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Mais' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Mais' })).getByRole('button', { name: 'Sair' }))
+
+    expect(await screen.findByText('tela de login')).toBeInTheDocument()
   })
 
   it('keeps Contas marked on the card pages', async () => {
