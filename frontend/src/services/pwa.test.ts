@@ -4,6 +4,7 @@ import {
   installOption,
   markUpdateReady,
   promptInstall,
+  reloadWhenNewVersionTakesOver,
   resetPwaState,
   startInstallWatch,
   updateReady,
@@ -104,6 +105,17 @@ describe('update', () => {
 
     await applyUpdate()
     expect(apply).toHaveBeenCalledTimes(1)
+  })
+
+  it('reloads once when the new version takes over the page', () => {
+    const container = new EventTarget()
+    const reload = vi.fn()
+
+    reloadWhenNewVersionTakesOver(container, reload)
+    container.dispatchEvent(new Event('controllerchange'))
+    container.dispatchEvent(new Event('controllerchange'))
+
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 
   it('checks for a new version every hour and when the page becomes visible', () => {

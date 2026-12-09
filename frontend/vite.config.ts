@@ -40,6 +40,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // A versão nova, depois do "Atualizar", assume também a página da primeira visita (main.tsx recarrega).
+        clientsClaim: true,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],

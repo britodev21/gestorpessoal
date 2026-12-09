@@ -112,6 +112,16 @@ export async function applyUpdate(): Promise<void> {
   await applyNewVersion?.()
 }
 
+/**
+ * Recarrega quando a versão nova assume a página (o `clientsClaim` do service worker dispara o `controllerchange`).
+ * O `registerSW` só recarrega sozinho se a página já era controlada ao abrir; na primeira visita o "Atualizar"
+ * ficaria sem efeito.
+ */
+export function reloadWhenNewVersionTakesOver(container: EventTarget = navigator.serviceWorker,
+  reload: () => void = () => window.location.reload()): void {
+  container.addEventListener('controllerchange', () => reload(), { once: true })
+}
+
 /** O que `watchForUpdates` usa da página. */
 export interface VisibilitySource {
   visibilityState: DocumentVisibilityState
