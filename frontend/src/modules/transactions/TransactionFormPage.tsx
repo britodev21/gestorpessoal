@@ -161,6 +161,8 @@ function TransactionForm({
   // mudam, porque valor, data, conta e parcelas definem as faturas (decisão 76).
   const cardOf = (id: string | null) => cards.find((card) => card.accountId === id)
   const wasPurchase = initial !== null && initial.installmentCount !== null
+  // Veio de um extrato: valor, data, tipo e contas formam o fingerprint e não mudam (RN-59).
+  const imported = initial?.imported === true
   const card = type === 'EXPENSE' ? cardOf(accountId) : undefined
   const purchase = card !== undefined
   const installmentCount = Number(installments)
@@ -318,8 +320,9 @@ function TransactionForm({
 
         {settlement && initial && <SettledEntries transaction={initial} />}
         {wasPurchase && initial && <PurchaseInvoices transaction={initial} />}
+        {imported && <p className={ui.notice}>Veio de um extrato: valor, data, tipo e conta não mudam.</p>}
 
-        <fieldset className={styles.typeChoice} disabled={readOnly || settlement || wasPurchase}>
+        <fieldset className={styles.typeChoice} disabled={readOnly || settlement || wasPurchase || imported}>
           <legend>Tipo</legend>
           {TRANSACTION_TYPES.map((option) => (
             <label key={option} className={styles.typeOption}>
@@ -331,9 +334,9 @@ function TransactionForm({
 
         <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
           placeholder="0,00" error={fieldErrors.amount ?? fieldErrors['allocations[0].amount']}
-          disabled={readOnly || settlement || wasPurchase} autoComplete="off" />
+          disabled={readOnly || settlement || wasPurchase || imported} autoComplete="off" />
         <FormField label="Data" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)}
-          error={fieldErrors.date} disabled={readOnly || wasPurchase} />
+          error={fieldErrors.date} disabled={readOnly || wasPurchase || imported} />
         {startsLater && !readOnly && (
           <p className={ui.notice}>
             Esta data é anterior ao saldo inicial da conta ({formatDate(startsLater)}). A
@@ -342,7 +345,7 @@ function TransactionForm({
         )}
 
         <SelectField label={transfer ? 'De' : 'Conta'} value={accountId} onChange={(e) => setAccountId(e.target.value)}
-          error={fieldErrors.accountId} disabled={readOnly || settlement || wasPurchase}>
+          error={fieldErrors.accountId} disabled={readOnly || settlement || wasPurchase || imported}>
           <option value="">Escolha a conta</option>
           {accountOptions.map((account) => (
             <option key={account.id} value={account.id}>{accountLabel(account)}</option>
@@ -361,7 +364,7 @@ function TransactionForm({
         )}
         {transfer && (
           <SelectField label="Para" value={destinationId} onChange={(e) => setDestinationId(e.target.value)}
-            error={fieldErrors.destinationAccountId} disabled={readOnly}>
+            error={fieldErrors.destinationAccountId} disabled={readOnly || imported}>
             <option value="">Escolha a conta de destino</option>
             {accountOptions.map((account) => (
               <option key={account.id} value={account.id}>{accountLabel(account)}</option>

@@ -136,6 +136,21 @@ describe('TransactionFormPage', () => {
     })
   })
 
+  it('trava valor, data, tipo e conta de uma movimentação importada (RN-59)', async () => {
+    renderApp('/movimentacoes/t1', api((path, init) =>
+      path === '/transactions/t1' && !init?.method ? json(200, { ...mercado, imported: true }) : undefined))
+
+    const description = await screen.findByLabelText('Descrição')
+    await waitFor(() => expect(description).toHaveValue('Mercado'))
+    expect(screen.getByText('Veio de um extrato: valor, data, tipo e conta não mudam.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Valor')).toBeDisabled()
+    expect(screen.getByLabelText('Data')).toBeDisabled()
+    expect(screen.getByLabelText('Conta')).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Receita' })).toBeDisabled()
+    expect(description).toBeEnabled()
+    expect(screen.getByLabelText('Categoria')).toBeEnabled()
+  })
+
   it('cancela com motivo obrigatório', async () => {
     const fetchMock = renderApp('/movimentacoes/t1', api((path, init) =>
       path === '/transactions/t1/cancel' && init?.method === 'POST' ? json(200, { ...mercado, status: 'CANCELED' }) : undefined))

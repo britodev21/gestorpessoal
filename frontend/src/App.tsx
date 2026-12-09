@@ -24,6 +24,7 @@ import { TransactionsPage } from './modules/transactions/TransactionsPage'
 import { ImportColumnsPage } from './modules/imports/ImportColumnsPage'
 import { ImportReviewPage } from './modules/imports/ImportReviewPage'
 import { ImportStartPage } from './modules/imports/ImportStartPage'
+import { ImportsPage } from './modules/imports/ImportsPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -42,6 +43,7 @@ export function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="movimentacoes" element={<TransactionsPage />} />
           <Route path="movimentacoes/importar" element={<ImportStartPage />} />
+          <Route path="movimentacoes/importacoes" element={<ImportsPage />} />
           <Route path="movimentacoes/importar/:id" element={<ImportReviewPage />} />
           <Route path="movimentacoes/importar/:id/colunas" element={<ImportColumnsPage />} />
           <Route path="movimentacoes/nova" element={<TransactionFormPage />} />
