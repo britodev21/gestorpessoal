@@ -278,6 +278,35 @@ public class TransactionService {
         return response(transaction);
     }
 
+    /**
+     * Movimentação vinda de um extrato: valor, data, tipo e contas formam o fingerprint e não mudam (RN-59).
+     * Descrição, observações, categoria e meio de pagamento seguem as regras de sempre.
+     */
+    private static void keepImportedIdentity(FinancialTransaction transaction, TransactionCommand command) {
+        if (!transaction.isImported()) {
+            return;
+        }
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (command.type() != transaction.getType()) {
+            errors.put("type", "Veio de um extrato: o tipo não muda.");
+        }
+        if (!Objects.equals(command.accountId(), transaction.getAccountId())) {
+            errors.put("accountId", "Veio de um extrato: a conta não muda.");
+        }
+        if (!Objects.equals(command.destinationAccountId(), transaction.getDestinationAccountId())) {
+            errors.put("destinationAccountId", "Veio de um extrato: a conta de destino não muda.");
+        }
+        if (command.amount() == null || command.amount().compareTo(transaction.getAmount()) != 0) {
+            errors.put("amount", "Veio de um extrato: o valor não muda.");
+        }
+        if (!transaction.getDate().equals(command.date())) {
+            errors.put("date", "Veio de um extrato: a data não muda.");
+        }
+        if (!errors.isEmpty()) {
+            throw TransactionException.invalid(errors);
+        }
+    }
+
     /** A despesa na conta de um cartão é uma compra no cartão (RN-91). */
     private static boolean isPurchase(TransactionType type, Optional<AccountSummary> account) {
         return type == TransactionType.EXPENSE && isCard(account);
@@ -302,6 +331,7 @@ public class TransactionService {
         if (transaction.isCanceled()) {
             throw TransactionException.canceled();
         }
+        keepImportedIdentity(transaction, command);
         Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(
                 Stream.concat(accountIdsOf(transaction), accountIdsOf(command)));
         requireActiveAccounts(transaction, accounts);

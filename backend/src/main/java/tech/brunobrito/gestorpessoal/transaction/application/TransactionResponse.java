@@ -21,7 +21,8 @@ public record TransactionResponse(UUID id, TransactionType type, TransactionStat
                                   UUID destinationAccountId, UUID categoryId, String amount, LocalDate date,
                                   String description, PaymentMethod paymentMethod, String notes, Instant canceledAt,
                                   String cancelReason, List<AllocationResponse> allocations,
-                                  Integer installmentCount, UUID creditCardId, List<String> invoices) {
+                                  Integer installmentCount, UUID creditCardId, List<String> invoices,
+                                  boolean imported) {
 
     /** Uma alocação da quitação: o lançamento (descrição e categoria) e os valores. */
     public record AllocationResponse(UUID scheduledEntryId, String description, UUID categoryId, String amount,
@@ -43,7 +44,8 @@ public record TransactionResponse(UUID id, TransactionType type, TransactionStat
                 allocations.stream().map(AllocationResponse::from).toList(),
                 purchase == null ? null : purchase.installmentCount(),
                 purchase == null ? null : purchase.creditCardId(),
-                purchase == null ? List.of() : purchase.invoices().stream().map(Object::toString).toList());
+                purchase == null ? List.of() : purchase.invoices().stream().map(Object::toString).toList(),
+                t.isImported());
     }
 
     static String money(BigDecimal value) {

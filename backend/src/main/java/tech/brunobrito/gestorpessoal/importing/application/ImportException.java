@@ -41,6 +41,12 @@ public class ImportException extends ApiException {
                 "Escolha as colunas do extrato antes de revisar as linhas.", Map.of());
     }
 
+    /** Linhas com erro, já importadas ou repetidas não mudam na revisão. */
+    static ImportException rowLocked() {
+        return new ImportException(HttpStatus.CONFLICT, "Linha não editável",
+                "Linhas com erro, repetidas ou já importadas não mudam.", Map.of());
+    }
+
     static ImportException tooLarge() {
         return new ImportException(HttpStatus.PAYLOAD_TOO_LARGE, "Arquivo grande demais",
                 "Envie um arquivo de até 5 MB.", Map.of());

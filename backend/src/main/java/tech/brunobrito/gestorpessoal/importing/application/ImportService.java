@@ -1,6 +1,8 @@
 package tech.brunobrito.gestorpessoal.importing.application;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -54,16 +56,21 @@ public class ImportService {
     private final AccountService accounts;
     private final TenantService tenants;
     private final RowInterpreter interpreter;
+    private final ImportReview review;
     private final JsonMapper json;
+    private final Clock clock;
 
     public ImportService(ImportBatchRepository batches, ImportRowRepository rows, AccountService accounts,
-                         TenantService tenants, RowInterpreter interpreter, JsonMapper json) {
+                         TenantService tenants, RowInterpreter interpreter, ImportReview review, JsonMapper json,
+                         Clock clock) {
         this.batches = batches;
         this.rows = rows;
         this.accounts = accounts;
         this.tenants = tenants;
         this.interpreter = interpreter;
+        this.review = review;
         this.json = json;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -152,6 +159,62 @@ public class ImportService {
                 count(counts, ImportRow.Status.DUPLICATE));
         rows.saveAll(all);
         return detail(batch, all);
+    }
+
+    /** Ajusta uma linha na revisão (RN-56): tipo e escolhas, descrição e ignorar. */
+    @Transactional
+    public ImportBatchResponse updateRow(UUID batchId, UUID rowId, ImportRowCommand command) {
+        ImportBatch batch = reviewable(batchId);
+        List<ImportRow> all = rows.findByImportBatchIdOrderByRowNumber(batchId);
+        ImportRow row = all.stream().filter(candidate -> candidate.getId().equals(rowId)).findFirst()
+                .orElseThrow(ImportException::rowNotFound);
+        if (row.getStatus() != ImportRow.Status.VALID && row.getStatus() != ImportRow.Status.IGNORED) {
+            throw ImportException.rowLocked();
+        }
+        review.update(batch.getFinancialAccountId(), row, all, command);
+        rows.saveAll(all);
+        return detail(batch, all);
+    }
+
+    /**
+     * Cria, numa transação só, o que cada linha válida pede e marca o lote como confirmado (RN-57). Se alguma linha
+     * estiver incompleta ou não servir mais, nada é gravado e a resposta lista as linhas ({@code rows[n]}).
+     */
+    @Transactional
+    public ImportBatchResponse confirm(UUID userId, UUID id) {
+        ImportBatch batch = reviewable(id);
+        List<ImportRow> all = rows.findByImportBatchIdOrderByRowNumber(id);
+        List<ImportRow> chosen = all.stream().filter(row -> row.getStatus() == ImportRow.Status.VALID).toList();
+        if (chosen.isEmpty()) {
+            throw ImportException.invalid(Map.of("rows", "Nenhuma linha para importar."));
+        }
+        Optional<AccountSummary> statement = accounts.lockForMovement(batch.getFinancialAccountId());
+        if (statement.isEmpty() || !statement.get().active()) {
+            throw ImportException.invalid(Map.of("accountId", "A conta do extrato foi arquivada."));
+        }
+        Map<UUID, BigDecimal> principals = new HashMap<>();
+        Map<String, String> errors = review.problems(batch.getFinancialAccountId(), chosen, principals);
+        if (!errors.isEmpty()) {
+            throw ImportException.invalid(errors);
+        }
+        for (ImportRow row : chosen) {
+            row.imported(review.create(userId, batch.getFinancialAccountId(), row, principals.get(row.getId())));
+        }
+        batch.confirm(clock.instant());
+        rows.saveAll(all);
+        return detail(batch, all);
+    }
+
+    /** O lote em revisão, travado; sem mapeamento ainda, ou já encerrado, não há revisão. */
+    private ImportBatch reviewable(UUID id) {
+        ImportBatch batch = batches.findByIdForUpdate(id).orElseThrow(ImportException::notFound);
+        if (batch.getStatus() == ImportBatch.Status.PROCESSING) {
+            throw ImportException.notMapped();
+        }
+        if (batch.getStatus() != ImportBatch.Status.READY) {
+            throw ImportException.closed();
+        }
+        return batch;
     }
 
     /** Cancela um lote ainda não confirmado; o mesmo arquivo pode ser enviado de novo (RN-53, RN-56). */

@@ -1,5 +1,6 @@
 package tech.brunobrito.gestorpessoal.transaction.application;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -11,6 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tech.brunobrito.gestorpessoal.transaction.domain.TransactionType;
 import tech.brunobrito.gestorpessoal.transaction.infrastructure.FinancialTransactionRepository;
 
 /**
@@ -24,10 +26,33 @@ public class ImportedMovements {
     public record Categorized(String type, String description, UUID categoryId) {
     }
 
-    private final FinancialTransactionRepository repository;
+    /**
+     * Uma receita, despesa ou transferência de uma linha do extrato ({@code type} "INCOME", "EXPENSE" ou
+     * "TRANSFER"). Na transferência, {@code accountId} é a conta de saída e {@code destinationAccountId} a de entrada.
+     */
+    public record ImportedMovement(String type, UUID accountId, UUID destinationAccountId, UUID categoryId,
+                                   BigDecimal amount, LocalDate date, String description, String fingerprint) {
+    }
 
-    public ImportedMovements(FinancialTransactionRepository repository) {
+    private final FinancialTransactionRepository repository;
+    private final TransactionService transactions;
+
+    public ImportedMovements(FinancialTransactionRepository repository, TransactionService transactions) {
         this.repository = repository;
+        this.transactions = transactions;
+    }
+
+    /**
+     * Cria a movimentação de uma linha confirmada, pelas regras de sempre (RN-03 a RN-07), e grava o fingerprint,
+     * tudo na transação da confirmação (RN-57). Devolve o id da movimentação.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID createImported(UUID userId, ImportedMovement movement) {
+        TransactionResponse created = transactions.createTransaction(userId, new TransactionCommand(
+                TransactionType.valueOf(movement.type()), movement.accountId(), movement.destinationAccountId(),
+                movement.categoryId(), movement.amount(), movement.date(), movement.description(), null, null, null));
+        markImported(created.id(), movement.fingerprint());
+        return created.id();
     }
 
     /** Dos fingerprints informados, os que já estão em movimentações do tenant (mesmo canceladas). */
