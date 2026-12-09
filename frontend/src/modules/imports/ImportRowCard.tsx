@@ -38,7 +38,7 @@ export function ImportRowCard({ row, choices, editable, busy, similar, errors, o
     && category.type === (out ? 'EXPENSE' : 'INCOME'))
   const entries = choices.entries.filter((entry) => entry.direction === row.direction)
   const missing = missingOf(row)
-  const amount = row.amount ? `${out ? '−' : '+'}${formatMoney(row.amount)}` : row.raw.join(' · ')
+  const amount = row.amount && row.direction ? `${out ? '−' : '+'}${formatMoney(row.amount)}` : ''
 
   return (
     <li className={`${styles.row} ${row.status === 'VALID' ? '' : styles.rowMuted}`}>
@@ -55,6 +55,7 @@ export function ImportRowCard({ row, choices, editable, busy, similar, errors, o
           <Link to={`/movimentacoes/${row.transactionId}`} className={`${styles.badge} ${styles.badgeDone}`}>Importada</Link>
         )}
       </div>
+      {row.status === 'INVALID' && <p className={styles.rowRaw}>Lido: {row.raw.join(' · ')}</p>}
       {row.errors.map((message) => <p key={message} className={styles.rowError}>{message}</p>)}
 
       {editable && (
