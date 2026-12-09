@@ -233,7 +233,7 @@ A aplicação **nunca** conecta como dono das tabelas: o dono ignora RLS (por is
 - Gerenciamento de estado do servidor e biblioteca de gráficos: a critério do implementador (gráficos decididos na fase de dashboard).
 - Interface em pt-BR. Moeda formatada com `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`. Datas em `dd/MM/aaaa`.
 - Mobile-first e responsivo.
-- **Referência visual**: [`docs/imagens-exemplo/`](imagens-exemplo/). O painel verde "Money" é a direção para o dashboard: menu lateral, cartões de saldo/receitas/despesas, fluxo de caixa mensal em barras e lista de próximos pagamentos.
+- **Referência visual**: [`docs/imagens-exemplo/`](imagens-exemplo/) e as referências de 2026-12-09 em [`docs/imagens-exemplo/referencias-ui/`](imagens-exemplo/referencias-ui/README.md) (§10.8). O painel verde "Money" é a direção para o dashboard: menu lateral, cartões de saldo/receitas/despesas, fluxo de caixa mensal em barras e lista de próximos pagamentos.
 - **PWA**: manifest + service worker cacheando apenas o *app shell* (HTML, JS, CSS, ícones). Respostas da API com dados financeiros **não** são cacheadas. Sem conexão, a aplicação mostra um aviso e bloqueia qualquer alteração.
 - Em desenvolvimento, o Vite faz proxy de `/api` para o backend (sem CORS). Em produção, frontend e API ficam na mesma origem via nginx.
 
@@ -796,6 +796,58 @@ Saldo previsto no fim do dia: R$ 3.240,00
 
 **Fica para outras fases:** escolher o mês do dashboard; gráfico de saldo previsto em linha; despesas do cartão por fatura (pós-MVP).
 
+### 10.8 Repaginada visual (alinhada em 2026-12-09, aprovação delegada pelo usuário; revisar no PR)
+
+**Base:** as referências que o usuário enviou, em [`docs/imagens-exemplo/referencias-ui/`](imagens-exemplo/referencias-ui/README.md). É uma etapa só de frontend, antes da importação: não há tabela nem endpoint novo. A marca e as cores do app continuam, porque as referências mostram a direção e não são para copiar.
+
+**O que muda**
+
+| Parte | Mudança |
+|---|---|
+| Tema | Claro e escuro, com as mesmas variáveis de cor. Por padrão segue o tema do aparelho; a chave "Tema: Sistema · Claro · Escuro" fica no menu e é lembrada no aparelho. O escuro tem superfícies grafite, texto claro e o verde da marca mais aceso. As cores dos gráficos são validadas para daltonismo também no fundo escuro |
+| Navegação no celular | Sai a faixa de abas do topo. Entra um **menu inferior flutuante** com "Início", "Movimentações", o botão **"+"** no centro (nova movimentação), "A pagar" e "Contas". O topo mostra a marca, o espaço e um botão "Mais", que abre Categorias, Tema e Sair |
+| Navegação no desktop | O menu lateral ganha ícones, Categorias e a chave de tema no rodapé |
+| Visão geral | Saldo nas contas em destaque, com os centavos apagados. Ações rápidas em ícones: "Despesa", "Receita", "Transferir" e "Pagar". Receitas e despesas do mês mostram a variação contra o mês anterior ("↑ 8% vs nov"). No gráfico de fluxo, o mês atual fica destacado e os anteriores apagados. Novo bloco "Últimas movimentações" (as 5 mais recentes, com o ícone da categoria e o valor com sinal: receita em verde com "+", despesa com "−", transferência neutra) |
+| Seções e filtros | A navegação de "A pagar e receber" e as abas de direção viram **pílulas** |
+| Acabamento | Cartões mais arredondados (16 px) e com mais respiro; títulos de página maiores no celular |
+
+**Esboços** (360 px; no desktop o menu lateral continua e a visão geral fica em 2 colunas)
+
+```
+┌ G  Gestor Pessoal        [⋯ Mais] ┐
+│ Olá, Ana                          │
+│ Saldo nas contas                  │
+│ R$ 5.720,00                       │   centavos apagados
+│ [−]Despesa [+]Receita [⇄]Transf. [✓]Pagar │
+│ ┌ Receitas do mês ┐┌ Despesas do mês ┐ │
+│ │ R$ 5.200,00     ││ R$ 2.980,45     │ │
+│ │ ↑ 8% vs nov     ││ ↓ 12% vs nov    │ │
+│ └─────────────────┘└─────────────────┘ │
+│ ⚠ 2 atrasados · R$ 1.687,40 a pagar   │
+│ Fluxo  ░▒ ░▒ ░▒ ░▒ ░▒ ██  (dez destacado) │
+│ Últimas movimentações       Ver todas │
+│ [🛒] Supermercado   07/12   −R$ 318,20 │
+│ [💼] Salário        05/12  +R$ 5.200,00│
+└───────────────────────────────────┘
+  ╭───────────────────────────────╮
+  │ Início  Movim.  (+)  A pagar  Contas │   menu inferior flutuante
+  ╰───────────────────────────────╯
+```
+
+**Regras de tela**
+
+- **Variação contra o mês anterior:** (atual − anterior) ÷ anterior, arredondada para o inteiro, a partir do fluxo de 6 meses que o dashboard já devolve. Sem valor no mês anterior, não aparece. Para receitas, subir é bom (verde); para despesas, subir é ruim (terracota). O selo tem seta e texto, nunca só cor.
+- **"+" no centro:** abre a nova movimentação (despesa). "Pagar" leva a "A pagar".
+- **Menu "Mais":**
+  - fecha com Esc e com toque fora;
+  - o foco vai para o primeiro item ao abrir e volta para o botão ao fechar.
+- **Menu inferior:**
+  - tem `aria-current` no item atual e área de toque de pelo menos 44 px;
+  - respeita a área segura do aparelho (`env(safe-area-inset-bottom)`);
+  - o conteúdo ganha espaço embaixo para não ficar atrás dele.
+
+**Fica para depois:** orçamento mensal ("falta gastar") e seletor de período no dashboard; o "+" com escolha de tipo.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -925,3 +977,11 @@ Decisões do alinhamento da fase 6 (2026-12-09), propostas pelo implementador co
 88. Os gráficos são SVG feitos à mão, sem biblioteca: são poucos (barras do fluxo e barras por categoria), e o app evita bibliotecas de componentes (§8). Cada gráfico tem uma tabela acessível com os mesmos números.
 89. No celular, a agenda mostra o calendário com marcas e, abaixo, a lista do dia escolhido. No desktop, os lançamentos aparecem dentro dos dias.
 90. "Próximos lançamentos" traz a pagar e a receber juntos, atrasados primeiro, até 5.
+
+Decisões da repaginada visual (2026-12-09), propostas pelo implementador com aprovação delegada pelo usuário; revisar no PR:
+
+91. O tema segue o do aparelho por padrão, com a chave Sistema, Claro ou Escuro no menu: o usuário não respondeu qual seria o padrão, e seguir o aparelho não impõe nenhum dos dois.
+92. No celular, o menu inferior tem quatro destinos e o "+" no centro. Categorias vai para o "Mais", porque é a parte menos usada no dia a dia.
+93. A variação dos cartões compara com o mês anterior inteiro, mesmo no começo do mês. Comparar com o mesmo pedaço do mês anterior fica para depois.
+94. Despesa subindo aparece em terracota e receita subindo em verde; o selo sempre tem seta e texto, nunca só a cor.
+95. O mês atual em destaque no fluxo usa as mesmas duas cores, e os meses anteriores ficam com 40% de opacidade: a leitura do mês continua igual, só a atenção muda.
