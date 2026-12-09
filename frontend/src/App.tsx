@@ -10,6 +10,7 @@ import { CreditCardPage } from './modules/cards/CreditCardPage'
 import { InvoicePage } from './modules/cards/InvoicePage'
 import { CategoriesPage } from './modules/categories/CategoriesPage'
 import { CategoryFormPage } from './modules/categories/CategoryFormPage'
+import { AgendaPage } from './modules/schedule/AgendaPage'
 import { InstallmentPlanFormPage } from './modules/schedule/InstallmentPlanFormPage'
 import { InstallmentPlanPage } from './modules/schedule/InstallmentPlanPage'
 import { InstallmentPlansPage } from './modules/schedule/InstallmentPlansPage'
@@ -48,6 +49,7 @@ export function AppRoutes() {
           <Route path="previstos/parcelamentos" element={<InstallmentPlansPage />} />
           <Route path="previstos/parcelamentos/novo" element={<InstallmentPlanFormPage />} />
           <Route path="previstos/parcelamentos/:id" element={<InstallmentPlanPage />} />
+          <Route path="previstos/agenda" element={<AgendaPage />} />
           <Route path="previstos/:id" element={<ScheduledEntryFormPage />} />
           <Route path="contas" element={<AccountsPage />} />
           <Route path="contas/nova" element={<AccountFormPage />} />

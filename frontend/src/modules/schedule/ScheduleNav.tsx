@@ -5,9 +5,10 @@ const SECTIONS = [
   { to: '/previstos', label: 'Lançamentos', end: true },
   { to: '/previstos/recorrencias', label: 'Recorrências', end: false },
   { to: '/previstos/parcelamentos', label: 'Parcelamentos', end: false },
+  { to: '/previstos/agenda', label: 'Agenda', end: false },
 ] as const
 
-/** As três partes de "A pagar e receber" (§12 item 64); a atual tem aria-current="page". */
+/** As partes de "A pagar e receber" (§12 itens 64 e 83); a atual tem aria-current="page". */
 export function ScheduleNav() {
   return (
     <nav className={styles.sections} aria-label="Seções de A pagar e receber">
