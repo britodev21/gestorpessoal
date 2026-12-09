@@ -13,7 +13,7 @@
   flex-direction: column;
   justify-content: space-between;
   padding: var(--space-10);
-  background: var(--color-primary);
+  background: var(--color-accent);
   color: var(--color-on-accent);
 }
 
@@ -31,8 +31,8 @@
   height: 40px;
   place-items: center;
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-primary);
+  background: var(--color-on-accent);
+  color: var(--color-accent);
   font-weight: 800;
 }
 

@@ -70,12 +70,12 @@
 
 .primary {
   composes: button;
-  background: var(--color-primary);
+  background: var(--color-accent);
   color: var(--color-on-accent);
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--color-primary-strong);
+  background: var(--color-accent-hover);
 }
 
 .secondary {
@@ -99,7 +99,7 @@
 .dangerSolid {
   composes: button;
   background: var(--color-error);
-  color: var(--color-on-accent);
+  color: var(--color-on-danger);
 }
 
 .checkbox {

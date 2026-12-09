@@ -18,6 +18,8 @@ body {
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   background: var(--color-bg);
   color: var(--color-text);
+  /* Caixas de marcar e opções nativas na tinta de destaque (§10.11), não no azul do navegador. */
+  accent-color: var(--color-primary);
   font-family: var(--font-family);
   font-size: var(--font-size-md);
   line-height: 1.5;

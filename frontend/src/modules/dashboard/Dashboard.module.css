@@ -33,7 +33,7 @@
   color: var(--color-text);
 }
 
-/* O cartão de destaque, em limão (decisão 97). As cores de variação ficam mais escuras para ler sobre o limão. */
+/* O cartão de destaque, no amarelo do Wise (decisões 97 e 119). As cores de variação ficam mais escuras para ler sobre o amarelo. */
 .highlight {
   --color-muted: var(--color-on-highlight-muted);
   --color-positive: #1d5c3f;

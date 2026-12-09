@@ -63,9 +63,9 @@ describe('theme', () => {
     const media = fakeMedia(false)
 
     applyTheme('system', document.documentElement, media)
-    expect(meta.content).toBe('#f4f6f3')
+    expect(meta.content).toBe('#efeff1')
     media.change(true)
-    expect(meta.content).toBe('#0f1412')
+    expect(meta.content).toBe('#252429')
 
     meta.remove()
   })

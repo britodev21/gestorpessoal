@@ -9,7 +9,7 @@ export type Theme = 'light' | 'dark'
 const KEY = 'gestor.tema'
 const QUERY = '(prefers-color-scheme: dark)'
 /** A barra do sistema com o fundo da tela de cada tema (`--color-bg`, decisão 112). */
-const BAR_COLOR: Record<Theme, string> = { light: '#f4f6f3', dark: '#0f1412' }
+const BAR_COLOR: Record<Theme, string> = { light: '#efeff1', dark: '#252429' }
 
 /** O que `applyTheme` precisa do `matchMedia`. */
 export interface DarkQuery {

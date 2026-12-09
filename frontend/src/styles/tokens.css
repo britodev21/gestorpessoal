@@ -1,38 +1,44 @@
-/* Tokens visuais. Paleta inspirada em docs/imagens-exemplo/ (painel "Money"); escuro em §10.8. */
+/* Tokens visuais. Paleta da referência do Wise (§10.11): carvão neutro e um único acento amarelo. */
 :root {
   color-scheme: light;
-  --color-primary: #1f5f4a;
-  --color-primary-strong: #174a3a;
-  --color-primary-soft: #e3efe9;
+  /* Tinta de destaque: links, seleção, bordas marcadas. No claro é o carvão (o amarelo não se lê como texto). */
+  --color-primary: #1c1b20;
+  --color-primary-strong: #1c1b20;
+  /* Fundo da seleção suave (pílulas, abas, item do menu): amarelo bem claro. */
+  --color-primary-soft: #f8f3c6;
+  /* Acento do Wise (§10.11): preenchimento dos botões, do "+", da pílula marcada e do logo, sempre com texto escuro. */
+  --color-accent: #fdf27a;
+  --color-accent-hover: #f6e74f;
+  --color-on-accent: #1c1b20;
+  /* Texto sobre o vermelho de erro e de atraso (botão de excluir, selo "Atrasado"). */
+  --color-on-danger: #ffffff;
   --color-positive: #2e7d5b;
-  --color-negative: #d0644a;
-  --color-bg: #f4f6f3;
+  --color-negative: #b94a32;
+  --color-bg: #efeff1;
   --color-surface: #ffffff;
-  --color-text: #1b2420;
-  --color-muted: #5f6b66;
-  --color-border: #e2e7e3;
-  --color-focus: #3e7cb1;
+  --color-text: #1c1b20;
+  --color-muted: #66656d;
+  --color-border: #e1e1e5;
+  --color-focus: #1c1b20;
   --color-error: #b3402a;
   --color-warning-bg: #fff4d6;
   --color-warning-text: #6b4e00;
   --color-error-soft: #fbeae6;
-  /* Texto sobre a cor de destaque (botões, selos): branco no claro, quase preto no escuro. */
-  --color-on-accent: #ffffff;
-  /* Gráficos: receitas e despesas, validados para daltonismo (dataviz, ΔE protan 17,1). */
-  --color-chart-income: #2f6fb0;
+  /* Gráficos: receitas em lilás e despesas em coral, validados para daltonismo (dataviz, decisão 116). */
+  --color-chart-income: #6c63d9;
   --color-chart-expense: #d0644a;
-  /* Destaque em limão (decisão 97), o cartão invertido e o cartão com cara de cartão de crédito (§10.8). */
-  --color-highlight: #e3f264;
-  --color-on-highlight: #18210f;
-  --color-on-highlight-muted: #4a5530;
-  --color-on-highlight-border: rgb(24 33 15 / 16%);
-  --color-inverse-surface: #18201c;
-  --color-on-inverse: #eef3f0;
-  --color-inverse-muted: #a9b7b0;
-  --color-inverse-border: #2e3a35;
+  /* Cartão de destaque no amarelo do Wise (decisão 119), o cartão invertido e o cartão de fatura (§10.8). */
+  --color-highlight: #fdf27a;
+  --color-on-highlight: #1c1b20;
+  --color-on-highlight-muted: #57532c;
+  --color-on-highlight-border: rgb(28 27 32 / 16%);
+  --color-inverse-surface: #252429;
+  --color-on-inverse: #f7f7f8;
+  --color-inverse-muted: #b4b3ba;
+  --color-inverse-border: #403f46;
   --color-inverse-alert: #f29a82;
-  --color-art-start: #2a7a5e;
-  --color-art-end: #0f3328;
+  --color-art-start: #3d3c43;
+  --color-art-end: #1c1b20;
   --color-art-glow: rgb(255 255 255 / 7%);
   --color-on-art: #ffffff;
   --color-on-art-muted: rgb(255 255 255 / 74%);
@@ -59,37 +65,41 @@
   --font-size-lg: 20px;
   --font-size-xl: 28px;
 
-  --shadow-card: 0 1px 2px rgb(27 36 32 / 6%), 0 4px 16px rgb(27 36 32 / 6%);
+  --shadow-card: 0 1px 2px rgb(28 27 32 / 6%), 0 4px 16px rgb(28 27 32 / 6%);
 }
 
-/* Tema escuro (§10.8, decisão 91): superfícies grafite, texto claro, verde da marca mais aceso. As cores dos gráficos
-   foram validadas para daltonismo sobre #171d1a (validate_palette.js --mode dark). */
+/* Tema escuro (§10.11): o carvão e o amarelo da referência do Wise. As cores dos gráficos foram validadas para
+   daltonismo sobre #37363c (validate_palette.js --mode dark). */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-primary: #3fae84;
-  --color-primary-strong: #6cc9a2;
-  --color-primary-soft: #1d3a2f;
-  --color-positive: #4cb886;
-  --color-negative: #e07a5f;
-  --color-bg: #0f1412;
-  --color-surface: #171d1a;
-  --color-text: #e7ede9;
-  --color-muted: #9aa8a1;
-  --color-border: #2a3430;
-  --color-focus: #7fb3e0;
+  --color-primary: #fdf27a;
+  --color-primary-strong: #fdf27a;
+  --color-primary-soft: #403d2c;
+  --color-accent: #fdf27a;
+  --color-accent-hover: #fff7a6;
+  --color-on-accent: #1c1b20;
+  --color-on-danger: #1c1b20;
+  --color-positive: #74c69d;
+  --color-negative: #f08a70;
+  --color-bg: #252429;
+  --color-surface: #37363c;
+  --color-text: #f7f7f8;
+  /* Mais claro que o #807f87 da imagem, para ter 4,5:1 sobre o cartão (decisão 115). */
+  --color-muted: #a3a2aa;
+  --color-border: #4a4950;
+  --color-focus: #fdf27a;
   --color-error: #f08a70;
-  --color-error-soft: #3a201a;
-  --color-warning-bg: #3a2f12;
+  --color-error-soft: #45302b;
+  --color-warning-bg: #45391a;
   --color-warning-text: #f2d48a;
-  --color-on-accent: #0b1a14;
-  --color-chart-income: #5b9bd8;
-  --color-chart-expense: #e07a5f;
-  --color-inverse-surface: #e3e9e5;
-  --color-on-inverse: #121916;
-  --color-inverse-muted: #4f5d56;
-  --color-inverse-border: #c6d0cb;
+  --color-chart-income: #9790ee;
+  --color-chart-expense: #e57a5f;
+  --color-inverse-surface: #dcdcdc;
+  --color-on-inverse: #1c1b20;
+  --color-inverse-muted: #5d5c63;
+  --color-inverse-border: #c4c4c8;
   --color-inverse-alert: #a8361f;
-  --color-art-start: #1f6b52;
-  --color-art-end: #0b261e;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 16px rgb(0 0 0 / 30%);
+  --color-art-start: #55545c;
+  --color-art-end: #2e2d33;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 35%), 0 4px 16px rgb(0 0 0 / 25%);
 }

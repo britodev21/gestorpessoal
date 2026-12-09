@@ -11,5 +11,5 @@
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   // A barra do sistema com o fundo da tela (decisão 112); o mesmo valor de services/theme.ts.
   var bar = document.querySelector('meta[name="theme-color"]')
-  if (bar) bar.setAttribute('content', dark ? '#0f1412' : '#f4f6f3')
+  if (bar) bar.setAttribute('content', dark ? '#252429' : '#efeff1')
 })()

@@ -22,8 +22,8 @@ export default defineConfig({
         lang: 'pt-BR',
         categories: ['finance'],
         // O fundo da tela clara (decisão 112); com o app aberto, o tema-color acompanha o tema escolhido.
-        theme_color: '#f4f6f3',
-        background_color: '#f4f6f3',
+        theme_color: '#efeff1',
+        background_color: '#efeff1',
         display: 'standalone',
         start_url: '/',
         icons: [
