@@ -670,7 +670,7 @@ Arquivar e reativar usam os endpoints da conta (`/api/v1/accounts/{accountId}/ar
 **Respostas:**
 - **Cartão:** `id`, `accountId`, `name`, `brand`, `creditLimit`, `available`, `closingDay`, `dueDay`, `active` e `currentInvoice`. O `GET` de um acrescenta `invoices`.
 - **Fatura:** `month`, `closingDate`, `dueDate`, `totalAmount`, `paidAmount`, `remainingAmount`, `status` (`OPEN`, `CLOSED`, `PARTIALLY_PAID`, `PAID`, `OVERDUE`) e `entryId`. Uma fatura traz `items`: `transactionId`, `date`, `description`, `categoryId`, `installmentNumber`, `installmentCount`, `amount` e `canceled`.
-- **Movimentação:** a compra no cartão ganha `installmentCount` e `invoices` (os meses em que caiu).
+- **Movimentação:** a compra no cartão ganha `installmentCount`, `creditCardId` e `invoices` (os meses em que caiu, "aaaa-mm"). Nas outras movimentações, os dois primeiros são nulos e a lista é vazia.
 - **Lançamento previsto:** ganha `invoiceId` e `creditCardId`.
 
 **Erros:**

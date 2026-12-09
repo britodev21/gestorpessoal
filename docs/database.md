@@ -631,10 +631,11 @@ Somente inserção: o papel da aplicação tem apenas `SELECT` e `INSERT`.
 | credit_limit | NUMERIC(15,2) | não | `>= 0` |
 | closing_day | SMALLINT | não | `BETWEEN 1 AND 31` |
 | due_day | SMALLINT | não | `BETWEEN 1 AND 31` |
-| is_active | BOOLEAN | não | padrão `true` |
 | created_at, updated_at | TIMESTAMPTZ | não | |
 
 O nome do cartão é o nome da conta. Nenhum número de cartão é armazenado.
+
+> O cartão não tem `is_active`: arquivar e reativar são os da conta (`financial_accounts.is_active`), e duas colunas com a mesma informação poderiam divergir (decisão da fase 5).
 
 #### `invoices`
 
