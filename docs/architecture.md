@@ -568,7 +568,7 @@ O menu lateral ganha "A pagar e receber". Sem conexão, os botões que alteram d
 
 **Fica para outras fases:** parcelamento no cartão (fase 5), agenda e saldo projetado (fase 6), empréstimos (depois do MVP).
 
-### 10.6 Fase 5 — Cartão de crédito básico (proposta, aguardando aprovação)
+### 10.6 Fase 5 — Cartão de crédito básico (alinhada em 2026-12-08)
 
 **Banco:** uma migração, como em `database.md` §3.8, sem as colunas das fases seguintes:
 - `financial_accounts.account_type` passa a aceitar `CREDIT_CARD`.
@@ -795,7 +795,7 @@ Decisões do alinhamento da fase 4 (2026-12-08), propostas pelo implementador e 
 70. "Concluído" no parcelamento é calculado: nenhuma parcela em aberto e o plano não cancelado.
 71. O salário não tem fluxo próprio: é uma recorrência a receber, mensal.
 
-Decisões do alinhamento da fase 5 (2026-12-08), propostas pelo implementador e aguardando aprovação do usuário:
+Decisões do alinhamento da fase 5 (2026-12-08), propostas pelo implementador e aprovadas pelo usuário junto com o alinhamento:
 
 72. Os cartões ficam numa seção própria em Contas e numa página por cartão, sem item novo no menu: o cartão é uma conta (RN-90), e o menu do celular já tem cinco itens.
 73. Cartão não tem saldo inicial. Compras de antes de usar o app entram como compras, com a data delas, e caem nas faturas certas.
