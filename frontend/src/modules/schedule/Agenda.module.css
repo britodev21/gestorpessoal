@@ -236,6 +236,18 @@
     white-space: nowrap;
   }
 
+  .previewOut {
+    border-left: 3px solid var(--color-chart-expense);
+  }
+
+  .previewIn {
+    border-left: 3px solid var(--color-chart-income);
+  }
+
+  .previewLate {
+    border-left: 3px solid var(--color-text);
+  }
+
   .previewMore {
     color: var(--color-muted);
     font-size: var(--font-size-xs);

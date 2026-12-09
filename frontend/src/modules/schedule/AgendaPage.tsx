@@ -133,7 +133,8 @@ function DayCell({ date, entries, today, selected, onSelect }: DayCellProps) {
       </span>
       <span className={styles.preview} aria-hidden="true">
         {entries.slice(0, 2).map((entry) => (
-          <span key={entry.id} className={styles.previewItem}>{entry.description}</span>
+          <span key={entry.id} className={`${styles.previewItem} ${entry.status === 'OVERDUE' ? styles.previewLate
+            : entry.direction === 'IN' ? styles.previewIn : styles.previewOut}`}>{entry.description}</span>
         ))}
         {entries.length > 2 && <span className={styles.previewMore}>+{entries.length - 2}</span>}
       </span>
