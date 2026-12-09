@@ -115,16 +115,16 @@
     - cartão Nubank (fecha 3, vence 10) com compra de 300 (Alimentação) em 15/01;
     - transferência de 50 do Banco para uma conta "Carteira".
   - **`dashboardNumbers`:**
-    - `balance` "4670.00": 1000 + 5000 − 200 − 80 − 50 + 50 (a Carteira entra; o cartão não);
+    - `balance` "5720.00": 1000 + 5000 − 200 − 80 − 50 + 50 (a Carteira entra; o cartão não);
     - `openInvoices` "300.00";
     - `income` "5000.00" e `expense` "580.00" (200 + 80 + 300);
-    - `overdue.payable` com `count` 1 e `amount` "150.00";
-    - `next7.payable` "100.00", `next30.payable` "430.00" (Internet 100 + fatura 300 em 10/02 + o restante de 30 da Feira) e `next30.receivable` "500.00";
-    - `projectedDate` "2027-01-31" e `projectedBalance` "4390.00" (4670 − 150 − 100 − 30; nem a fatura nem o Freela vencem até lá);
+    - `overdue.payable` com `count` 2 e `amount` "180.00" (Aluguel 150 + o restante de 30 da Feira, que venceu em 12/01);
+    - `next7.payable` "100.00", `next30.payable` "400.00" (Internet 100 + fatura 300 em 10/02; os atrasados ficam de fora) e `next30.receivable` "500.00";
+    - `projectedDate` "2027-01-31" e `projectedBalance` "5440.00" (5720 − 180 − 100; nem a fatura nem o Freela vencem até lá);
     - `monthlyFlow` com 6 meses de "2026-08" a "2027-01", e o último com 5000 e 580;
     - `upcoming[0]` é o "Aluguel atrasado".
   - **`expensesByCategorySplitsSettlements`:** Alimentação 380 (80 + 300) antes de Moradia 200.
-  - **`cardInvoiceCountsOnceEverywhere`:** pagar 300 da fatura (transferência) não muda `expense`; `openInvoices` vai a "0.00"; `balance` cai 300.
+  - **`cardInvoiceCountsOnceEverywhere`:** pagar 300 da fatura (transferência) não muda `expense`; `openInvoices` vai a "0.00"; `balance` cai para "5420.00".
   - **`dashboardIsPerSpace`:** outro usuário vê zeros.
 - [ ] **Step 2: Rodar e ver falhar.** Run: `./mvnw -q test -Dtest=DashboardApiTest`. Expected: FAIL (404).
 - [ ] **Step 3: Implementar.**
@@ -142,8 +142,8 @@
   - **`agendaListsTheMonth`:** em janeiro, todos os lançamentos do mês, sem o cancelado, por vencimento, incluindo o quitado.
   - **`projectionAddsEachEntryOnItsDay`:**
     - os dias vão de 15/01 a 31/01;
-    - 15/01 = 4670 − 150 − 30 = 4490 (o atrasado e o restante da Feira, que venceu em 12/01, entram desde o primeiro dia);
-    - 20/01 = 4390.
+    - 15/01 = 5720 − 180 = 5540 (os atrasados entram desde o primeiro dia);
+    - 20/01 = 5440.
   - **`pastMonthHasNoProjection`:** dezembro/2026 dá `projection` vazia.
   - **`invalidMonth`:** "2027-13" dá 400 no campo `month`.
   - **`usesTheSpaceToday`:** com o relógio em 2027-01-16T02:30Z, o primeiro dia da projeção é 15/01.
@@ -160,7 +160,7 @@
 
 - [ ] **Step 1: Testes que falham** (`HomePage.test.tsx`):
   - os 4 cartões com os valores;
-  - a faixa "1 atrasado · R$ 150,00 a pagar", com link;
+  - a faixa "2 atrasados · R$ 180,00 a pagar", com link;
   - "Próximos dias" com 7 e 30 dias e "Saldo previsto em 31/01";
   - "Próximos lançamentos", com o primeiro sendo o atrasado e link para a agenda;
   - sem atrasados, nada de faixa;
