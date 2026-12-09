@@ -44,6 +44,11 @@ public class TransactionService {
     static final String OPENING_BALANCE_DESCRIPTION = "Saldo inicial";
     /** Índice de um saldo inicial não cancelado por conta (V8). */
     private static final String OPENING_BALANCE_INDEX = "transactions_opening_balance_key";
+    /** Recusa de transferência com cartão: o dinheiro só entra no cartão por "Pagar fatura" (decisão 79). */
+    private static final String TRANSFER_WITH_CARD =
+            "Transferências não usam cartão. Para pagar a fatura, use \"Pagar fatura\".";
+    /** A menor parcela da compra no cartão (RN-32). */
+    private static final BigDecimal MIN_INSTALLMENT = new BigDecimal("0.01");
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("date"), Sort.Order.desc("createdAt"),
             Sort.Order.desc("id"));
 
@@ -55,10 +60,12 @@ public class TransactionService {
     private final AuditLog auditLog;
     private final Clock clock;
     private final Settlements settlements;
+    private final CardPurchases cardPurchases;
 
     public TransactionService(FinancialTransactionRepository repository, TransactionTotalsQuery totalsQuery,
                               AccountService accountService, CategoryService categoryService,
-                              TenantService tenantService, AuditLog auditLog, Clock clock, Settlements settlements) {
+                              TenantService tenantService, AuditLog auditLog, Clock clock, Settlements settlements,
+                              CardPurchases cardPurchases) {
         this.repository = repository;
         this.totalsQuery = totalsQuery;
         this.accountService = accountService;
@@ -67,6 +74,7 @@ public class TransactionService {
         this.auditLog = auditLog;
         this.clock = clock;
         this.settlements = settlements;
+        this.cardPurchases = cardPurchases;
     }
 
     /**
@@ -125,12 +133,17 @@ public class TransactionService {
         return response(repository.findById(id).orElseThrow(TransactionException::notFound));
     }
 
-    /** As movimentações como a API devolve, com as alocações das quitações numa consulta só. */
+    /**
+     * As movimentações como a API devolve, com as alocações das quitações e as faturas das compras no cartão, numa
+     * consulta só de cada.
+     */
     private List<TransactionResponse> responses(List<FinancialTransaction> transactions) {
-        Map<UUID, List<SettlementAllocation>> allocations =
-                settlements.allocationsOf(transactions.stream().map(FinancialTransaction::getId).toList());
+        List<UUID> ids = transactions.stream().map(FinancialTransaction::getId).toList();
+        Map<UUID, List<SettlementAllocation>> allocations = settlements.allocationsOf(ids);
+        Map<UUID, CardPurchases.PurchaseInfo> purchases = cardPurchases.purchasesOf(ids);
         return transactions.stream()
-                .map(t -> TransactionResponse.from(t, allocations.getOrDefault(t.getId(), List.of())))
+                .map(t -> TransactionResponse.from(t, allocations.getOrDefault(t.getId(), List.of()),
+                        purchases.get(t.getId())))
                 .toList();
     }
 
@@ -186,7 +199,9 @@ public class TransactionService {
 
     /**
      * Registra uma receita, despesa, transferência ou o saldo inicial de uma conta (RN-03 a RN-07) e audita
-     * a criação (RN-70). Um segundo saldo inicial não cancelado na mesma conta é recusado com 409.
+     * a criação (RN-70). Um segundo saldo inicial não cancelado na mesma conta é recusado com 409. A despesa na
+     * conta de um cartão é uma compra (RN-91): o meio de pagamento é o cartão, e ela é distribuída nas faturas; a
+     * auditoria leva as parcelas e os meses das faturas.
      */
     @Transactional
     public TransactionResponse createTransaction(UUID userId, TransactionCommand command) {
@@ -196,12 +211,35 @@ public class TransactionService {
         if (isOpening(command.type()) && repository.existsPostedOpening(command.accountId())) {
             throw TransactionException.openingAlreadyExists();
         }
+        boolean purchase = isPurchase(command.type(), accounts.get(command.accountId()));
         FinancialTransaction transaction = FinancialTransaction.create(tenantId, userId, command.type(),
                 command.accountId(), command.destinationAccountId(), command.categoryId(), scaled(command.amount()),
-                date, descriptionOf(command), command.paymentMethod(), command.notes());
+                date, descriptionOf(command), purchase ? PaymentMethod.CREDIT_CARD : command.paymentMethod(),
+                command.notes());
         saveNow(transaction);
-        auditLog.record(ENTITY_TYPE, transaction.getId(), "CREATE", null, snapshot(transaction));
+        Map<String, Object> after = snapshot(transaction);
+        if (purchase) {
+            CardPurchases.PurchaseInfo info = cardPurchases.purchased(userId, new CardPurchases.PurchaseRecord(
+                    transaction.getId(), transaction.getAccountId(), transaction.getAmount(), date,
+                    transaction.getDescription(), installmentsOf(command)));
+            after.put("installmentCount", info.installmentCount());
+            after.put("invoices", info.invoices().stream().map(Object::toString).toList());
+        }
+        auditLog.record(ENTITY_TYPE, transaction.getId(), "CREATE", null, after);
         return response(transaction);
+    }
+
+    /** A despesa na conta de um cartão é uma compra no cartão (RN-91). */
+    private static boolean isPurchase(TransactionType type, Optional<AccountSummary> account) {
+        return type == TransactionType.EXPENSE && isCard(account);
+    }
+
+    private static boolean isCard(Optional<AccountSummary> account) {
+        return account != null && account.isPresent() && account.get().creditCard();
+    }
+
+    private static int installmentsOf(TransactionCommand command) {
+        return command.installmentCount() == null ? 1 : command.installmentCount();
     }
 
     /**
@@ -221,8 +259,10 @@ public class TransactionService {
         boolean settlement = !settlements.allocationsOf(List.of(id)).isEmpty();
         LocalDate date = validate(transaction.getTenantId(), command, accounts, transaction, settlement);
         Map<String, Object> before = snapshot(transaction);
+        boolean purchase = isPurchase(transaction.getType(), accounts.get(transaction.getAccountId()));
         transaction.update(command.type(), command.accountId(), command.destinationAccountId(), command.categoryId(),
-                scaled(command.amount()), date, descriptionOf(command), command.paymentMethod(), command.notes());
+                scaled(command.amount()), date, descriptionOf(command),
+                purchase ? PaymentMethod.CREDIT_CARD : command.paymentMethod(), command.notes());
         auditLog.record(ENTITY_TYPE, id, "UPDATE", before, snapshot(transaction));
         return response(transaction);
     }
@@ -240,9 +280,10 @@ public class TransactionService {
         }
         requireActiveAccounts(transaction, lockAccounts(accountIdsOf(transaction)));
         transaction.cancel(clock.instant(), userId, reason);
-        // grava antes de recalcular os lançamentos, para a quitação já aparecer cancelada nas consultas
+        // grava antes de recalcular os lançamentos e as faturas, para a movimentação já aparecer cancelada
         repository.flush();
         settlements.settlementCanceled(id);
+        cardPurchases.purchaseCanceled(id, reason);
         auditLog.record(ENTITY_TYPE, id, "CANCEL", Map.of("status", "POSTED"),
                 Map.of("status", "CANCELED", "cancelReason", reason));
         return response(transaction);
@@ -322,6 +363,8 @@ public class TransactionService {
         Map<String, String> errors = new LinkedHashMap<>();
         boolean transfer = command.type() == TransactionType.TRANSFER;
         UUID currentCategoryId = current == null ? null : current.getCategoryId();
+        LocalDate today = tenantService.today(tenantId);
+        LocalDate date = command.date() == null ? today : command.date();
 
         checkAccount("accountId", accounts.get(command.accountId()), errors);
         if (transfer) {
@@ -354,10 +397,10 @@ public class TransactionService {
         }
         if (settlement) {
             checkSettlementIdentity(current, command, errors);
+        } else {
+            checkCardRules(command, accounts, current, date, errors);
         }
 
-        LocalDate today = tenantService.today(tenantId);
-        LocalDate date = command.date() == null ? today : command.date();
         if (date.isAfter(today)) {
             errors.put("date", "A data não pode estar no futuro.");
         }
@@ -389,6 +432,83 @@ public class TransactionService {
         }
         if (scaled(command.amount()).compareTo(current.getAmount()) != 0) {
             errors.put("amount", "O valor da quitação não muda. Cancele e registre de novo.");
+        }
+    }
+
+    /**
+     * O cartão só recebe compras (despesas) e o pagamento da fatura (decisão 79); a compra tem de 1 a 48 parcelas de
+     * ao menos R$ 0,01 e o cartão como meio de pagamento; na compra, só descrição, categoria e observações mudam
+     * (decisão 76); e uma movimentação que não é compra não passa para o cartão.
+     */
+    private void checkCardRules(TransactionCommand command, Map<UUID, Optional<AccountSummary>> accounts,
+                                FinancialTransaction current, LocalDate date, Map<String, String> errors) {
+        boolean originCard = isCard(accounts.get(command.accountId()));
+        switch (command.type()) {
+            case INCOME -> {
+                if (originCard) {
+                    errors.put("accountId", "Receitas não usam conta de cartão.");
+                }
+            }
+            case OPENING_BALANCE -> {
+                if (originCard) {
+                    errors.put("accountId", "Cartão não tem saldo inicial.");
+                }
+            }
+            case TRANSFER -> {
+                if (originCard) {
+                    errors.put("accountId", TRANSFER_WITH_CARD);
+                }
+                if (isCard(accounts.get(command.destinationAccountId()))) {
+                    errors.put("destinationAccountId", TRANSFER_WITH_CARD);
+                }
+            }
+            case EXPENSE -> {
+                if (originCard) {
+                    checkPurchaseShape(command, errors);
+                }
+            }
+        }
+        boolean wasPurchase = current != null && isPurchase(current.getType(), accounts.get(current.getAccountId()));
+        if (wasPurchase) {
+            checkPurchaseIdentity(current, command, date, errors);
+        } else if (command.installmentCount() != null && !isPurchase(command.type(), accounts.get(command.accountId()))) {
+            errors.put("installmentCount", "Parcelas só em compras no cartão.");
+        } else if (current != null && isPurchase(command.type(), accounts.get(command.accountId()))) {
+            errors.put("accountId", "Para lançar no cartão, registre uma nova despesa.");
+        }
+    }
+
+    private static void checkPurchaseShape(TransactionCommand command, Map<String, String> errors) {
+        if (command.paymentMethod() != null && command.paymentMethod() != PaymentMethod.CREDIT_CARD) {
+            errors.put("paymentMethod", "Na compra no cartão, o meio de pagamento é o cartão.");
+        }
+        BigDecimal smallest = MIN_INSTALLMENT.multiply(BigDecimal.valueOf(installmentsOf(command)));
+        if (command.amount() != null && command.amount().signum() > 0 && scaled(command.amount()).compareTo(smallest) < 0) {
+            errors.put("amount", "Cada parcela ficaria abaixo de R$ 0,01.");
+        }
+    }
+
+    /**
+     * Valor, data, conta e parcelas da compra definem em que faturas ela caiu (RN-93): não mudam pela edição. Para
+     * corrigir, cancela-se e lança-se de novo (decisão 76).
+     */
+    private void checkPurchaseIdentity(FinancialTransaction current, TransactionCommand command, LocalDate date,
+                                       Map<String, String> errors) {
+        if (command.type() != current.getType()) {
+            errors.put("type", "O tipo da compra não muda.");
+        }
+        if (!current.getAccountId().equals(command.accountId())) {
+            errors.put("accountId", "A conta da compra não muda.");
+        }
+        if (command.amount() != null && scaled(command.amount()).compareTo(current.getAmount()) != 0) {
+            errors.put("amount", "O valor da compra não muda. Cancele e lance de novo.");
+        }
+        if (!date.equals(current.getDate())) {
+            errors.put("date", "A data da compra não muda. Cancele e lance de novo.");
+        }
+        CardPurchases.PurchaseInfo info = cardPurchases.purchasesOf(List.of(current.getId())).get(current.getId());
+        if (info != null && command.installmentCount() != null && command.installmentCount() != info.installmentCount()) {
+            errors.put("installmentCount", "As parcelas não mudam. Cancele e lance de novo.");
         }
     }
 

@@ -13,12 +13,15 @@ import tech.brunobrito.gestorpessoal.transaction.domain.TransactionType;
 
 /**
  * Movimentação como a API devolve (docs/architecture.md §10.3 e §10.4). Valor em string decimal; conta e
- * categoria só pelo id. {@code allocations} lista o que uma quitação quitou; vazia quando não é quitação.
+ * categoria só pelo id. {@code allocations} lista o que uma quitação quitou; vazia quando não é quitação. A compra
+ * no cartão traz {@code installmentCount}, {@code creditCardId} e os meses das faturas em que caiu ("aaaa-mm");
+ * nas outras movimentações eles são nulos e a lista é vazia (docs/architecture.md §10.6).
  */
 public record TransactionResponse(UUID id, TransactionType type, TransactionStatus status, UUID accountId,
                                   UUID destinationAccountId, UUID categoryId, String amount, LocalDate date,
                                   String description, PaymentMethod paymentMethod, String notes, Instant canceledAt,
-                                  String cancelReason, List<AllocationResponse> allocations) {
+                                  String cancelReason, List<AllocationResponse> allocations,
+                                  Integer installmentCount, UUID creditCardId, List<String> invoices) {
 
     /** Uma alocação da quitação: o lançamento (descrição e categoria) e os valores. */
     public record AllocationResponse(UUID scheduledEntryId, String description, UUID categoryId, String amount,
@@ -31,11 +34,16 @@ public record TransactionResponse(UUID id, TransactionType type, TransactionStat
         }
     }
 
-    static TransactionResponse from(FinancialTransaction t, List<SettlementAllocation> allocations) {
+    /** {@code purchase} é nulo quando a movimentação não é uma compra no cartão. */
+    static TransactionResponse from(FinancialTransaction t, List<SettlementAllocation> allocations,
+                                    CardPurchases.PurchaseInfo purchase) {
         return new TransactionResponse(t.getId(), t.getType(), t.getStatus(), t.getAccountId(),
                 t.getDestinationAccountId(), t.getCategoryId(), money(t.getAmount()), t.getDate(), t.getDescription(),
                 t.getPaymentMethod(), t.getNotes(), t.getCanceledAt(), t.getCancelReason(),
-                allocations.stream().map(AllocationResponse::from).toList());
+                allocations.stream().map(AllocationResponse::from).toList(),
+                purchase == null ? null : purchase.installmentCount(),
+                purchase == null ? null : purchase.creditCardId(),
+                purchase == null ? List.of() : purchase.invoices().stream().map(Object::toString).toList());
     }
 
     static String money(BigDecimal value) {

@@ -1,10 +1,13 @@
 package tech.brunobrito.gestorpessoal.schedule.application;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -12,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryStatus;
 import tech.brunobrito.gestorpessoal.schedule.domain.ScheduledEntry;
 import tech.brunobrito.gestorpessoal.schedule.infrastructure.ScheduledEntryRepository;
+import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 
 /**
  * O lançamento a pagar de cada fatura de cartão (RN-94), mantido pelo módulo de cartões: o valor acompanha o total
@@ -26,10 +30,35 @@ public class InvoiceEntries {
 
     private final ScheduledEntryRepository entries;
     private final EntryBalances balances;
+    private final Clock clock;
 
-    public InvoiceEntries(ScheduledEntryRepository entries, EntryBalances balances) {
+    public InvoiceEntries(ScheduledEntryRepository entries, EntryBalances balances, Clock clock) {
         this.entries = entries;
         this.balances = balances;
+        this.clock = clock;
+    }
+
+    /**
+     * O lançamento da fatura acompanha o total (RN-94), na transação de quem chama: trava o lançamento e o cria
+     * quando a fatura ainda não tem um e o total é positivo; total zero sem nada pago o cancela, e um total positivo
+     * o reabre. Quem chama garante que o total não fica abaixo do já pago (RN-97).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void follow(UUID userId, UUID invoiceId, String description, LocalDate dueDate, BigDecimal total) {
+        Optional<ScheduledEntry> found = entries.findByInvoiceIdForUpdate(invoiceId);
+        if (found.isEmpty()) {
+            if (total.signum() > 0) {
+                entries.save(ScheduledEntry.fromInvoice(TenantContextHolder.require(), userId, invoiceId, description,
+                        total, dueDate));
+            }
+            return;
+        }
+        ScheduledEntry entry = found.get();
+        BigDecimal paid = balances.paidAmounts(List.of(entry.getId())).get(entry.getId());
+        if (total.compareTo(paid) < 0) {
+            throw new IllegalStateException("O total da fatura ficaria abaixo do já pago: " + invoiceId);
+        }
+        entry.followInvoice(total, paid, clock.instant());
     }
 
     /** O lançamento e o pago de cada fatura pedida; fatura sem lançamento fica de fora. */

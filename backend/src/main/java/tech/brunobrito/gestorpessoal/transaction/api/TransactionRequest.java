@@ -1,6 +1,8 @@
 package tech.brunobrito.gestorpessoal.transaction.api;
 
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -39,7 +41,10 @@ public record TransactionRequest(
         PaymentMethod paymentMethod,
 
         @Size(max = 1000, message = "Use no máximo 1000 caracteres.")
-        String notes) {
+        String notes,
+        @Min(value = 1, message = "Use de 1 a 48 parcelas.")
+        @Max(value = 48, message = "Use de 1 a 48 parcelas.")
+        Integer installmentCount) {
 
     public TransactionRequest {
         description = description == null ? null : description.trim();
@@ -48,6 +53,6 @@ public record TransactionRequest(
 
     TransactionCommand toCommand() {
         return new TransactionCommand(type, accountId, destinationAccountId, categoryId, amount, date, description,
-                paymentMethod, notes);
+                paymentMethod, notes, installmentCount);
     }
 }

@@ -5,9 +5,11 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -17,12 +19,17 @@ import tech.brunobrito.gestorpessoal.account.application.AccountResponse;
 import tech.brunobrito.gestorpessoal.account.application.AccountService;
 import tech.brunobrito.gestorpessoal.card.domain.CreditCard;
 import tech.brunobrito.gestorpessoal.card.domain.Invoice;
+import tech.brunobrito.gestorpessoal.card.domain.InvoiceItem;
 import tech.brunobrito.gestorpessoal.card.infrastructure.CreditCardRepository;
+import tech.brunobrito.gestorpessoal.card.infrastructure.InvoiceItemRepository;
 import tech.brunobrito.gestorpessoal.card.infrastructure.InvoiceRepository;
+import tech.brunobrito.gestorpessoal.schedule.application.InstallmentService;
 import tech.brunobrito.gestorpessoal.schedule.application.InvoiceEntries;
 import tech.brunobrito.gestorpessoal.shared.audit.AuditLog;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
+import tech.brunobrito.gestorpessoal.transaction.application.TransactionQueries;
+import tech.brunobrito.gestorpessoal.transaction.application.TransactionSummary;
 
 /** Interface pública do módulo de cartões: cadastro, edição, consulta e faturas (docs/architecture.md §10.6). */
 @Service
@@ -32,17 +39,24 @@ public class CreditCardService {
 
     private final CreditCardRepository cards;
     private final InvoiceRepository invoices;
+    private final InvoiceItemRepository items;
     private final InvoiceBook book;
     private final InvoiceEntries entries;
     private final AccountService accounts;
+    private final InstallmentService installments;
+    private final TransactionQueries transactions;
     private final TenantService tenantService;
     private final AuditLog auditLog;
 
-    public CreditCardService(CreditCardRepository cards, InvoiceRepository invoices, InvoiceBook book,
-                             InvoiceEntries entries, AccountService accounts, TenantService tenantService,
-                             AuditLog auditLog) {
+    public CreditCardService(CreditCardRepository cards, InvoiceRepository invoices, InvoiceItemRepository items,
+                             InvoiceBook book, InvoiceEntries entries, AccountService accounts,
+                             InstallmentService installments, TransactionQueries transactions,
+                             TenantService tenantService, AuditLog auditLog) {
         this.cards = cards;
         this.invoices = invoices;
+        this.items = items;
+        this.installments = installments;
+        this.transactions = transactions;
         this.book = book;
         this.entries = entries;
         this.accounts = accounts;
@@ -108,7 +122,32 @@ public class CreditCardService {
         cards.findById(cardId).orElseThrow(CardException::notFound);
         Invoice invoice = invoices.findByCreditCardIdAndReferenceMonth(cardId, parse(month).atDay(1))
                 .orElseThrow(CardException::invoiceNotFound);
-        return book.views(List.of(invoice), today()).getFirst().withItems(List.of());
+        return book.views(List.of(invoice), today()).getFirst().withItems(itemsOf(invoice));
+    }
+
+    /**
+     * Os itens da fatura com a compra como ela está agora (descrição e categoria editáveis, RN-09), pela data da
+     * compra; os de compras canceladas vêm marcados e não entram no total (RN-98).
+     */
+    private List<InvoiceResponse.Item> itemsOf(Invoice invoice) {
+        List<InvoiceItem> found = items.findByInvoiceIdIn(List.of(invoice.getId()));
+        Map<UUID, TransactionSummary> purchases = transactions.summaries(found.stream()
+                .map(InvoiceItem::getTransactionId).distinct().toList());
+        Map<UUID, InstallmentService.InstallmentPosition> positions = installments.positionsOf(found.stream()
+                .map(InvoiceItem::getInstallmentId).filter(Objects::nonNull).toList());
+        return found.stream()
+                .map(item -> {
+                    TransactionSummary purchase = purchases.get(item.getTransactionId());
+                    InstallmentService.InstallmentPosition position = item.getInstallmentId() == null
+                            ? new InstallmentService.InstallmentPosition(1, 1)
+                            : positions.get(item.getInstallmentId());
+                    return new InvoiceResponse.Item(item.getTransactionId(), purchase.date(), purchase.description(),
+                            purchase.categoryId(), position.number(), position.count(),
+                            CreditCardResponse.money(item.getAmount()), purchase.canceled());
+                })
+                .sorted(Comparator.comparing(InvoiceResponse.Item::date)
+                        .thenComparing(InvoiceResponse.Item::description))
+                .toList();
     }
 
     private static YearMonth parse(String month) {

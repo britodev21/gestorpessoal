@@ -41,7 +41,7 @@ class EntryReferences {
         }
     }
 
-    /** Conta prevista opcional: nula passa. */
+    /** Conta prevista opcional: nula passa. A conta de um cartão não é conta prevista (§10.6). */
     void checkAccount(UUID accountId, UUID current, Map<String, String> errors) {
         if (accountId == null) {
             return;
@@ -49,6 +49,8 @@ class EntryReferences {
         Optional<AccountSummary> account = accountService.lockForMovement(accountId);
         if (account.isEmpty()) {
             errors.put("accountId", "Conta não encontrada.");
+        } else if (account.get().creditCard()) {
+            errors.put("accountId", "Lançamentos previstos não usam conta de cartão.");
         } else if (!account.get().active() && !accountId.equals(current)) {
             errors.put("accountId", "Esta conta está arquivada.");
         }

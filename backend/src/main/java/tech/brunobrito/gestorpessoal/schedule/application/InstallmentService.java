@@ -14,12 +14,14 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryDirection;
 import tech.brunobrito.gestorpessoal.schedule.domain.EntryStatus;
 import tech.brunobrito.gestorpessoal.schedule.domain.Installment;
 import tech.brunobrito.gestorpessoal.schedule.domain.InstallmentPlan;
 import tech.brunobrito.gestorpessoal.schedule.domain.InstallmentSplit;
+import tech.brunobrito.gestorpessoal.schedule.domain.PlanSource;
 import tech.brunobrito.gestorpessoal.schedule.domain.PlanStatus;
 import tech.brunobrito.gestorpessoal.schedule.domain.ScheduledEntry;
 import tech.brunobrito.gestorpessoal.schedule.infrastructure.InstallmentPlanRepository;
@@ -29,9 +31,20 @@ import tech.brunobrito.gestorpessoal.shared.audit.AuditLog;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 
-/** Parcelamentos de boleto e carnê do tenant ativo (docs/architecture.md §10.5, RN-30 a RN-37). */
+/**
+ * Parcelamentos de boleto e carnê do tenant ativo (docs/architecture.md §10.5, RN-30 a RN-37) e o plano das compras
+ * parceladas no cartão (RN-95), que fica fora das telas de parcelamento: as parcelas dele entram nas faturas.
+ */
 @Service
 public class InstallmentService {
+
+    /** Uma parcela da compra no cartão: o id, o número e o valor (RN-32). */
+    public record CardInstallment(UUID id, int number, BigDecimal amount) {
+    }
+
+    /** A posição de uma parcela no plano: "parcela {number} de {count}". */
+    public record InstallmentPosition(int number, int count) {
+    }
 
     static final String ENTITY_TYPE = "INSTALLMENT_PLAN";
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
@@ -64,7 +77,7 @@ public class InstallmentService {
     /** Os parcelamentos, do mais recente ao mais antigo, sem as parcelas. */
     @Transactional(readOnly = true)
     public List<InstallmentPlanResponse> list() {
-        List<InstallmentPlan> found = plans.findAll(NEWEST_FIRST);
+        List<InstallmentPlan> found = plans.findBySourceType(PlanSource.MANUAL, NEWEST_FIRST);
         Map<UUID, List<Parcel>> parcels = parcelsOf(found.stream().map(InstallmentPlan::getId).toList());
         LocalDate today = today();
         return found.stream()
@@ -75,7 +88,8 @@ public class InstallmentService {
     /** Um parcelamento, com cada parcela e o lançamento dela. */
     @Transactional(readOnly = true)
     public InstallmentPlanResponse get(UUID id) {
-        InstallmentPlan plan = plans.findById(id).orElseThrow(ScheduleException::planNotFound);
+        InstallmentPlan plan = plans.findById(id).filter(InstallmentService::isManual)
+                .orElseThrow(ScheduleException::planNotFound);
         return response(plan, parcelsOf(List.of(id)).getOrDefault(id, List.of()), today(), true);
     }
 
@@ -117,7 +131,8 @@ public class InstallmentService {
      */
     @Transactional
     public InstallmentPlanResponse cancel(UUID id, String reason) {
-        InstallmentPlan plan = plans.findByIdForUpdate(id).orElseThrow(ScheduleException::planNotFound);
+        InstallmentPlan plan = plans.findByIdForUpdate(id).filter(InstallmentService::isManual)
+                .orElseThrow(ScheduleException::planNotFound);
         if (plan.getStatus() == PlanStatus.CANCELED) {
             throw ScheduleException.planCanceled();
         }
@@ -130,6 +145,54 @@ public class InstallmentService {
         auditLog.record(ENTITY_TYPE, id, "CANCEL", Map.of("status", PlanStatus.ACTIVE.name()),
                 Map.of("status", PlanStatus.CANCELED.name(), "cancelReason", reason));
         return get(id);
+    }
+
+    /** O plano da compra no cartão só aparece pela compra e pelas faturas (RN-95). */
+    private static boolean isManual(InstallmentPlan plan) {
+        return plan.getSourceType() == PlanSource.MANUAL;
+    }
+
+    /**
+     * Cria o plano da compra parcelada no cartão e as parcelas, na transação de quem grava a compra (RN-95): os
+     * centavos vão para a 1ª (RN-32) e o vencimento de cada parcela é o da fatura em que ela cai
+     * ({@code dueDates}, uma data por parcela). Sem lançamentos previstos nem auditoria (a compra é auditada).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<CardInstallment> createCardPlan(UUID userId, UUID transactionId, String description,
+                                                BigDecimal total, List<LocalDate> dueDates) {
+        UUID tenantId = TenantContextHolder.require();
+        InstallmentSplit split = InstallmentSplit.fromTotal(total, dueDates.size(), dueDates.getFirst());
+        InstallmentPlan plan = plans.save(InstallmentPlan.forCardPurchase(tenantId, userId, transactionId, description,
+                split.total(), dueDates.size(), dueDates.getFirst()));
+        List<CardInstallment> created = new ArrayList<>();
+        for (InstallmentSplit.Part part : split.parts()) {
+            Installment installment = installments.save(Installment.create(tenantId, plan.getId(), part.number(),
+                    part.amount(), dueDates.get(part.number() - 1)));
+            created.add(new CardInstallment(installment.getId(), part.number(), part.amount()));
+        }
+        // grava agora: os itens das faturas apontam para as parcelas
+        installments.flush();
+        return created;
+    }
+
+    /** Cancela o plano da compra no cartão, se ela foi parcelada (RN-98), com o motivo cortado em 255. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelCardPlan(UUID transactionId, String reason) {
+        plans.findByTransactionIdForUpdate(transactionId).ifPresent(plan -> plan.cancel(clock.instant(),
+                reason.length() <= REASON_MAX ? reason : reason.substring(0, REASON_MAX)));
+    }
+
+    /** O número de cada parcela pedida e quantas o plano dela tem. */
+    @Transactional(readOnly = true)
+    public Map<UUID, InstallmentPosition> positionsOf(Collection<UUID> installmentIds) {
+        if (installmentIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Installment> found = installments.findAllById(installmentIds);
+        Map<UUID, Integer> counts = plans.findAllById(found.stream().map(Installment::getPlanId).distinct().toList())
+                .stream().collect(Collectors.toMap(InstallmentPlan::getId, InstallmentPlan::getInstallmentCount));
+        return found.stream().collect(Collectors.toMap(Installment::getId,
+                installment -> new InstallmentPosition(installment.getNumber(), counts.get(installment.getPlanId()))));
     }
 
     /** Divide pelo valor informado; os erros de valor vão para o campo (RN-31, RN-32). */
