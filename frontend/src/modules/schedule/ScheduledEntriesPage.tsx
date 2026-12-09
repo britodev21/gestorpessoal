@@ -1,4 +1,4 @@
-import { Repeat } from 'lucide-react'
+import { CreditCard as CardIcon, Repeat } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toFormError, type FormError } from '../../components/apiErrors'
@@ -172,13 +172,21 @@ function EntryRow({ entry, categories, selected, onToggle }: EntryRowProps) {
   const category = categories.find((option) => option.id === entry.categoryId)
   const open = isOpen(entry.status)
   const partial = open && entry.paidAmount !== '0.00'
+  // A fatura do cartão leva à fatura (o mês dela é o do vencimento, RN-92); ela não é editada à mão.
+  const invoice = entry.sourceType === 'INVOICE' && entry.creditCardId !== null
+  const to = invoice ? `/cartoes/${entry.creditCardId}/faturas/${entry.dueDate.slice(0, 7)}` : `/previstos/${entry.id}`
   return (
     <li className={styles.item}>
       {open && (
         <input type="checkbox" className={styles.check} checked={selected} onChange={onToggle}
           aria-label={`Selecionar ${entry.description}`} />
       )}
-      <Link to={`/previstos/${entry.id}`} className={styles.row}>
+      <Link to={to} className={styles.row}>
+        {invoice && (
+          <span className={styles.icon} style={{ backgroundColor: 'var(--color-primary)' }} aria-hidden="true">
+            <CardIcon size={18} />
+          </span>
+        )}
         {category && (
           <span className={styles.icon} style={{ backgroundColor: category.color }} aria-hidden="true">
             <CategoryIcon name={category.icon} />
@@ -194,7 +202,7 @@ function EntryRow({ entry, categories, selected, onToggle }: EntryRowProps) {
             {entry.description}
           </span>
           <span className={styles.meta}>
-            Vence {formatDate(entry.dueDate)}{category ? ` · ${category.name}` : ''}
+            Vence {formatDate(entry.dueDate)}{category ? ` · ${category.name}` : invoice ? ' · Fatura do cartão' : ''}
           </span>
         </span>
         <span className={styles.values}>

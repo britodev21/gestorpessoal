@@ -17,6 +17,7 @@ describe('AccountFormPage', () => {
       if (path === '/accounts' && init?.method === 'POST') return json(201, created)
       if (path === '/accounts') return json(200, [created])
       if (path === '/categories') return json(200, [])
+      if (path === '/credit-cards') return json(200, [])
       return undefined
     })
     const user = userEvent.setup()

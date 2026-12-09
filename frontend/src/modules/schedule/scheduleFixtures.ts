@@ -37,6 +37,13 @@ export const salarioPrevisto: ScheduledEntry = {
   paidAmount: '5000.00', remainingAmount: '0.00', dueDate: '2026-12-05', categoryId: 'c2',
 }
 
+/** O lançamento a pagar da fatura de fevereiro/2027 do cartão Nubank (k1): sem categoria (RN-94). */
+export const faturaFevereiro: ScheduledEntry = {
+  ...base, id: 'e9', direction: 'OUT', status: 'PENDING', sourceType: 'INVOICE', description: 'Fatura Nubank — fevereiro/2027',
+  amount: '1240.00', remainingAmount: '1240.00', dueDate: '2027-02-10', categoryId: null, accountId: null,
+  invoiceId: 'i2', creditCardId: 'k1',
+}
+
 /** Uma página da lista, com totais padrão. */
 export function entryPageOf(items: ScheduledEntry[], extra: Partial<EntryPage> = {}): EntryPage {
   return {

@@ -11,13 +11,17 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useTenantData } from '../../hooks/useTenantData'
 import { createAccountApi } from '../../services/accountApi'
 import { createCategoryApi } from '../../services/categoryApi'
+import { createCreditCardApi } from '../../services/creditCardApi'
 import { createScheduleApi, type ScheduleApi } from '../../services/scheduleApi'
 import { formatDate, formatInstantDate, todayIn } from '../../services/dates'
-import { formatMoneyInput, parseMoneyInput, withSign } from '../../services/money'
+import { formatMoney, formatMoneyInput, parseMoneyInput, toCents, withSign } from '../../services/money'
 import { createTransactionApi, type TransactionApi } from '../../services/transactionApi'
 import type {
-  Account, Category, PaymentMethod, ScheduledEntry, Transaction, TransactionInput, TransactionType,
+  Account, Category, CreditCard, PaymentMethod, ScheduledEntry, Transaction, TransactionInput, TransactionType,
 } from '../../services/types'
+import { dayMonth, monthLabel, shortMonthLabel } from '../cards/cardLabels'
+import { dueDate, purchaseMonths } from '../cards/invoiceCalendar'
+import { splitInstallments } from '../schedule/installmentSplit'
 import {
   PAYMENT_METHOD_LABELS, PAYMENT_METHOD_OPTIONS, TRANSACTION_TYPE_LABELS, TRANSACTION_TYPES, transactionTypeFromQuery,
 } from './transactionTypes'
@@ -32,11 +36,13 @@ export function TransactionFormPage() {
   const accountApi = useMemo(() => createAccountApi(api), [api])
   const categoryApi = useMemo(() => createCategoryApi(api), [api])
   const scheduleApi = useMemo(() => createScheduleApi(api), [api])
+  const cardApi = useMemo(() => createCreditCardApi(api), [api])
   const load = useCallback(() => Promise.all([
     accountApi.listAccounts(),
     categoryApi.listCategories(),
     id ? transactionApi.getTransaction(id) : Promise.resolve(null),
-  ]), [accountApi, categoryApi, transactionApi, id])
+    cardApi.listCards(),
+  ]), [accountApi, categoryApi, transactionApi, cardApi, id])
   const { state } = useTenantData(load)
   const transaction = state.status === 'ready' ? state.data[2] : null
   // O saldo inicial tem formulário próprio: na criação vem pela URL (aberto pela conta); na edição, pelo tipo.
@@ -59,7 +65,7 @@ export function TransactionFormPage() {
       )}
       {state.status === 'ready' && !opening && (
         <TransactionForm key={transaction?.id ?? 'nova'} initial={transaction} accounts={state.data[0]}
-          categories={state.data[1]} initialType={transactionTypeFromQuery(searchParams.get('tipo'))}
+          cards={state.data[3]} categories={state.data[1]} initialType={transactionTypeFromQuery(searchParams.get('tipo'))}
           transactionApi={transactionApi} scheduleApi={scheduleApi} />
       )}
     </div>
@@ -74,10 +80,36 @@ function listPathFor(date: string) {
 interface TransactionFormProps {
   initial: Transaction | null
   accounts: Account[]
+  cards: CreditCard[]
   categories: Category[]
   initialType: TransactionType | null
   transactionApi: TransactionApi
   scheduleApi: ScheduleApi
+}
+
+/** Compra no cartão: de 1 a 48 parcelas (§12 item 75). */
+const MAX_CARD_INSTALLMENTS = 48
+
+/**
+ * Em que fatura cai a compra (RN-93), e em quanto fica cada parcela (RN-32): "Cai na fatura de março (vence 10/03)"
+ * ou "Cai nas faturas de março a dezembro: 10x de R$ 120,00". Quem decide é o servidor; isto é só a dica.
+ */
+function purchaseHint(card: CreditCard, date: string, count: number, amount: string | null, today: string): string {
+  const months = purchaseMonths(card, date, count)
+  const first = months[0]
+  if (count === 1) {
+    const due = first === card.currentInvoice.month ? card.currentInvoice.dueDate : dueDate(first, card.dueDay)
+    return `Cai na fatura de ${shortMonthLabel(first, today)} (vence ${dayMonth(due)})`
+  }
+  const range = `Cai nas faturas de ${shortMonthLabel(first, today)} a ${shortMonthLabel(months[count - 1], today)}`
+  const split = amount !== null && !amount.startsWith('-') && amount !== '0.00'
+    ? splitInstallments('total', amount, count, `${first}-01`) : null
+  if (!split) return range
+  const head = split.parts[0].amount
+  const tail = split.parts[1].amount
+  return head === tail
+    ? `${range}: ${count}x de ${formatMoney(tail)}`
+    : `${range}: ${formatMoney(head)} na 1ª e ${count - 1}x de ${formatMoney(tail)}`
 }
 
 /** "dd/mm" de uma data da API, para as frases curtas da sugestão. */
@@ -86,7 +118,7 @@ function dayAndMonth(isoDate: string) {
 }
 
 function TransactionForm({
-  initial, accounts, categories, initialType, transactionApi, scheduleApi,
+  initial, accounts, cards, categories, initialType, transactionApi, scheduleApi,
 }: TransactionFormProps) {
   const navigate = useNavigate()
   const online = useOnlineStatus()
@@ -106,6 +138,7 @@ function TransactionForm({
   const [description, setDescription] = useState(initial?.description ?? '')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>(initial?.paymentMethod ?? '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
+  const [installments, setInstallments] = useState(String(initial?.installmentCount ?? 1))
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<FormError | null>(null)
   const [saving, setSaving] = useState(false)
@@ -120,11 +153,20 @@ function TransactionForm({
   const transfer = type === 'TRANSFER'
   // Quitação: tipo, conta e valor vêm dos lançamentos que ela quitou; não tem categoria (RN-09).
   const settlement = (initial?.allocations ?? []).length > 0
+  // Compra no cartão: despesa na conta de um cartão (RN-91). Na edição, só descrição, categoria e observações
+  // mudam, porque valor, data, conta e parcelas definem as faturas (decisão 76).
+  const cardOf = (id: string | null) => cards.find((card) => card.accountId === id)
+  const wasPurchase = initial !== null && initial.installmentCount !== null
+  const card = type === 'EXPENSE' ? cardOf(accountId) : undefined
+  const purchase = card !== undefined
+  const installmentCount = Number(installments)
+  const validInstallments = Number.isInteger(installmentCount) && installmentCount >= 1
+    && installmentCount <= MAX_CARD_INSTALLMENTS
 
   // Sugestão de quitação (RN-19): ao lançar receita ou despesa com valor e data, procura um lançamento
   // previsto em aberto parecido. A resposta vale só para o valor, a data e o tipo em que foi pedida.
   const parsedAmount = parseMoneyInput(amount)
-  const suggestionKey = !initial && (type === 'EXPENSE' || type === 'INCOME') && parsedAmount !== null
+  const suggestionKey = !initial && !purchase && (type === 'EXPENSE' || type === 'INCOME') && parsedAmount !== null
     && !parsedAmount.startsWith('-') && parsedAmount !== '0.00' && date !== ''
     ? `${type}|${parsedAmount}|${date}` : null
   const [matches, setMatches] = useState<{ key: string; entries: ScheduledEntry[] } | null>(null)
@@ -152,7 +194,15 @@ function TransactionForm({
 
   const usedByInitial = (account: Account) =>
     account.id === initial?.accountId || account.id === initial?.destinationAccountId
-  const accountOptions = accounts.filter((account) => account.active || usedByInitial(account))
+  // A conta do cartão só recebe compras: despesa nova, ou a própria compra na edição (decisão 79).
+  const accountOptions = accounts.filter((account) => (account.active || usedByInitial(account))
+    && (account.type !== 'CREDIT_CARD' || usedByInitial(account) || (type === 'EXPENSE' && !initial)))
+  const accountLabel = (account: Account) => `${account.name}${account.type === 'CREDIT_CARD' ? ' (cartão)' : ''}`
+    + (account.active ? '' : ' (arquivada)')
+  const hint = purchase && card && !initial && validInstallments && date
+    ? purchaseHint(card, date, installmentCount, parsedAmount, today) : null
+  const overLimit = purchase && card && !initial && parsedAmount !== null && !parsedAmount.startsWith('-')
+    && toCents(parsedAmount) > toCents(card.available)
   const categoryOptions = categories.filter((category) =>
     category.type === type && (category.active || category.id === initial?.categoryId))
   const paymentOptions: PaymentMethod[] = initial?.paymentMethod === 'CREDIT_CARD'
@@ -170,6 +220,8 @@ function TransactionForm({
 
   function changeType(next: TransactionType) {
     if (next !== type) setCategoryId('')
+    // Só a despesa usa a conta do cartão.
+    if (next !== 'EXPENSE' && cardOf(accountId)) setAccountId('')
     setType(next)
   }
 
@@ -192,10 +244,12 @@ function TransactionForm({
       errors.categoryId = 'Escolha a categoria.'
     }
     if (!description.trim()) errors.description = 'Informe a descrição.'
+    if (purchase && !wasPurchase && !validInstallments) errors.installmentCount = 'Use de 1 a 48 parcelas.'
     setFieldErrors(errors)
     setFormError(null)
     if (Object.keys(errors).length > 0 || parsed === null) return
 
+    const cardPurchase = purchase || wasPurchase
     const input: TransactionInput = {
       type,
       accountId,
@@ -204,8 +258,10 @@ function TransactionForm({
       amount: parsed,
       date,
       description: description.trim(),
-      paymentMethod: paymentMethod || null,
+      // Na compra no cartão, o meio de pagamento é o cartão (o servidor grava).
+      paymentMethod: cardPurchase ? null : paymentMethod || null,
       notes: notes.trim() || null,
+      ...(cardPurchase ? { installmentCount: initial?.installmentCount ?? installmentCount } : {}),
     }
     submitting.current = true
     setSaving(true)
@@ -257,8 +313,9 @@ function TransactionForm({
         {formError && <FormAlert title={formError.title} detail={formError.detail} />}
 
         {settlement && initial && <SettledEntries transaction={initial} />}
+        {wasPurchase && initial && <PurchaseInvoices transaction={initial} />}
 
-        <fieldset className={styles.typeChoice} disabled={readOnly || settlement}>
+        <fieldset className={styles.typeChoice} disabled={readOnly || settlement || wasPurchase}>
           <legend>Tipo</legend>
           {TRANSACTION_TYPES.map((option) => (
             <label key={option} className={styles.typeOption}>
@@ -270,9 +327,9 @@ function TransactionForm({
 
         <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
           placeholder="0,00" error={fieldErrors.amount ?? fieldErrors['allocations[0].amount']}
-          disabled={readOnly || settlement} autoComplete="off" />
+          disabled={readOnly || settlement || wasPurchase} autoComplete="off" />
         <FormField label="Data" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)}
-          error={fieldErrors.date} disabled={readOnly} />
+          error={fieldErrors.date} disabled={readOnly || wasPurchase} />
         {startsLater && !readOnly && (
           <p className={ui.notice}>
             Esta data é anterior ao saldo inicial da conta ({formatDate(startsLater)}). A
@@ -281,22 +338,29 @@ function TransactionForm({
         )}
 
         <SelectField label={transfer ? 'De' : 'Conta'} value={accountId} onChange={(e) => setAccountId(e.target.value)}
-          error={fieldErrors.accountId} disabled={readOnly || settlement}>
+          error={fieldErrors.accountId} disabled={readOnly || settlement || wasPurchase}>
           <option value="">Escolha a conta</option>
           {accountOptions.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.active ? account.name : `${account.name} (arquivada)`}
-            </option>
+            <option key={account.id} value={account.id}>{accountLabel(account)}</option>
           ))}
         </SelectField>
+        {(purchase || wasPurchase) && (
+          <FormField label="Parcelas" value={installments} onChange={(e) => setInstallments(e.target.value)}
+            inputMode="numeric" maxLength={2} error={fieldErrors.installmentCount}
+            disabled={readOnly || wasPurchase} autoComplete="off" />
+        )}
+        {hint && <p className={styles.hint}>{hint}</p>}
+        {overLimit && card && (
+          <p className={ui.notice}>
+            Passa do disponível no cartão ({formatMoney(card.available)}). A compra é registrada mesmo assim.
+          </p>
+        )}
         {transfer && (
           <SelectField label="Para" value={destinationId} onChange={(e) => setDestinationId(e.target.value)}
             error={fieldErrors.destinationAccountId} disabled={readOnly}>
             <option value="">Escolha a conta de destino</option>
             {accountOptions.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.active ? account.name : `${account.name} (arquivada)`}
-              </option>
+              <option key={account.id} value={account.id}>{accountLabel(account)}</option>
             ))}
           </SelectField>
         )}
@@ -351,14 +415,16 @@ function TransactionForm({
 
         <FormField label="Descrição" value={description} onChange={(e) => setDescription(e.target.value)}
           maxLength={255} error={fieldErrors.description} disabled={readOnly} autoComplete="off" />
-        <SelectField label="Meio de pagamento" value={paymentMethod}
-          onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod | '')} error={fieldErrors.paymentMethod}
-          disabled={readOnly}>
-          <option value="">Não informado</option>
-          {paymentOptions.map((option) => (
-            <option key={option} value={option}>{PAYMENT_METHOD_LABELS[option]}</option>
-          ))}
-        </SelectField>
+        {!purchase && !wasPurchase && (
+          <SelectField label="Meio de pagamento" value={paymentMethod}
+            onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod | '')} error={fieldErrors.paymentMethod}
+            disabled={readOnly}>
+            <option value="">Não informado</option>
+            {paymentOptions.map((option) => (
+              <option key={option} value={option}>{PAYMENT_METHOD_LABELS[option]}</option>
+            ))}
+          </SelectField>
+        )}
         <TextAreaField label="Observações" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000}
           error={fieldErrors.notes} disabled={readOnly} />
 
@@ -390,6 +456,26 @@ function SettledEntries({ transaction }: { transaction: Transaction }) {
         ))}
       </ul>
       <p className={ui.muted}>Tipo, conta e valor vêm dos lançamentos. Para mudar, cancele e registre de novo.</p>
+    </section>
+  )
+}
+
+/** As faturas em que a compra no cartão caiu, com link para cada uma (§10.6). */
+function PurchaseInvoices({ transaction }: { transaction: Transaction }) {
+  const titleId = useId()
+  return (
+    <section className={ui.infoBlock} aria-labelledby={titleId}>
+      <h2 id={titleId} className={ui.subtitle}>Compra no cartão</h2>
+      <p className={ui.muted}>Valor, data, conta e parcelas não mudam. Para corrigir, cancele e lance de novo.</p>
+      <p>
+        Faturas:{' '}
+        {transaction.invoices.map((month, index) => (
+          <span key={month}>
+            {index > 0 && ', '}
+            <Link to={`/cartoes/${transaction.creditCardId}/faturas/${month}`}>{monthLabel(month)}</Link>
+          </span>
+        ))}
+      </p>
     </section>
   )
 }

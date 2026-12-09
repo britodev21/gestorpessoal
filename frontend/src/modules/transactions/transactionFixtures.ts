@@ -20,6 +20,13 @@ export const mercado: Transaction = {
   description: 'Mercado', paymentMethod: 'PIX',
 }
 
+/** Compra de R$ 300,00 no cartão Nubank (conta c1), em 3x, nas faturas de fevereiro a abril de 2027. */
+export const compraCartao: Transaction = {
+  ...base, id: 't9', type: 'EXPENSE', accountId: 'c1', categoryId: 'c1', amount: '300.00', date: '2027-01-15',
+  description: 'Geladeira', paymentMethod: 'CREDIT_CARD', installmentCount: 3, creditCardId: 'k1',
+  invoices: ['2027-02', '2027-03', '2027-04'],
+}
+
 export const salarioRecebido: Transaction = {
   ...base, id: 't2', type: 'INCOME', accountId: 'a1', categoryId: 'c2', amount: '5000.00', date: '2026-12-05',
   description: 'Salário',

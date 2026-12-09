@@ -37,8 +37,10 @@ export function SettlementPage() {
   const { state } = useTenantData(load)
   const entries = state.status === 'ready' ? state.data[1] : []
   const direction = entries[0]?.direction ?? 'OUT'
-  // Só lançamentos em aberto, todos da mesma direção, podem ser quitados juntos.
-  const valid = entries.length > 0 && entries.every((entry) => isOpen(entry.status) && entry.direction === direction)
+  // Só lançamentos em aberto, todos da mesma direção, podem ser quitados juntos; a fatura é paga sozinha (decisão 78).
+  const mixedInvoice = entries.length > 1 && entries.some((entry) => entry.sourceType === 'INVOICE')
+  const valid = entries.length > 0 && !mixedInvoice
+    && entries.every((entry) => isOpen(entry.status) && entry.direction === direction)
 
   return (
     <div className={`${ui.page} ${ui.narrow}`}>
@@ -49,7 +51,9 @@ export function SettlementPage() {
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
       {(state.status === 'error' || (state.status === 'ready' && !valid)) && (
         <section className={`${ui.card} ${ui.empty}`}>
-          <p className={ui.muted}>Escolha lançamentos em aberto da mesma aba.</p>
+          <p className={ui.muted}>
+            {mixedInvoice ? 'A fatura é paga sozinha. Volte e escolha só ela.' : 'Escolha lançamentos em aberto da mesma aba.'}
+          </p>
           <Link to="/previstos">Voltar para a lista</Link>
         </section>
       )}
@@ -80,7 +84,8 @@ function SettlementForm({ entries, accounts, scheduleApi }: SettlementFormProps)
   const today = todayIn(activeTenant?.timezone)
   const direction = entries[0].direction
   const verb = SETTLE_VERB[direction]
-  const activeAccounts = accounts.filter((account) => account.active)
+  // Quem paga ou recebe é uma conta que não é cartão (RN-15); a fatura vai para o cartão como transferência (RN-96).
+  const activeAccounts = accounts.filter((account) => account.active && account.type !== 'CREDIT_CARD')
   // Conta padrão: a prevista do primeiro lançamento que tiver uma ativa.
   const suggested = entries.map((entry) => entry.accountId)
     .find((id) => id !== null && activeAccounts.some((account) => account.id === id))
@@ -202,7 +207,7 @@ function SettlementForm({ entries, accounts, scheduleApi }: SettlementFormProps)
               {entryError && <p className={ui.negative}>{entryError}</p>}
               <FormField label="Valor a quitar" value={allocation.amount} inputMode="decimal" autoComplete="off"
                 onChange={(e) => change(index, { amount: e.target.value })} error={fieldErrors[`${field}amount`]} />
-              {!allocation.extrasOpen ? (
+              {entry.sourceType === 'INVOICE' ? null : !allocation.extrasOpen ? (
                 <button type="button" className={styles.linkButton}
                   onClick={() => change(index, { extrasOpen: true })}>Juros ou desconto</button>
               ) : (

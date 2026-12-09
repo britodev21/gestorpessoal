@@ -175,3 +175,10 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* Dica da compra no cartão: em que faturas ela cai (RN-93). */
+.hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}

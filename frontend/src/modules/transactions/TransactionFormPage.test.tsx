@@ -1,14 +1,15 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { delayed, json, type Handler } from '../../test/fakeApi'
 import { bodyOf, renderApp } from '../../test/renderApp'
-import type { Account } from '../../services/types'
+import type { Account, CreditCard } from '../../services/types'
 import { bancoAntigo, carteira, nubank, todayInCampoGrande } from '../accounts/accountFixtures'
+import { nubankCard, nubankCardAccount } from '../cards/cardFixtures'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
 import { aluguel, luz } from '../schedule/scheduleFixtures'
 import {
-  mercado, pageOf, pagamentoAluguel, saldoInicialCarteira, saldoInicialNubank, uberCancelado,
+  compraCartao, mercado, pageOf, pagamentoAluguel, saldoInicialCarteira, saldoInicialNubank, uberCancelado,
 } from './transactionFixtures'
 
 afterEach(() => {
@@ -17,11 +18,13 @@ afterEach(() => {
 })
 
 /** API falsa com contas, categorias e as movimentações de exemplo; {@code extra} responde o resto. */
-function api(extra: Handler = () => undefined, accounts: Account[] = [nubank, carteira, bancoAntigo]): Handler {
+function api(extra: Handler = () => undefined, accounts: Account[] = [nubank, carteira, bancoAntigo],
+  cards: CreditCard[] = []): Handler {
   return (path, init) => {
     const response = extra(path, init)
     if (response) return response
     if (path === '/accounts') return json(200, accounts)
+    if (path === '/credit-cards') return json(200, cards)
     if (path === '/categories') return json(200, [moradia, salario, antiga])
     if (path === '/transactions/t1') return json(200, mercado)
     if (path === '/transactions/t4') return json(200, uberCancelado)
@@ -429,6 +432,110 @@ describe('TransactionFormPage', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+  })
+
+  describe('credit card purchase', () => {
+    const withCard = (extra?: Handler) => api(extra, [nubank, carteira, nubankCardAccount], [nubankCard])
+
+    beforeEach(() => {
+      // 15/01/2027 em Campo Grande: a compra de hoje cai na fatura de fevereiro (fecha 03/02, vence 10/02)
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2027-01-15T15:00:00Z'))
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('shows installments and the invoice hint, without payment method', async () => {
+      renderApp('/movimentacoes/nova', withCard())
+      const user = userEvent.setup()
+
+      await user.selectOptions(await screen.findByLabelText('Conta'), 'c1')
+      expect(screen.getByRole('option', { name: 'Nubank (cartão)' })).toBeInTheDocument()
+      expect(screen.queryByLabelText('Meio de pagamento')).not.toBeInTheDocument()
+      expect(screen.getByText('Cai na fatura de fevereiro (vence 10/02)')).toBeInTheDocument()
+
+      await user.type(screen.getByLabelText('Valor'), '1.200,00')
+      const installments = screen.getByLabelText('Parcelas')
+      await user.clear(installments)
+      await user.type(installments, '10')
+      expect(screen.getByText('Cai nas faturas de fevereiro a novembro: 10x de R$ 120,00')).toBeInTheDocument()
+
+      await user.clear(installments)
+      await user.type(installments, '7')
+      expect(screen.getByText(/R\$\s171,48 na 1ª e 6x de R\$\s171,42/)).toBeInTheDocument()
+    })
+
+    it('warns when the purchase passes the available limit (decisão 74)', async () => {
+      renderApp('/movimentacoes/nova', withCard())
+      const user = userEvent.setup()
+
+      await user.selectOptions(await screen.findByLabelText('Conta'), 'c1')
+      await user.type(screen.getByLabelText('Valor'), '6.000,00')
+
+      expect(screen.getByText(/Passa do disponível no cartão \(R\$\s5\.000,00\)\. A compra é registrada mesmo assim\./))
+        .toBeInTheDocument()
+    })
+
+    it('sends the installments and no payment method', async () => {
+      const fetchMock = renderApp('/movimentacoes/nova', withCard((path, init) =>
+        path === '/transactions' && init?.method === 'POST' ? json(201, compraCartao) : undefined))
+      const user = userEvent.setup()
+
+      await user.type(await screen.findByLabelText('Valor'), '300')
+      await user.selectOptions(screen.getByLabelText('Conta'), 'c1')
+      await user.selectOptions(screen.getByLabelText('Categoria'), 'c1')
+      await user.type(screen.getByLabelText('Descrição'), 'Geladeira')
+      await user.clear(screen.getByLabelText('Parcelas'))
+      await user.type(screen.getByLabelText('Parcelas'), '3')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      await waitFor(() => expect(calls(fetchMock, 'POST', '/api/v1/transactions')).toHaveLength(1))
+      expect(bodyOf(calls(fetchMock, 'POST', '/api/v1/transactions')[0][1])).toMatchObject({
+        type: 'EXPENSE', accountId: 'c1', amount: '300.00', installmentCount: 3, paymentMethod: null,
+      })
+    })
+
+    it('keeps cards out of income and transfers (decisão 79)', async () => {
+      renderApp('/movimentacoes/nova', withCard())
+      const user = userEvent.setup()
+
+      expect(within(await screen.findByLabelText('Conta')).getByRole('option', { name: 'Nubank (cartão)' }))
+        .toBeInTheDocument()
+      await user.click(screen.getByLabelText('Receita'))
+      expect(within(screen.getByLabelText('Conta')).queryByRole('option', { name: /cartão/ })).not.toBeInTheDocument()
+      await user.click(screen.getByLabelText('Transferência'))
+      expect(within(screen.getByLabelText('De')).queryByRole('option', { name: /cartão/ })).not.toBeInTheDocument()
+      expect(within(screen.getByLabelText('Para')).queryByRole('option', { name: /cartão/ })).not.toBeInTheDocument()
+    })
+
+    it('locks amount, date, account and installments when editing a purchase (decisão 76)', async () => {
+      const fetchMock = renderApp('/movimentacoes/t9', withCard((path, init) => {
+        if (path === '/transactions/t9' && init?.method === 'PUT') return json(200, compraCartao)
+        if (path === '/transactions/t9') return json(200, compraCartao)
+        return undefined
+      }))
+      const user = userEvent.setup()
+
+      expect(await screen.findByText('Valor, data, conta e parcelas não mudam. Para corrigir, cancele e lance de novo.'))
+        .toBeInTheDocument()
+      expect(screen.getByLabelText('Valor')).toBeDisabled()
+      expect(screen.getByLabelText('Data')).toBeDisabled()
+      expect(screen.getByLabelText('Conta')).toBeDisabled()
+      expect(screen.getByLabelText('Parcelas')).toBeDisabled()
+      expect(screen.getByLabelText('Parcelas')).toHaveValue('3')
+      expect(screen.getByRole('link', { name: 'março/2027' })).toHaveAttribute('href', '/cartoes/k1/faturas/2027-03')
+
+      await user.clear(screen.getByLabelText('Descrição'))
+      await user.type(screen.getByLabelText('Descrição'), 'Geladeira nova')
+      await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      await waitFor(() => expect(calls(fetchMock, 'PUT', '/api/v1/transactions/t9')).toHaveLength(1))
+      expect(bodyOf(calls(fetchMock, 'PUT', '/api/v1/transactions/t9')[0][1])).toMatchObject({
+        description: 'Geladeira nova', installmentCount: 3, paymentMethod: null, amount: '300.00',
+      })
     })
   })
 })

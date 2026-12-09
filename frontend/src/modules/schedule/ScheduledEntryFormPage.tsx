@@ -42,7 +42,8 @@ export function ScheduledEntryFormPage() {
   const direction = entry?.direction ?? directionFromQuery(searchParams.get('direcao'))
   const noun = direction === 'OUT' ? 'a pagar' : 'a receber'
   const title = !id ? `Novo ${noun}`
-    : entry?.status === 'PAID' ? 'Lançamento quitado'
+    : entry?.sourceType === 'INVOICE' ? entry.description
+      : entry?.status === 'PAID' ? 'Lançamento quitado'
       : entry?.status === 'CANCELED' ? 'Lançamento cancelado' : `Editar ${noun}`
 
   return (
@@ -53,11 +54,26 @@ export function ScheduledEntryFormPage() {
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
-      {state.status === 'ready' && (
+      {state.status === 'ready' && entry?.sourceType === 'INVOICE' && <InvoiceEntryNotice entry={entry} />}
+      {state.status === 'ready' && entry?.sourceType !== 'INVOICE' && (
         <EntryForm key={entry?.id ?? 'novo'} initial={entry} accounts={state.data[0]} categories={state.data[1]}
           initialDirection={direction} scheduleApi={scheduleApi} />
       )}
     </div>
+  )
+}
+
+/** O lançamento da fatura acompanha as compras do cartão e não é editado nem cancelado à mão (decisão 77). */
+function InvoiceEntryNotice({ entry }: { entry: ScheduledEntry }) {
+  return (
+    <section className={`${ui.card} ${ui.empty}`}>
+      <p className={ui.muted}>Este lançamento é a fatura do cartão e acompanha as compras.</p>
+      {entry.creditCardId && (
+        <Link to={`/cartoes/${entry.creditCardId}/faturas/${entry.dueDate.slice(0, 7)}`} className={ui.primary}>
+          Ver fatura
+        </Link>
+      )}
+    </section>
   )
 }
 

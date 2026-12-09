@@ -7,7 +7,7 @@ import { bancoAntigo, carteira, nubank } from '../accounts/accountFixtures'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
 import { geladeiraDetalhe, geladeiraParcela2 } from './installmentFixtures'
 import { internetJaneiro, internetMensal } from './recurrenceFixtures'
-import { aluguel, entryPageOf, internet, salarioPrevisto } from './scheduleFixtures'
+import { aluguel, entryPageOf, faturaFevereiro, internet, salarioPrevisto } from './scheduleFixtures'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -23,6 +23,7 @@ function api(extra: Handler = () => undefined): Handler {
     if (path === '/categories') return json(200, [moradia, salario, antiga])
     if (path === '/scheduled-entries/e1') return json(200, { ...aluguel, settlements: [] })
     if (path === '/scheduled-entries/e4') return json(200, { ...salarioPrevisto, settlements: [] })
+    if (path === '/scheduled-entries/e9') return json(200, { ...faturaFevereiro, settlements: [] })
     if (path.startsWith('/scheduled-entries?')) return json(200, entryPageOf([]))
     return undefined
   }
@@ -33,6 +34,15 @@ function calls(fetchMock: ReturnType<typeof renderApp>, method: string, url: str
 }
 
 describe('ScheduledEntryFormPage', () => {
+  it('shows the invoice entry without a form (decisão 77)', async () => {
+    renderApp('/previstos/e9', api())
+
+    expect(await screen.findByText('Este lançamento é a fatura do cartão e acompanha as compras.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver fatura' })).toHaveAttribute('href', '/cartoes/k1/faturas/2027-02')
+    expect(screen.queryByRole('button', { name: 'Salvar' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Valor')).not.toBeInTheDocument()
+  })
+
   it('cria um a pagar e volta para a lista', async () => {
     const fetchMock = renderApp('/previstos/novo', api((path, init) =>
       path === '/scheduled-entries' && init?.method === 'POST' ? json(201, aluguel) : undefined))

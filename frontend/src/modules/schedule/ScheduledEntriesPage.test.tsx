@@ -6,7 +6,7 @@ import { renderApp } from '../../test/renderApp'
 import type { EntryPage } from '../../services/types'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
 import { internetJaneiro } from './recurrenceFixtures'
-import { aluguel, entryPageOf, internet, luz, salarioPrevisto } from './scheduleFixtures'
+import { aluguel, entryPageOf, faturaFevereiro, internet, luz, salarioPrevisto } from './scheduleFixtures'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -27,6 +27,14 @@ function entryRequests(fetchMock: ReturnType<typeof renderApp>): string[] {
 }
 
 describe('ScheduledEntriesPage', () => {
+  it('links the invoice entry to its invoice', async () => {
+    renderApp('/previstos', api(() => entryPageOf([faturaFevereiro])))
+
+    const link = await screen.findByRole('link', { name: /Fatura Nubank — fevereiro\/2027/ })
+    expect(link).toHaveAttribute('href', '/cartoes/k1/faturas/2027-02')
+    expect(link).toHaveTextContent('Fatura do cartão')
+  })
+
   it('mostra os abertos a pagar com etiquetas e totais', async () => {
     const fetchMock = renderApp('/previstos', api(() => entryPageOf([luz, aluguel, internet])))
 

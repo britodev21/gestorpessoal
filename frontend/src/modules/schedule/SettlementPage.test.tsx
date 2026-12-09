@@ -6,21 +6,22 @@ import { bodyOf, renderApp } from '../../test/renderApp'
 import { bancoAntigo, carteira, nubank, todayInCampoGrande } from '../accounts/accountFixtures'
 import { moradia, salario } from '../categories/categoryFixtures'
 import { mercado } from '../transactions/transactionFixtures'
-import { aluguel, entryPageOf, internet, luz, salarioPrevisto } from './scheduleFixtures'
+import { nubankCardAccount } from '../cards/cardFixtures'
+import { aluguel, entryPageOf, faturaFevereiro, internet, luz, salarioPrevisto } from './scheduleFixtures'
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
-const entries = { e1: aluguel, e2: luz, e3: internet, e4: salarioPrevisto }
+const entries = { e1: aluguel, e2: luz, e3: internet, e4: salarioPrevisto, e9: faturaFevereiro }
 
 /** API falsa com contas e os lançamentos de exemplo; {@code extra} responde o resto. */
 function api(extra: Handler = () => undefined): Handler {
   return (path, init) => {
     const response = extra(path, init)
     if (response) return response
-    if (path === '/accounts') return json(200, [nubank, carteira, bancoAntigo])
+    if (path === '/accounts') return json(200, [nubank, carteira, bancoAntigo, nubankCardAccount])
     if (path === '/categories') return json(200, [moradia, salario])
     const match = /^\/scheduled-entries\/(e\d)$/.exec(path)
     if (match) return json(200, { ...entries[match[1] as keyof typeof entries], settlements: [] })
@@ -37,6 +38,23 @@ function settleCalls(fetchMock: ReturnType<typeof renderApp>) {
 }
 
 describe('SettlementPage', () => {
+  it('pays an invoice without interest, discount or card accounts (decisão 78)', async () => {
+    renderApp('/previstos/quitar?ids=e9', api())
+
+    const account = await screen.findByLabelText('Conta')
+    expect(within(account).queryByRole('option', { name: /cartão/ })).not.toBeInTheDocument()
+    expect(within(account).getByRole('option', { name: 'Nubank' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Valor a quitar')).toHaveValue('1.240,00')
+    expect(screen.queryByRole('button', { name: 'Juros ou desconto' })).not.toBeInTheDocument()
+  })
+
+  it('refuses to mix the invoice with other entries', async () => {
+    renderApp('/previstos/quitar?ids=e9,e1', api())
+
+    expect(await screen.findByText('A fatura é paga sozinha. Volte e escolha só ela.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Salvar' })).not.toBeInTheDocument()
+  })
+
   it('quita um lançamento com o valor que falta e volta para a lista', async () => {
     const fetchMock = renderApp('/previstos/quitar?ids=e1', api(settled))
     const user = userEvent.setup()
