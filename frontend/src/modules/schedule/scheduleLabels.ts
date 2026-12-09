@@ -1,4 +1,6 @@
-import type { EntryDirection, EntrySituation, EntryStatus, PlanStatus, RecurrenceFrequency } from '../../services/types'
+import type {
+  EntryDirection, EntrySituation, EntryStatus, PlanStatus, RecurrenceFrequency, ScheduledEntry,
+} from '../../services/types'
 
 /** Frequências na ordem do formulário, com a unidade usada em "A cada quantos …". */
 export const FREQUENCIES: { value: RecurrenceFrequency; label: string; unit: string }[] = [
@@ -29,6 +31,13 @@ export function statusLabel(status: EntryStatus, direction: EntryDirection): str
     case 'PAID': return direction === 'OUT' ? 'Pago' : 'Recebido'
     case 'CANCELED': return 'Cancelado'
   }
+}
+
+/** Para onde o lançamento leva: a fatura do cartão vai para a página dela (o mês é o do vencimento, RN-92). */
+export function entryPath(entry: Pick<ScheduledEntry, 'id' | 'sourceType' | 'creditCardId' | 'dueDate'>): string {
+  return entry.sourceType === 'INVOICE' && entry.creditCardId
+    ? `/cartoes/${entry.creditCardId}/faturas/${entry.dueDate.slice(0, 7)}`
+    : `/previstos/${entry.id}`
 }
 
 /** Pode ser quitado, editado e cancelado. */

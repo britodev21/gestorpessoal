@@ -384,3 +384,42 @@ export interface CreditCardInput {
   closingDay: number
   dueDay: number
 }
+
+/** Quantos lançamentos e quanto falta deles. */
+export interface DashboardCount {
+  count: number
+  amount: string
+}
+
+/** Restante a pagar e a receber num período. */
+export interface DashboardSplit {
+  payable: string
+  receivable: string
+}
+
+/** Os números da visão geral do mês atual (docs/architecture.md §10.7, RN-40, RN-42). */
+export interface Dashboard {
+  month: string
+  today: string
+  /** Saldo das contas ativas que não são cartão. */
+  balance: string
+  openInvoices: string
+  income: string
+  expense: string
+  overdue: { payable: DashboardCount; receivable: DashboardCount }
+  next7: DashboardSplit
+  next30: DashboardSplit
+  projectedDate: string
+  projectedBalance: string
+  expensesByCategory: { categoryId: string; amount: string }[]
+  monthlyFlow: { month: string; income: string; expense: string }[]
+  upcoming: ScheduledEntry[]
+}
+
+/** A agenda de um mês (RN-41) com o saldo previsto no fim de cada dia, de hoje em diante (RN-42). */
+export interface Agenda {
+  month: string
+  today: string
+  entries: ScheduledEntry[]
+  projection: { date: string; balance: string }[]
+}

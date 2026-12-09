@@ -42,3 +42,13 @@ input {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* Texto só para leitores de tela (cabeçalhos de tabela e legendas de gráfico). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
