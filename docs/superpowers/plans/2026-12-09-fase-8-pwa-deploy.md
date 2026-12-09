@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - Nenhuma resposta de `/api` é cacheada pelo service worker (§8).
-- Textos em pt-BR, exatamente: "Instalar app"; "No iPhone: toque em Compartilhar e depois em \"Adicionar à Tela de Início\"."; "Versão nova do app disponível."; "Atualizar".
+- Textos em pt-BR, exatamente: "Instalar app"; "Para instalar, toque em Compartilhar e depois em \"Adicionar à Tela de Início\"."; "Versão nova do app disponível."; "Atualizar".
 - Atalhos: "Lançar despesa" `/movimentacoes/nova?tipo=EXPENSE`, "Lançar receita" `/movimentacoes/nova?tipo=INCOME`, "Importar extrato" `/movimentacoes/importar`.
 - Conferência de versão nova: a cada 60 minutos e quando a página volta a ficar visível.
 - Cor da barra do sistema: `#f4f6f3` no claro e `#0f1412` no escuro (o `--color-bg` de cada tema).
@@ -25,7 +25,7 @@
 ## Review Focus
 
 1. **Navegador sem `beforeinstallprompt` (Firefox, Safari no Mac):** o botão não aparece. → `pwa.test.ts › install is unavailable without the browser prompt`
-2. **Pedido de instalação recusado:** o botão continua lá para tentar depois; aceito, some. → `pwa.test.ts › declining keeps the install option`
+2. **Pedido de instalação recusado:** o mesmo pedido só abre uma vez, então o botão some até o navegador oferecer de novo; aceito, some. → `pwa.test.ts › declining hides the option until the browser offers it again`
 3. **Já aberto como app (standalone):** nada de "Instalar app", nem no iPhone. → `pwa.test.ts › standalone hides install on iPhone`
 4. **CSP bloqueando algo do próprio app** (o `tema.js`, o service worker, o manifesto): conferido no navegador com o cabeçalho real antes do deploy e no teste de fumaça.
 5. **Sistema de arquivos só leitura** derrubando o nginx ou o backend (pid, arquivos temporários, upload de 5 MB): o teste de fumaça sobe os contêineres como na VPS.
@@ -94,3 +94,23 @@
 - [ ] `infrastructure/prod/README.md`: atualizar, voltar versão, cópia manual do banco, sem backup automático (decisão 109). `README.md`: seção de deploy e CI.
 - [ ] Revisão visual 360 px e 1280 px, claro e escuro: "Mais" com "Instalar app", rodapé do menu lateral, faixa de versão nova; nenhum campo com fonte abaixo de 16 px no celular.
 - [ ] Merge no `deploy-fase5`, acompanhar a publicação, atualizar o Compose do projeto na VPS (porta 8080) e conferir a prévia.
+
+---
+
+## Registro da execução (2026-12-09)
+
+- Task 1: infra copiada do `deploy-fase5` sem diferença. Commit `799c848`.
+- Task 2: `pwa.test.ts` vermelho (módulo inexistente), depois 11 verdes. Commit `7509151`.
+- Task 3: `InstallApp`, `UpdateBanner` e os 2 testes novos do `AppLayout` vermelhos, depois verdes. Commit `34ce748`.
+- Task 4: teste do `theme-color` vermelho (`#f4f6f3` em vez de `#0f1412`), depois verde. Commit `75f9410`.
+- Revisão no navegador (build servido com os cabeçalhos do `security-headers.conf`, 360 e 1280 px, claro e escuro): nenhuma violação de CSP, nenhum campo abaixo de 16 px no celular, `theme-color` certo nos dois temas. O fluxo real de versão nova (o `sw.js` muda, `registration.update()`, faixa, "Atualizar") achou o defeito abaixo. Commit `fcc3eea`.
+- Task 5 e 6: commit `43415dc`. O workflow Testes passou de primeira no branch (run 48420382486: backend e frontend).
+- Suíte local do frontend: 297 testes.
+
+**Rulings**
+
+- Ruling: recusar o pedido de instalação esconde o botão até o navegador oferecer de novo, e não "continua lá" como o plano dizia. O Chrome só deixa abrir o mesmo pedido uma vez (um segundo `prompt()` dá erro). Custo se errado: nenhum, porque o navegador volta a oferecer.
+- Ruling: o texto do iPhone virou "Para instalar, toque em Compartilhar…", sem "No iPhone:", porque o mesmo texto aparece no iPad. Custo se errado: só o texto.
+- Ruling: `clientsClaim: true` e recarga própria no `controllerchange`. O `registerSW` só recarrega quando a página já era controlada ao abrir; na primeira visita o "Atualizar" não fazia nada (visto no navegador). Custo se errado: o service worker novo assume as abas abertas na primeira visita, o que só afeta o cache do app shell.
+- Ruling: o Caddy (perfil `https` do `docker-compose.yml`) parou de mandar HSTS, porque o nginx já manda e o cabeçalho sairia duplicado. Custo se errado: nenhum.
+- Ruling: o teste de fumaça aceita 2 linhas ou mais no extrato enviado, porque o cabeçalho só é decidido no passo das colunas. Custo se errado: a fumaça deixaria passar uma contagem errada de linhas, o que os testes do backend já cobrem.

@@ -63,4 +63,10 @@ cd frontend && npm run build         # checagem de tipos + build de produção c
 
 ## Configuração de produção
 
-As variáveis estão em [`backend/.env.example`](backend/.env.example). Em produção, use `SPRING_PROFILES_ACTIVE=prod` e configure todas elas. O deploy (Docker, VPS, HTTPS e backups) é a fase 8.
+As variáveis estão em [`backend/.env.example`](backend/.env.example). Em produção, use `SPRING_PROFILES_ACTIVE=prod` e configure todas elas.
+
+## Testes automáticos e deploy
+
+- Todo push e PR roda os testes do backend e do frontend no GitHub Actions (`.github/workflows/testes.yml`).
+- A prévia roda numa VPS com Docker Compose. O push no branch `deploy-fase5` testa, constrói as imagens, faz um teste de fumaça e só então publica. Como atualizar, voltar versão e copiar o banco: [`infrastructure/prod/README.md`](infrastructure/prod/README.md).
+- Não há backup automático do banco por enquanto (decisão do usuário, `docs/architecture.md` §10.10).

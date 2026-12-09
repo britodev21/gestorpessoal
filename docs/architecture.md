@@ -948,7 +948,7 @@ Celular — "Mais"                   Desktop — rodapé do menu lateral
 └──────────────────────────────┘
 iPhone, depois de tocar em "Instalar app":
 │ ⤓ Instalar app               │
-│   No iPhone: toque em        │
+│   Para instalar, toque em    │
 │   Compartilhar e depois em   │
 │   "Adicionar à Tela de       │
 │   Início".                   │
