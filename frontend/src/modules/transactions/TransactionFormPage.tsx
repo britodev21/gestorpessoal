@@ -66,6 +66,7 @@ export function TransactionFormPage() {
       {state.status === 'ready' && !opening && (
         <TransactionForm key={transaction?.id ?? 'nova'} initial={transaction} accounts={state.data[0]}
           cards={state.data[3]} categories={state.data[1]} initialType={transactionTypeFromQuery(searchParams.get('tipo'))}
+          initialAccountId={searchParams.get('conta')}
           transactionApi={transactionApi} scheduleApi={scheduleApi} />
       )}
     </div>
@@ -83,6 +84,8 @@ interface TransactionFormProps {
   cards: CreditCard[]
   categories: Category[]
   initialType: TransactionType | null
+  /** A conta vinda da URL ("Nova compra" no cartão, ?conta=); só vale se for uma conta ativa. */
+  initialAccountId: string | null
   transactionApi: TransactionApi
   scheduleApi: ScheduleApi
 }
@@ -118,7 +121,7 @@ function dayAndMonth(isoDate: string) {
 }
 
 function TransactionForm({
-  initial, accounts, cards, categories, initialType, transactionApi, scheduleApi,
+  initial, accounts, cards, categories, initialType, initialAccountId, transactionApi, scheduleApi,
 }: TransactionFormProps) {
   const navigate = useNavigate()
   const online = useOnlineStatus()
@@ -131,8 +134,9 @@ function TransactionForm({
   const [amount, setAmount] = useState(initial ? formatMoneyInput(initial.amount) : '')
   const [date, setDate] = useState(initial?.date ?? today)
   // Com uma conta só, ela já vem escolhida; com várias, a pessoa escolhe (evita lançar na conta errada).
+  const fromUrl = activeAccounts.find((account) => account.id === initialAccountId)?.id
   const [accountId, setAccountId] = useState(
-    initial?.accountId ?? (activeAccounts.length === 1 ? activeAccounts[0].id : ''))
+    initial?.accountId ?? fromUrl ?? (activeAccounts.length === 1 ? activeAccounts[0].id : ''))
   const [destinationId, setDestinationId] = useState(initial?.destinationAccountId ?? '')
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')

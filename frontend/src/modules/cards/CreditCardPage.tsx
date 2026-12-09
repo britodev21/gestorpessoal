@@ -147,13 +147,14 @@ function CurrentInvoice({ card }: { card: CreditCard }) {
   )
 }
 
-/** As faturas, das futuras às antigas, com a situação e "Pagar" nas que têm restante. */
+/** As faturas, das futuras às antigas, com a situação e "Pagar" nas fechadas que têm restante. */
 function InvoiceList({ cardId, invoices }: { cardId: string; invoices: Invoice[] }) {
   return (
     <ul className={styles.list} aria-label="Faturas">
       {invoices.map((invoice) => {
         const label = monthLabel(invoice.month)
-        const payable = invoice.entryId !== null && toCents(invoice.remainingAmount) > 0n
+        // Na lista, "Pagar" só depois do fechamento; a fatura aberta se paga pela página dela.
+        const payable = invoice.entryId !== null && invoice.status !== 'OPEN' && toCents(invoice.remainingAmount) > 0n
         return (
           <li key={invoice.month} className={styles.invoiceRow}>
             <Link to={`/cartoes/${cardId}/faturas/${invoice.month}`} className={styles.invoiceMonth}>{label}</Link>

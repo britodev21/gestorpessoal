@@ -39,6 +39,8 @@ describe('CreditCardPage', () => {
     const rows = within(list).getAllByRole('listitem')
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent(/março\/2027.*R\$\s410,00.*Aberta/)
+    // a fatura ainda aberta se paga pela página dela; na lista, "Pagar" só depois do fechamento
+    expect(within(rows[0]).queryByRole('link', { name: /Pagar/ })).not.toBeInTheDocument()
     expect(within(rows[1]).getByRole('link', { name: 'Pagar fevereiro/2027' }))
       .toHaveAttribute('href', '/previstos/quitar?ids=e9')
     expect(within(rows[2]).queryByRole('link', { name: /Pagar/ })).not.toBeInTheDocument()

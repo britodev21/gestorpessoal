@@ -468,6 +468,13 @@ describe('TransactionFormPage', () => {
       expect(screen.getByText(/R\$\s171,48 na 1ª e 6x de R\$\s171,42/)).toBeInTheDocument()
     })
 
+    it('starts with the card chosen when coming from "Nova compra"', async () => {
+      renderApp('/movimentacoes/nova?tipo=EXPENSE&conta=c1', withCard())
+
+      expect(await screen.findByLabelText('Conta')).toHaveValue('c1')
+      expect(screen.getByLabelText('Parcelas')).toHaveValue('1')
+    })
+
     it('warns when the purchase passes the available limit (decisão 74)', async () => {
       renderApp('/movimentacoes/nova', withCard())
       const user = userEvent.setup()
