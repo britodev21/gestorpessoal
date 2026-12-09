@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -58,6 +59,35 @@ public class DashboardService {
                 split(open, today, today.plusDays(7)), split(open, today, today.plusDays(30)), projectedDate,
                 money(projected(balance, open, projectedDate)), categories(month), flow(month),
                 schedule.upcoming(UPCOMING));
+    }
+
+    /**
+     * A agenda do mês ("aaaa-mm"; nulo é o mês atual): os lançamentos que vencem nele, sem os cancelados (RN-41), e
+     * o saldo previsto no fim de cada dia de max(hoje, 1º dia) até o último dia; mês passado não tem previsão.
+     */
+    @Transactional(readOnly = true)
+    public AgendaResponse agenda(String month) {
+        LocalDate today = today();
+        YearMonth target = month == null ? YearMonth.from(today) : parse(month);
+        List<AgendaResponse.Day> projection = new ArrayList<>();
+        LocalDate last = target.atEndOfMonth();
+        if (!last.isBefore(today)) {
+            BigDecimal balance = accounts.activeBalance();
+            List<OpenEntry> open = schedule.openEntries();
+            LocalDate first = target.atDay(1).isBefore(today) ? today : target.atDay(1);
+            for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
+                projection.add(new AgendaResponse.Day(day, money(projected(balance, open, day))));
+            }
+        }
+        return new AgendaResponse(target.toString(), today, schedule.calendar(target.atDay(1), last), projection);
+    }
+
+    private static YearMonth parse(String month) {
+        try {
+            return YearMonth.parse(month);
+        } catch (DateTimeParseException ex) {
+            throw DashboardException.invalidMonth();
+        }
     }
 
     /**

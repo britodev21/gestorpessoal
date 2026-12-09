@@ -2,7 +2,9 @@ package tech.brunobrito.gestorpessoal.dashboard.api;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tech.brunobrito.gestorpessoal.dashboard.application.AgendaResponse;
 import tech.brunobrito.gestorpessoal.dashboard.application.DashboardResponse;
 import tech.brunobrito.gestorpessoal.dashboard.application.DashboardService;
 
@@ -20,5 +22,11 @@ public class DashboardController {
     @GetMapping("/dashboard")
     DashboardResponse dashboard() {
         return service.dashboard();
+    }
+
+    /** A agenda de um mês ("aaaa-mm"); sem {@code month}, o mês atual. */
+    @GetMapping("/agenda")
+    AgendaResponse agenda(@RequestParam(required = false) String month) {
+        return service.agenda(month);
     }
 }
