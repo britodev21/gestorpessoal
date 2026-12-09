@@ -6,6 +6,8 @@ import ui from '../components/ui.module.css'
 import { useAuth } from '../contexts/useAuth'
 import { useTenantData } from '../hooks/useTenantData'
 import { AccountList } from '../modules/accounts/AccountList'
+import { CategoryBars } from '../modules/dashboard/CategoryBars'
+import { FlowChart } from '../modules/dashboard/FlowChart'
 import styles from '../modules/dashboard/Dashboard.module.css'
 import { entryPath, statusLabel } from '../modules/schedule/scheduleLabels'
 import { createAccountApi } from '../services/accountApi'
@@ -84,6 +86,18 @@ function Overview({ dashboard, categories }: { dashboard: Dashboard; categories:
       <div className={styles.blocks}>
         <NextDays dashboard={dashboard} />
         <Upcoming entries={dashboard.upcoming} categories={categories} />
+        <section className={ui.card} aria-labelledby="fluxo">
+          <div className={styles.blockHeader}>
+            <h2 id="fluxo" className={styles.blockTitle}>Fluxo dos últimos 6 meses</h2>
+          </div>
+          <FlowChart flow={dashboard.monthlyFlow} />
+        </section>
+        <section className={ui.card} aria-labelledby="categorias">
+          <div className={styles.blockHeader}>
+            <h2 id="categorias" className={styles.blockTitle}>Despesas do mês por categoria</h2>
+          </div>
+          <CategoryBars items={dashboard.expensesByCategory} categories={categories} />
+        </section>
       </div>
     </>
   )

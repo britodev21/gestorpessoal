@@ -32,7 +32,7 @@ describe('HomePage (dashboard)', () => {
     expect(within(summary).getByText('Receitas do mês').parentElement).toHaveTextContent(/R\$\s5\.000,00/)
     expect(within(summary).getByText('Despesas do mês').parentElement).toHaveTextContent(/R\$\s580,00/)
     expect(screen.getByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument()
-    expect(screen.getByText('janeiro de 2027')).toBeInTheDocument()
+    expect(screen.getByText('janeiro de 2027', { selector: 'header p' })).toBeInTheDocument()
   })
 
   it('warns about overdue entries with a link to them', async () => {
