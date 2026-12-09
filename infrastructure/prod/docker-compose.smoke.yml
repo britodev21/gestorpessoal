@@ -1,0 +1,5 @@
+# Só para o teste de fumaça (smoke.sh): publica o nginx do app em 127.0.0.1:8080, sem o Traefik.
+services:
+  web:
+    ports:
+      - "127.0.0.1:8080:8080"

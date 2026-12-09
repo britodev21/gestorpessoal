@@ -1,12 +1,23 @@
-# Gestor Pessoal na VPS (docs/architecture.md §9): PostgreSQL 18, backend (JRE 21) e nginx com o PWA.
+# Gestor Pessoal numa VPS qualquer, compilando na própria máquina (docs/architecture.md §9). A prévia na VPS da
+# Hostinger usa o docker-compose.vps.yml, com as imagens prontas.
 # Uso: copie .env.example para .env, preencha e rode `docker compose up -d --build` nesta pasta.
 # O nginx só escuta em 127.0.0.1:${HTTP_PORT}. O HTTPS vem do proxy da VPS ou do Caddy (perfil "https").
 name: gestorpessoal
+
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
 
 services:
   db:
     image: postgres:18
     restart: unless-stopped
+    <<: *logs
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?defina DB_OWNER_PASSWORD no .env}
@@ -23,6 +34,15 @@ services:
   backend:
     build: ../../backend
     restart: unless-stopped
+    mem_limit: 768m
+    <<: *logs
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       db:
         condition: service_healthy
@@ -37,21 +57,42 @@ services:
       FRONTEND_BASE_URL: ${PUBLIC_URL:?defina PUBLIC_URL no .env}
       # O IP de quem acessa vem do X-Forwarded-For dos proxies da rede interna (limite de tentativas por IP).
       SERVER_FORWARD_HEADERS_STRATEGY: native
-    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 90s
+      retries: 6
 
   web:
     build: ../../frontend
     restart: unless-stopped
+    mem_limit: 64m
+    <<: *logs
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
-      - "127.0.0.1:${HTTP_PORT:-8088}:80"
+      - "127.0.0.1:${HTTP_PORT:-8088}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   # HTTPS automático (Let's Encrypt) quando as portas 80 e 443 da VPS estão livres: --profile https
   caddy:
     image: caddy:2
     profiles: ["https"]
     restart: unless-stopped
+    <<: *logs
     depends_on:
       - web
     environment:

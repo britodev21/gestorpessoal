@@ -1,6 +1,6 @@
-# HTTPS automático na frente do nginx do app (perfil "https" do docker-compose).
+# HTTPS automático na frente do nginx do app (perfil "https" do docker-compose). Os cabeçalhos de segurança,
+# HSTS incluído, vêm do nginx (frontend/security-headers.conf).
 {$PUBLIC_HOST} {
 	encode zstd gzip
-	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy web:80
+	reverse_proxy web:8080
 }
