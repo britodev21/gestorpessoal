@@ -118,6 +118,22 @@ describe('update', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
+  it('reloads anyway when another tab already switched to the new version', () => {
+    vi.useFakeTimers()
+    const container = new EventTarget()
+    const reload = vi.fn()
+
+    reloadWhenNewVersionTakesOver(container, reload)
+    vi.advanceTimersByTime(3999)
+    expect(reload).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(reload).toHaveBeenCalledTimes(1)
+
+    container.dispatchEvent(new Event('controllerchange'))
+    vi.advanceTimersByTime(10_000)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
   it('checks for a new version every hour and when the page becomes visible', () => {
     vi.useFakeTimers()
     const registration = { update: vi.fn(async () => undefined) }

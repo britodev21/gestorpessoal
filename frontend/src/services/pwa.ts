@@ -115,11 +115,20 @@ export async function applyUpdate(): Promise<void> {
 /**
  * Recarrega quando a versão nova assume a página (o `clientsClaim` do service worker dispara o `controllerchange`).
  * O `registerSW` só recarrega sozinho se a página já era controlada ao abrir; na primeira visita o "Atualizar"
- * ficaria sem efeito.
+ * ficaria sem efeito. Se outra aba já trocou de versão, o `controllerchange` não vem mais: recarrega depois de
+ * `fallbackMs` mesmo assim, para o botão não ficar parado.
  */
 export function reloadWhenNewVersionTakesOver(container: EventTarget = navigator.serviceWorker,
-  reload: () => void = () => window.location.reload()): void {
-  container.addEventListener('controllerchange', () => reload(), { once: true })
+  reload: () => void = () => window.location.reload(), fallbackMs = 4000): void {
+  let done = false
+  const once = () => {
+    if (done) return
+    done = true
+    clearTimeout(timer)
+    reload()
+  }
+  const timer = setTimeout(once, fallbackMs)
+  container.addEventListener('controllerchange', once, { once: true })
 }
 
 /** O que `watchForUpdates` usa da página. */
