@@ -1,5 +1,6 @@
 package tech.brunobrito.gestorpessoal.account.application;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,18 @@ public class AccountService {
                 .map(account -> AccountResponse.from(account,
                         positions.getOrDefault(account.getId(), AccountPosition.NONE)))
                 .toList();
+    }
+
+    /** Saldo das contas ativas que não são cartão: a dívida do cartão aparece pelas faturas (§12 item 26, RN-42). */
+    @Transactional(readOnly = true)
+    public BigDecimal activeBalance() {
+        List<UUID> ids = repository.findAllOrderedByName().stream()
+                .filter(account -> account.isActive() && account.getType() != AccountType.CREDIT_CARD)
+                .map(FinancialAccount::getId)
+                .toList();
+        return movements.positions(ids).values().stream()
+                .map(AccountPosition::balance)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     @Transactional(readOnly = true)

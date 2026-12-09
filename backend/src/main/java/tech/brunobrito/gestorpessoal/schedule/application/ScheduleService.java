@@ -144,6 +144,37 @@ public class ScheduleService {
         return response(entry, settlements);
     }
 
+    /** Um lançamento em aberto com o restante, para o dashboard e o saldo previsto (RN-40, RN-42). */
+    public record OpenEntry(UUID id, boolean receivable, boolean invoice, LocalDate dueDate, BigDecimal remaining) {
+    }
+
+    private static final List<EntryStatus> OPEN = List.of(EntryStatus.PENDING, EntryStatus.PARTIALLY_PAID);
+
+    /** Todos os lançamentos em aberto (pendentes e parciais), a pagar e a receber, com o restante. */
+    @Transactional(readOnly = true)
+    public List<OpenEntry> openEntries() {
+        List<ScheduledEntry> open = repository.findByStatusIn(OPEN);
+        Map<UUID, BigDecimal> paid = balances.paidAmounts(open.stream().map(ScheduledEntry::getId).toList());
+        return open.stream()
+                .map(entry -> new OpenEntry(entry.getId(), entry.getDirection() == EntryDirection.IN,
+                        entry.getSourceType() == EntrySourceType.INVOICE, entry.getDueDate(),
+                        entry.getAmount().subtract(paid.get(entry.getId()))))
+                .toList();
+    }
+
+    /** Os próximos lançamentos em aberto, a pagar e a receber, por vencimento (os atrasados primeiro). */
+    @Transactional(readOnly = true)
+    public List<EntryResponse> upcoming(int limit) {
+        return views.of(repository.findByStatusInOrderByDueDateAscIdAsc(OPEN, PageRequest.of(0, limit)), today());
+    }
+
+    /** Os lançamentos que vencem no período, menos os cancelados, por vencimento (a agenda, RN-41). */
+    @Transactional(readOnly = true)
+    public List<EntryResponse> calendar(LocalDate from, LocalDate to) {
+        return views.of(repository.findByDueDateBetweenAndStatusNotOrderByDueDateAscIdAsc(from, to,
+                EntryStatus.CANCELED), today());
+    }
+
     /** Cadastra um lançamento previsto (RN-10, RN-18) e audita a criação (RN-70). Não muda saldo nenhum. */
     @Transactional
     public EntryResponse createEntry(UUID userId, EntryCommand command) {

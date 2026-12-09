@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -126,6 +128,43 @@ public class TransactionService {
                                                                      Set<UUID> settlementsOfCategory) {
         return TransactionSpecifications.matching(filter.from(), filter.to(), filter.accountId(), filter.categoryId(),
                 filter.type(), includeCanceled, settlementsOfCategory);
+    }
+
+    /** Receitas e despesas não canceladas do período, os mesmos números de {@code totals} na lista. */
+    public record PeriodTotals(BigDecimal income, BigDecimal expense) {
+    }
+
+    @Transactional(readOnly = true)
+    public PeriodTotals totalsBetween(LocalDate from, LocalDate to) {
+        TransactionTotalsQuery.Sums sums = totalsQuery.sum(
+                specification(new TransactionFilter(from, to, null, null, null, false), false, Set.of()));
+        return new PeriodTotals(sums.income(), sums.expense());
+    }
+
+    /**
+     * Despesas não canceladas do período por categoria (RN-17): a despesa com categoria soma o valor nela; a quitação
+     * soma, em cada alocação, o valor em dinheiro (valor + juros − desconto) na categoria do lançamento quitado. O
+     * pagamento de fatura é transferência e não entra; as compras no cartão entram pela categoria delas.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> expensesByCategory(LocalDate from, LocalDate to) {
+        List<FinancialTransaction> found = repository.findAll(specification(
+                new TransactionFilter(from, to, null, null, TransactionType.EXPENSE, false), false, Set.of()));
+        Map<UUID, BigDecimal> sums = new HashMap<>();
+        List<UUID> settlementsInPeriod = new ArrayList<>();
+        for (FinancialTransaction transaction : found) {
+            if (transaction.getCategoryId() != null) {
+                sums.merge(transaction.getCategoryId(), transaction.getAmount(), BigDecimal::add);
+            } else {
+                settlementsInPeriod.add(transaction.getId());
+            }
+        }
+        settlements.allocationsOf(settlementsInPeriod).values().forEach(list -> list.stream()
+                .filter(allocation -> allocation.entryCategoryId() != null)
+                .forEach(allocation -> sums.merge(allocation.entryCategoryId(),
+                        allocation.amount().add(allocation.interestAmount()).subtract(allocation.discountAmount()),
+                        BigDecimal::add)));
+        return sums;
     }
 
     @Transactional(readOnly = true)
