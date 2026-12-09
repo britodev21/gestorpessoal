@@ -7,5 +7,6 @@ export const ACCOUNT_TYPES: readonly { type: AccountType; label: string }[] = [
 ]
 
 export function accountTypeLabel(type: AccountType): string {
+  if (type === 'CREDIT_CARD') return 'Cartão de crédito'
   return ACCOUNT_TYPES.find((option) => option.type === type)?.label ?? type
 }

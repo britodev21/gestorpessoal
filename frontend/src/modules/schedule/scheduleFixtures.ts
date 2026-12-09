@@ -12,6 +12,8 @@ const base = {
   recurrenceRuleId: null,
   installmentPlanId: null,
   installmentNumber: null,
+  invoiceId: null,
+  creditCardId: null,
 } as const
 
 /** Lançamentos previstos de exemplo (categorias de categoryFixtures, contas de accountFixtures). */

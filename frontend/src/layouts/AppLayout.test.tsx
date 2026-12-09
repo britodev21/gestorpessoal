@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../contexts/AuthContext'
 import { fakeApi, json, sessionResponse } from '../test/fakeApi'
+import { nubankCard } from '../modules/cards/cardFixtures'
+import { renderApp } from '../test/renderApp'
 import { AppLayout } from './AppLayout'
 
 function renderLoggedIn(logout: () => Response) {
@@ -67,5 +69,12 @@ describe('AppLayout', () => {
     expect(await screen.findByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/contas')
     expect(screen.getByRole('link', { name: 'Categorias' })).toHaveAttribute('href', '/categorias')
     expect(screen.getByRole('link', { name: 'Movimentações' })).toHaveAttribute('href', '/movimentacoes')
+  })
+
+  it('keeps Contas marked on the card pages', async () => {
+    renderApp('/cartoes/k1/editar', (path) => (path === '/credit-cards/k1' ? json(200, nubankCard) : undefined))
+
+    expect(await screen.findByRole('link', { name: 'Contas' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Categorias' })).not.toHaveAttribute('aria-current')
   })
 })

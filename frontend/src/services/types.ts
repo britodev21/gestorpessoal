@@ -21,7 +21,8 @@ export interface TenantMembership {
   timezone: string
 }
 
-export type AccountType = 'BANK' | 'WALLET' | 'CASH'
+/** CREDIT_CARD é a conta de um cartão de crédito (RN-90): criada e editada pelo cartão. */
+export type AccountType = 'BANK' | 'WALLET' | 'CASH' | 'CREDIT_CARD'
 
 /** Saldo inicial da conta: uma movimentação do tipo OPENING_BALANCE (RN-03). */
 export interface OpeningBalance {
@@ -89,6 +90,10 @@ export interface Transaction {
   cancelReason: string | null
   /** O que uma quitação quitou; vazia quando não é quitação (RN-15). */
   allocations: Allocation[]
+  /** Compra no cartão: em quantas parcelas, de que cartão e em que faturas ("aaaa-mm"); nulos e vazia fora dela. */
+  installmentCount: number | null
+  creditCardId: string | null
+  invoices: string[]
 }
 
 /** Quanto de uma quitação foi para um lançamento previsto, com a descrição e a categoria dele. */
@@ -111,6 +116,8 @@ export interface TransactionInput {
   description: string
   paymentMethod: PaymentMethod | null
   notes: string | null
+  /** Só na compra no cartão (1 a 48); omitido nas outras. */
+  installmentCount?: number
 }
 
 /** Filtros da lista; todos opcionais. */
@@ -155,8 +162,8 @@ export interface EntrySettlement {
   status: TransactionStatus
 }
 
-/** De onde veio o lançamento previsto (fase 4). */
-export type EntrySourceType = 'MANUAL' | 'RECURRENCE' | 'INSTALLMENT'
+/** De onde veio o lançamento previsto (fase 4) ou a fatura de cartão (fase 5). */
+export type EntrySourceType = 'MANUAL' | 'RECURRENCE' | 'INSTALLMENT' | 'INVOICE'
 
 export interface ScheduledEntry {
   id: string
@@ -168,13 +175,17 @@ export interface ScheduledEntry {
   /** O parcelamento e o número da parcela (INSTALLMENT). */
   installmentPlanId: string | null
   installmentNumber: number | null
+  /** A fatura e o cartão dela (INVOICE). */
+  invoiceId: string | null
+  creditCardId: string | null
   description: string
   amount: string
   paidAmount: string
   remainingAmount: string
   issueDate: string | null
   dueDate: string
-  categoryId: string
+  /** Nula só na fatura de cartão. */
+  categoryId: string | null
   accountId: string | null
   notes: string | null
   canceledAt: string | null
@@ -316,4 +327,60 @@ export class ApiError extends Error {
     this.detail = detail
     this.errors = errors
   }
+}
+
+/** Bandeira do cartão (docs/database.md §3.8). */
+export type CardBrand = 'VISA' | 'MASTERCARD' | 'ELO' | 'AMEX' | 'HIPERCARD' | 'OTHER'
+
+/** Situação da fatura, calculada pelo servidor com o "hoje" do espaço (RN-99). */
+export type InvoiceStatus = 'OPEN' | 'CLOSED' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE'
+
+/** Item da fatura: a compra à vista ou uma parcela dela, com os dados atuais da compra. */
+export interface InvoiceItem {
+  transactionId: string
+  date: string
+  description: string
+  categoryId: string | null
+  installmentNumber: number
+  installmentCount: number
+  amount: string
+  canceled: boolean
+}
+
+/** Fatura de um mês ("aaaa-mm"); entryId é o lançamento a pagar dela, nulo enquanto a fatura não existe. */
+export interface Invoice {
+  month: string
+  closingDate: string
+  dueDate: string
+  totalAmount: string
+  paidAmount: string
+  remainingAmount: string
+  status: InvoiceStatus
+  entryId: string | null
+  /** Só na fatura de um mês. */
+  items: InvoiceItem[] | null
+}
+
+/** Cartão de crédito: o nome e a situação são os da conta dele (RN-90); disponível = limite + saldo (RN-91). */
+export interface CreditCard {
+  id: string
+  accountId: string
+  name: string
+  brand: CardBrand
+  creditLimit: string
+  available: string
+  closingDay: number
+  dueDay: number
+  active: boolean
+  currentInvoice: Invoice
+  /** Só no GET de um cartão, do mês mais novo ao mais antigo. */
+  invoices: Invoice[] | null
+}
+
+export interface CreditCardInput {
+  name: string
+  brand: CardBrand
+  creditLimit: string
+  closingDay: number
+  dueDay: number
 }

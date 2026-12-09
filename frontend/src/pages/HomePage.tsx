@@ -16,7 +16,10 @@ export function HomePage() {
   const load = useCallback(() => accountApi.listAccounts(), [accountApi])
   const { state } = useTenantData(load)
   const firstName = user?.name.trim().split(/\s+/)[0] ?? ''
-  const active = state.status === 'ready' ? state.data.filter((account) => account.active) : []
+  // Cartões ficam fora do saldo total (§12 item 26): a dívida deles aparece nas faturas.
+  const active = state.status === 'ready'
+    ? state.data.filter((account) => account.active && account.type !== 'CREDIT_CARD')
+    : []
   const total = sumMoney(active.map((account) => account.balance))
 
   return (

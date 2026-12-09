@@ -9,6 +9,9 @@ const base = {
   cancelReason: null,
   status: 'POSTED',
   allocations: [] as Allocation[],
+  installmentCount: null,
+  creditCardId: null,
+  invoices: [] as string[],
 } as const
 
 /** Movimentações de exemplo para os testes (contas de accountFixtures, categorias de categoryFixtures). */

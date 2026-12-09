@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { useAuth } from '../contexts/useAuth'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
@@ -64,9 +64,14 @@ export function AppLayout() {
           <NavLink to="/previstos" className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
             A pagar e receber
           </NavLink>
-          <NavLink to="/contas" className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
-            Contas
-          </NavLink>
+          {pathname.startsWith('/cartoes') ? (
+            // Os cartões são contas (§12 item 72): "Contas" continua marcado nas páginas deles.
+            <Link to="/contas" aria-current="page" className={`${styles.link} ${styles.active}`}>Contas</Link>
+          ) : (
+            <NavLink to="/contas" className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
+              Contas
+            </NavLink>
+          )}
           <NavLink to="/categorias" className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
             Categorias
           </NavLink>

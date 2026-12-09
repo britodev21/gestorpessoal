@@ -1,11 +1,13 @@
-import { Banknote, Landmark, Wallet } from 'lucide-react'
+import { Banknote, CreditCard, Landmark, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatMoney } from '../../services/money'
 import type { Account, AccountType } from '../../services/types'
 import { accountTypeLabel } from './accountTypes'
 import styles from './Accounts.module.css'
 
-const TYPE_ICONS: Record<AccountType, typeof Landmark> = { BANK: Landmark, WALLET: Wallet, CASH: Banknote }
+const TYPE_ICONS: Record<AccountType, typeof Landmark> = {
+  BANK: Landmark, WALLET: Wallet, CASH: Banknote, CREDIT_CARD: CreditCard,
+}
 
 /** Contas ativas com tipo e saldo atual; cada uma leva à edição. */
 export function AccountList({ accounts }: { accounts: Account[] }) {

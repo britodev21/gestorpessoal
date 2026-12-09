@@ -7,15 +7,21 @@ import { useAuth } from '../../contexts/useAuth'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useTenantData } from '../../hooks/useTenantData'
 import { createAccountApi } from '../../services/accountApi'
+import { createCreditCardApi } from '../../services/creditCardApi'
 import { formatMoney, sumMoney } from '../../services/money'
+import type { CreditCard } from '../../services/types'
+import { CardList } from '../cards/CardList'
+import cardStyles from '../cards/Cards.module.css'
 import { AccountList } from './AccountList'
 import styles from './Accounts.module.css'
 
+/** Contas e, numa seção própria, os cartões de crédito (§12 item 72). O "Saldo total" não conta cartões (item 26). */
 export function AccountsPage() {
   const { api } = useAuth()
   const accountApi = useMemo(() => createAccountApi(api), [api])
+  const cardApi = useMemo(() => createCreditCardApi(api), [api])
   const online = useOnlineStatus()
-  const load = useCallback(() => accountApi.listAccounts(), [accountApi])
+  const load = useCallback(() => Promise.all([accountApi.listAccounts(), cardApi.listCards()]), [accountApi, cardApi])
   const { state, reload } = useTenantData(load)
   const [actionError, setActionError] = useState<FormError | null>(null)
 
@@ -39,7 +45,8 @@ export function AccountsPage() {
     }
   }
 
-  const accounts = state.status === 'ready' ? state.data : []
+  const accounts = state.status === 'ready' ? state.data[0].filter((account) => account.type !== 'CREDIT_CARD') : []
+  const cards = state.status === 'ready' ? state.data[1] : []
   const active = accounts.filter((account) => account.active)
   const archived = accounts.filter((account) => !account.active)
   const total = sumMoney(active.map((account) => account.balance))
@@ -102,6 +109,47 @@ export function AccountsPage() {
           )}
         </>
       )}
+
+      {state.status === 'ready' && (
+        <CardsSection cards={cards} onReactivate={reactivate} disabled={!online || pendingId !== null} />
+      )}
     </div>
+  )
+}
+
+interface CardsSectionProps {
+  cards: CreditCard[]
+  onReactivate: (accountId: string) => void
+  disabled: boolean
+}
+
+/** Os cartões ativos com a fatura atual e o disponível; os arquivados, recolhidos, com "Reativar". */
+function CardsSection({ cards, onReactivate, disabled }: CardsSectionProps) {
+  const active = cards.filter((card) => card.active)
+  const archived = cards.filter((card) => !card.active)
+  return (
+    <section className={ui.card} aria-labelledby="cartoes-titulo">
+      <div className={cardStyles.sectionHeader}>
+        <h2 id="cartoes-titulo" className={ui.subtitle}>Cartões de crédito</h2>
+        <Link to="/cartoes/novo" className={ui.secondary}>Novo cartão</Link>
+      </div>
+      {active.length === 0 ? <p className={ui.muted}>Nenhum cartão ainda.</p> : <CardList cards={active} />}
+      {archived.length > 0 && (
+        <details className={ui.archived}>
+          <summary>Arquivados ({archived.length})</summary>
+          <ul className={cardStyles.list} aria-label="Cartões arquivados">
+            {archived.map((card) => (
+              <li key={card.id} className={cardStyles.archivedRow}>
+                <Link to={`/cartoes/${card.id}`}>{card.name}</Link>
+                <button type="button" className={ui.secondary} aria-label={`Reativar ${card.name}`}
+                  onClick={() => onReactivate(card.accountId)} disabled={disabled}>
+                  Reativar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   )
 }
