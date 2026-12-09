@@ -38,6 +38,15 @@ public class CategoryService {
         return repository.findAll(Sort.by("type", "name")).stream().map(CategoryResponse::from).toList();
     }
 
+    /** As categorias ativas do tenant, por tipo e nome. */
+    @Transactional(readOnly = true)
+    public List<CategoryOption> activeOptions() {
+        return repository.findAll(Sort.by("type", "name")).stream()
+                .filter(category -> category.isActive())
+                .map(category -> new CategoryOption(category.getId(), category.getName(), category.getType().name()))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public CategoryResponse getCategory(UUID id) {
         return CategoryResponse.from(find(id));

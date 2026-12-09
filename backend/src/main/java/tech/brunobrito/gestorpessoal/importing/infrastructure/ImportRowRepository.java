@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import tech.brunobrito.gestorpessoal.importing.domain.ImportRow;
@@ -16,7 +15,8 @@ public interface ImportRowRepository extends JpaRepository<ImportRow, UUID> {
 
     Optional<ImportRow> findByIdAndImportBatchId(UUID id, UUID importBatchId);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from ImportRow r where r.importBatchId = :batchId")
-    void deleteByBatch(@Param("batchId") UUID batchId);
+    /** Quantas linhas de cada lote estão em cada situação, para a lista de importações. */
+    @Query("select new tech.brunobrito.gestorpessoal.importing.infrastructure.StatusCount(r.importBatchId, r.status, "
+            + "count(r)) from ImportRow r group by r.importBatchId, r.status")
+    List<StatusCount> countByBatchAndStatus();
 }

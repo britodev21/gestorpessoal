@@ -116,9 +116,31 @@ public class ImportRow {
         return row;
     }
 
-    /** Uma linha nova com o mesmo texto, para refazer o mapeamento sem reenviar o arquivo. */
-    public ImportRow fresh() {
-        return pending(tenantId, importBatchId, rowNumber, rawData);
+    /** Volta a ser só o texto lido, para refazer o mapeamento sem reenviar o arquivo (decisão 102). */
+    public void reset() {
+        this.transactionDate = null;
+        this.description = null;
+        this.amount = null;
+        this.direction = null;
+        this.rowType = null;
+        this.categoryId = null;
+        this.counterpartAccountId = null;
+        this.scheduledEntryId = null;
+        this.fingerprint = null;
+        this.status = Status.PENDING;
+        this.possibleDuplicate = false;
+        this.errors = null;
+    }
+
+    /** O fingerprint já está numa movimentação: não pode ser importada (RN-54). */
+    public void alreadyImported() {
+        this.status = Status.DUPLICATE;
+    }
+
+    /** Coincide em data e valor com uma movimentação da conta: entra ignorada, com o aviso (RN-55, decisão 103). */
+    public void possibleDuplicate() {
+        this.possibleDuplicate = true;
+        this.status = Status.IGNORED;
     }
 
     /** A linha não pôde ser interpretada: fica com as mensagens. */
@@ -131,16 +153,15 @@ public class ImportRow {
         this.status = Status.INVALID;
     }
 
-    /** Interpretada: valores, fingerprint e a sugestão de tipo; a situação vem da deduplicação. */
+    /** Interpretada e válida, com o fingerprint; o tipo sugerido vem da direção (RN-52a). */
     public void interpreted(LocalDate date, String description, BigDecimal amount, Direction direction,
-                            String fingerprint, Status status, boolean possibleDuplicate) {
+                            String fingerprint) {
         this.transactionDate = date;
         this.description = description;
         this.amount = amount;
         this.direction = direction;
         this.fingerprint = fingerprint;
-        this.status = status;
-        this.possibleDuplicate = possibleDuplicate;
+        this.status = Status.VALID;
         this.rowType = direction == Direction.IN ? Type.INCOME : Type.EXPENSE;
     }
 

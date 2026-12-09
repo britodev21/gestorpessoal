@@ -19,6 +19,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # Importação de extrato (RN-51): arquivo de até 5 MB.
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 app:
   auth:

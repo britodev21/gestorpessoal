@@ -13,7 +13,7 @@ import tech.brunobrito.gestorpessoal.importing.domain.ImportBatch;
 /** Lotes de importação do tenant ativo: o filtro vem do RLS. */
 public interface ImportBatchRepository extends JpaRepository<ImportBatch, UUID> {
 
-    List<ImportBatch> findAllByOrderByCreatedAtDesc();
+    List<ImportBatch> findAllByOrderByCreatedAtDescIdDesc();
 
     /** Trava o lote: mapear, revisar, confirmar e cancelar nunca correm ao mesmo tempo no mesmo lote. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

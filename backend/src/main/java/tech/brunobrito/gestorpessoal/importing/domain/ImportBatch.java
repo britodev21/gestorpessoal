@@ -105,9 +105,10 @@ public class ImportBatch {
     }
 
     /** As linhas foram interpretadas com o mapeamento: o lote vai para a revisão. */
-    public void ready(String columnMapping, int valid, int invalid, int duplicate) {
+    public void ready(String columnMapping, int total, int valid, int invalid, int duplicate) {
         this.status = Status.READY;
         this.columnMapping = columnMapping;
+        this.totalRows = total;
         this.validRows = valid;
         this.invalidRows = invalid;
         this.duplicateRows = duplicate;
