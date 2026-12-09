@@ -233,7 +233,7 @@ A aplicação **nunca** conecta como dono das tabelas: o dono ignora RLS (por is
 - Gerenciamento de estado do servidor e biblioteca de gráficos: a critério do implementador (gráficos decididos na fase de dashboard).
 - Interface em pt-BR. Moeda formatada com `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`. Datas em `dd/MM/aaaa`.
 - Mobile-first e responsivo.
-- **Referência visual**: [`docs/imagens-exemplo/`](imagens-exemplo/) e as referências de 2026-12-09 em [`docs/imagens-exemplo/referencias-ui/`](imagens-exemplo/referencias-ui/README.md) (§10.8). O painel verde "Money" é a direção para o dashboard: menu lateral, cartões de saldo/receitas/despesas, fluxo de caixa mensal em barras e lista de próximos pagamentos.
+- **Referência visual**: [`docs/imagens-exemplo/`](imagens-exemplo/) e as referências de 2026-12-09 em [`docs/imagens-exemplo/referencias-ui/`](imagens-exemplo/referencias-ui/README.md) (§10.8). A disposição do dashboard segue o Wise (§10.8), e as cores também, desde 2026-12-09 (§10.11): carvão neutro e amarelo pastel, no lugar do verde do painel "Money".
 - **PWA**: manifest + service worker cacheando apenas o *app shell* (HTML, JS, CSS, ícones). Respostas da API com dados financeiros **não** são cacheadas. Sem conexão, a aplicação mostra um aviso e bloqueia qualquer alteração.
 - Em desenvolvimento, o Vite faz proxy de `/api` para o backend (sem CORS). Em produção, frontend e API ficam na mesma origem via nginx.
 
@@ -980,6 +980,33 @@ Topo de qualquer tela, com versão nova (celular e desktop):
 
 **Fica de fora:** backup (decisão do usuário), domínio próprio, envio de e-mail de "Esqueci a senha" (precisa de um servidor SMTP do usuário).
 
+### 10.11 Paleta do Wise (pedida pelo usuário em 2026-12-09; revisar no PR)
+
+**O que muda:** só as cores. A disposição, os componentes e os textos continuam os de §10.8. A paleta vem da referência `03-wise-estatisticas-claro-escuro.jpg`: cinza-carvão neutro, um único acento em amarelo pastel e um cartão claro em cinza. O verde da marca sai.
+
+| Papel | Escuro (como no Wise) | Claro (adaptado) |
+|---|---|---|
+| Fundo | `#252429` | `#efeff1` |
+| Cartão | `#37363c` | `#ffffff` |
+| Borda | `#4a4950` | `#e1e1e5` |
+| Texto | `#f7f7f8` | `#1c1b20` |
+| Texto apagado | `#a3a2aa` | `#66656d` |
+| Acento (botões, "+", pílula marcada, cartão de destaque, logo) | `#fdf27a`, texto `#1c1b20` | `#fdf27a`, texto `#1c1b20` |
+| Tinta de destaque (links, seleção, bordas marcadas, foco) | `#fdf27a` | `#1c1b20` |
+| Fundo da seleção suave | `#403d2c` | `#f8f3c6` |
+| Cartão invertido ("Próximos dias") | `#dcdcdc` | `#252429` |
+| Cartão de fatura | carvão em degradê `#55545c` → `#2e2d33` | carvão em degradê `#3d3c43` → `#1c1b20` |
+| Receitas / despesas nos gráficos | `#9790ee` / `#e57a5f` | `#6c63d9` / `#d0644a` |
+| Valor positivo / negativo (texto) | `#74c69d` / `#f08a70` | `#2e7d5b` / `#b94a32` |
+
+- O amarelo é o mesmo nos dois temas e sempre leva texto escuro.
+- No claro, o amarelo não serve como cor de texto (contraste 1,2:1). Por isso a paleta separa:
+  - o **acento**, que é preenchimento: amarelo nos dois temas;
+  - a **tinta**, que é texto e borda: amarelo no escuro e carvão no claro.
+- **Ícone do app e logo:** quadrado amarelo com o "G" em carvão.
+- **Login:** o painel da marca fica amarelo.
+- **Barra do sistema:** acompanha o fundo (`#efeff1` ou `#252429`).
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1139,3 +1166,11 @@ Decisões da fase 8 (2026-12-09). A 109 é do usuário; as outras foram proposta
 112. A cor da barra do sistema passa do verde da marca para o fundo da tela (claro ou escuro, conforme o tema), como no Wise: a barra some na tela em vez de virar uma faixa verde.
 113. A `latest` só anda depois do teste de fumaça: uma imagem que não sobe nunca chega à VPS. Cada imagem também fica marcada com o commit, para voltar versão sem compilar.
 114. O CSP não permite script de fora nem inline (o `tema.js` já é um arquivo). Estilos inline são permitidos, porque os gráficos e as barras usam `style`.
+
+Decisões da paleta do Wise (2026-12-09; o pedido é do usuário, os detalhes são do implementador; revisar no PR):
+
+115. O texto apagado do escuro é `#a3a2aa`, e não o `#807f87` da imagem: o da imagem tem contraste 3:1 sobre o cartão, abaixo do mínimo de 4,5:1 para texto pequeno.
+116. Receitas em lilás (a cor do balão de dica do Wise) e despesas em coral. As duas passam no validador de daltonismo nos dois temas. O Wise só tem barras cinza e uma amarela, o que não separa receita de despesa.
+117. Verde e vermelho continuam só como cor de valor positivo e negativo, sempre com sinal ou seta: o Wise não tem cor de situação, e o app precisa dela.
+118. O foco do teclado usa a tinta de destaque (amarelo no escuro e carvão no claro) no lugar do azul.
+119. O cartão de destaque e o acento passam a ser o mesmo amarelo: o limão da decisão 97 vira o amarelo do Wise.
