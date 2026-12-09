@@ -45,10 +45,11 @@ class FinancialAccountsTableTest extends IntegrationTest {
     }
 
     @Test
-    void creditCardTypeIsRejectedForNow() {
+    void unknownTypeIsRejected() {
         UUID tenant = newTenant();
 
-        assertSqlState(CHECK_VIOLATION, () -> insertAccount(tenant, tenant, "Cartão", "CREDIT_CARD"));
+        assertSqlState(CHECK_VIOLATION, () -> insertAccount(tenant, tenant, "Poupança", "SAVINGS"));
+        insertAccount(tenant, tenant, "Cartão", "CREDIT_CARD");
     }
 
     @Test

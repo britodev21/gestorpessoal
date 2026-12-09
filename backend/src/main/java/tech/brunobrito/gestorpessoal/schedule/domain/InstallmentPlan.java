@@ -15,8 +15,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
 /**
- * Parcelamento de boleto ou carnê (docs/database.md §3.5, RN-30 a RN-37). Tabela com RLS. Sempre a pagar; é
- * cancelado, nunca excluído. {@code source_type} é sempre {@code MANUAL} nesta fase (valor padrão do banco).
+ * Parcelamento de boleto ou carnê (docs/database.md §3.5, RN-30 a RN-37) ou de uma compra no cartão (RN-95).
+ * Tabela com RLS. Sempre a pagar; é cancelado, nunca excluído. O do cartão não tem lançamentos próprios: as
+ * parcelas entram nas faturas.
  */
 @Entity
 @Table(name = "installment_plans")
@@ -28,6 +29,13 @@ public class InstallmentPlan {
 
     @Column(name = "tenant_id", nullable = false, updatable = false)
     private UUID tenantId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_type", nullable = false, length = 30, updatable = false)
+    private PlanSource sourceType;
+
+    @Column(name = "transaction_id", updatable = false)
+    private UUID transactionId;
 
     @Column(nullable = false, length = 255, updatable = false)
     private String description;
@@ -76,6 +84,7 @@ public class InstallmentPlan {
                                          UUID accountId) {
         InstallmentPlan plan = new InstallmentPlan();
         plan.tenantId = tenantId;
+        plan.sourceType = PlanSource.MANUAL;
         plan.createdBy = createdBy;
         plan.description = description;
         plan.totalAmount = totalAmount;
@@ -84,6 +93,17 @@ public class InstallmentPlan {
         plan.categoryId = categoryId;
         plan.accountId = accountId;
         plan.status = PlanStatus.ACTIVE;
+        return plan;
+    }
+
+    /** O plano de uma compra parcelada no cartão (RN-95): sem categoria nem conta, que são as da compra. */
+    public static InstallmentPlan forCardPurchase(UUID tenantId, UUID createdBy, UUID transactionId,
+                                                 String description, BigDecimal totalAmount, int installmentCount,
+                                                 LocalDate firstDueDate) {
+        InstallmentPlan plan = create(tenantId, createdBy, description, totalAmount, installmentCount, firstDueDate,
+                null, null);
+        plan.sourceType = PlanSource.CREDIT_CARD;
+        plan.transactionId = transactionId;
         return plan;
     }
 
@@ -96,6 +116,8 @@ public class InstallmentPlan {
 
     public UUID getId() { return id; }
     public UUID getTenantId() { return tenantId; }
+    public PlanSource getSourceType() { return sourceType; }
+    public UUID getTransactionId() { return transactionId; }
     public String getDescription() { return description; }
     public BigDecimal getTotalAmount() { return totalAmount; }
     public int getInstallmentCount() { return installmentCount; }

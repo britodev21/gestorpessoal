@@ -22,6 +22,9 @@ import org.hibernate.annotations.UuidGenerator;
 @Table(name = "scheduled_entries")
 public class ScheduledEntry {
 
+    /** Motivo do cancelamento do lançamento de uma fatura sem compras (RN-94). */
+    public static final String INVOICE_WITHOUT_ITEMS = "Fatura sem lançamentos";
+
     @Id
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     private UUID id;
@@ -68,6 +71,9 @@ public class ScheduledEntry {
     @Column(name = "installment_id", updatable = false)
     private UUID installmentId;
 
+    @Column(name = "invoice_id", updatable = false)
+    private UUID invoiceId;
+
     @Column(length = 1000)
     private String notes;
 
@@ -113,6 +119,51 @@ public class ScheduledEntry {
         entry.sourceType = EntrySourceType.INSTALLMENT;
         entry.installmentId = installmentId;
         return entry;
+    }
+
+    /**
+     * O lançamento a pagar de uma fatura de cartão (RN-94): sem categoria nem conta prevista, com o vencimento
+     * da fatura e o valor do total dela.
+     */
+    public static ScheduledEntry fromInvoice(UUID tenantId, UUID createdBy, UUID invoiceId, String description,
+                                             BigDecimal amount, LocalDate dueDate) {
+        ScheduledEntry entry = new ScheduledEntry();
+        entry.tenantId = tenantId;
+        entry.createdBy = createdBy;
+        entry.direction = EntryDirection.OUT;
+        entry.sourceType = EntrySourceType.INVOICE;
+        entry.status = EntryStatus.PENDING;
+        entry.invoiceId = invoiceId;
+        entry.description = description;
+        entry.amount = amount;
+        entry.dueDate = dueDate;
+        return entry;
+    }
+
+    /**
+     * Acompanha o total da fatura (RN-94): total zero cancela ("Fatura sem lançamentos"), mantendo o último valor;
+     * total positivo reabre o cancelado, troca o valor e recalcula a situação pelo já quitado (RN-11). Quem chama
+     * garante que o total não fica abaixo do quitado (RN-97).
+     */
+    public void followInvoice(BigDecimal total, BigDecimal paid, Instant now) {
+        if (total.signum() == 0) {
+            if (status != EntryStatus.CANCELED) {
+                cancel(now, INVOICE_WITHOUT_ITEMS);
+            }
+            return;
+        }
+        if (status == EntryStatus.CANCELED) {
+            status = EntryStatus.PENDING;
+            canceledAt = null;
+            cancelReason = null;
+        }
+        amount = total;
+        applyPaid(paid);
+    }
+
+    /** A descrição da fatura acompanha o nome do cartão. */
+    public void rename(String description) {
+        this.description = description;
     }
 
     /** Substitui os dados editáveis (RN-14); a direção nunca muda. */
@@ -170,6 +221,7 @@ public class ScheduledEntry {
     public UUID getRecurrenceRuleId() { return recurrenceRuleId; }
     public LocalDate getRecurrenceDate() { return recurrenceDate; }
     public UUID getInstallmentId() { return installmentId; }
+    public UUID getInvoiceId() { return invoiceId; }
     public String getNotes() { return notes; }
     public UUID getCreatedBy() { return createdBy; }
     public Instant getCanceledAt() { return canceledAt; }
