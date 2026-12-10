@@ -214,6 +214,17 @@ Status: **proposta para aprovação** — 2026-12-06
 - **RN-105** — **Situação:** `ACTIVE`; **quitado** quando todas as parcelas estão pagas (calculado, não gravado); `CANCELED` pelo usuário.
 - **RN-106** — **Cancelar o contrato** cancela as parcelas em aberto (com o motivo "Contrato cancelado: {motivo}") e o recebimento, se houver. As parcelas já pagas continuam, com as quitações.
 
+### Notificações (fase 12, docs/architecture.md §10.15)
+
+- **RN-130** — **Preferências** por pessoa e espaço. Padrões: vencimentos ligado, 3 dias antes; resumo da fatura ligado, a cada 3 dias; limites ligado; e-mail desligado. Dias antes: 0 a 15 (0 = só no dia). A cada: 1 a 30 dias.
+- **RN-131** — **Vencimentos:** lançamentos a pagar pendentes ou parciais que não são fatura de cartão. Aviso N dias antes (se N > 0), no dia e, se continuar em aberto, no dia seguinte. O valor é o que falta pagar.
+- **RN-132** — **Fatura:** aviso N dias antes do vencimento (se N > 0) e no dia, para fatura com valor a pagar.
+- **RN-133** — **Resumo da fatura:** nos dias em que o número de dias desde 01/01/2000 é múltiplo de X, um aviso por cartão ativo cuja fatura atual tenha total maior que zero.
+- **RN-134** — **Limites de gasto** do espaço: um para o total do mês (sem categoria) e no máximo um por categoria de despesa, com valor maior que zero. O gasto é o mesmo "despesas do mês" do dashboard. Um aviso por limite e mês ao chegar a 80% e outro ao chegar a 100%.
+- **RN-135** — Cada aviso tem uma chave única por pessoa e espaço: o job pode rodar de novo no mesmo dia sem repetir avisos.
+- **RN-136** — **E-mail:** com o e-mail ligado, um e-mail por pessoa e espaço por dia, com os avisos novos. Sem SMTP, vai para o log.
+- **RN-137** — Abrir um aviso marca como lido; "Marcar todas como lidas" marca o resto. O job apaga os lidos com mais de 90 dias.
+
 ### Compartilhamento (fase 11, docs/architecture.md §10.14)
 
 - **RN-120** — **Convite:** só dono e administrador convidam, com e-mail e papel `ADMIN` ou `MEMBER`. Vale por 7 dias. O link leva um token aleatório de 32 bytes, guardado só pelo hash (SHA-256). Há no máximo um convite pendente por e-mail e espaço (convidar de novo substitui o anterior). Quem já é membro ativo não é convidado.

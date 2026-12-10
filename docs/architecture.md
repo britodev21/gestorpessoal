@@ -1112,6 +1112,37 @@ E-mail [            ]  Papel [Membro ▾]  [Convidar]
 - `PATCH /api/v1/members/{id}` `{role}`; `POST /api/v1/members/{id}/remove`; `POST /api/v1/members/leave`.
 - Sem espaço ativo: `GET /api/v1/invitations/by-token/{token}` (dados do convite para quem está logado) e `POST /api/v1/invitations/accept` `{token}`.
 
+### 10.15 Fase 12 — Notificações (alinhada em 2026-12-10, aprovação delegada pelo usuário; revisar no PR)
+
+**O que entra:** avisos de vencimento, resumo periódico da fatura do cartão e alerta de gasto acima do limite, dentro do app e, se a pessoa quiser, num e-mail diário (RN-130 a RN-137). Cada pessoa escolhe o que recebe em cada espaço.
+
+**Tipos**
+
+| Tipo | Quando | Texto (exemplo) | Leva para |
+|---|---|---|---|
+| `DUE_SOON` | lançamento a pagar pendente vence em N dias (padrão 3) | "Conta de luz vence em 3 dias · R$ 180,00" | `/previstos/{id}` |
+| `DUE_TODAY` | vence hoje | "Conta de luz vence hoje · R$ 180,00" | `/previstos/{id}` |
+| `OVERDUE` | venceu ontem e segue pendente (uma vez) | "Conta de luz venceu ontem · R$ 180,00" | `/previstos/{id}` |
+| `INVOICE_DUE` | fatura do cartão vence em N dias e no dia | "Fatura do Nubank vence em 3 dias · R$ 1.230,00" | `/cartoes/{id}/faturas/{mes}` |
+| `INVOICE_SUMMARY` | a cada X dias (padrão 3), para a fatura aberta com valor | "Fatura do Nubank: R$ 1.230,00 até agora · fecha 05/01 · vence 12/01" | `/cartoes/{id}/faturas/{mes}` |
+| `SPENDING_LIMIT` | as despesas do mês chegam a 80% e a 100% de um limite (total ou de uma categoria) | "Mercado: R$ 820,00 de R$ 1.000,00 no mês (82%)" | `/movimentacoes?mes=...` |
+
+**Telas**
+
+| Rota | Conteúdo |
+|---|---|
+| Sino no topo (celular) e "Notificações" no menu lateral, com o número de não lidas | |
+| `/notificacoes` | "Novas" e "Anteriores" (últimas 50), cada uma com o texto, a data e o link; tocar marca como lida. "Marcar todas como lidas" |
+| `/notificacoes/preferencias` | Vencimentos (liga/desliga, "Avisar com quantos dias de antecedência"), Resumo da fatura (liga/desliga, "A cada quantos dias"), Limites de gasto (liga/desliga e a lista de limites: total do mês e por categoria, com valor), "Receber também por e-mail (um resumo por dia)" |
+
+**API**
+- `GET /api/v1/notifications` (últimas 50 e `unreadCount`); `GET /api/v1/notifications/unread-count`.
+- `POST /api/v1/notifications/{id}/read`; `POST /api/v1/notifications/read-all`.
+- `GET` e `PUT /api/v1/notifications/preferences` (da pessoa no espaço ativo).
+- `GET`, `POST`, `PUT /{id}` e `DELETE /{id}` em `/api/v1/spending-limits` (do espaço).
+
+**Job:** todo dia às 08:00 de Campo Grande (`app.notifications.cron`), um espaço por vez, como o das recorrências (RN-24). Para cada pessoa ativa do espaço, gera o que as preferências pedem. Uma chave por aviso (`dedupe_key`) impede repetir. Depois, quem ligou o e-mail recebe um só e-mail com os avisos novos do dia.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1302,3 +1333,11 @@ Decisões da fase 11 (2026-12-10; propostas pelo implementador, aprovação dele
 131. Todo membro vê e lança tudo do espaço; não há permissão por conta ou categoria, porque o espaço é a unidade de isolamento (§1). Administrador e dono, além disso, gerenciam as pessoas.
 132. "Compartilhar" fica no menu lateral (desktop) e no "Mais" (celular), junto de Categorias.
 133. Compartilhar será do plano Pro na fase 13; até lá, fica liberado para todos.
+
+Decisões da fase 12 (2026-12-10; propostas pelo implementador, aprovação delegada; revisar no PR):
+
+134. Avisos dentro do app e num e-mail diário de resumo, e não um e-mail por aviso: o SMTP da Hostinger aceita 100 envios por dia. O push do PWA fica para depois (pede chaves VAPID e a inscrição de cada aparelho).
+135. Um job diário às 08:00 gera todos os avisos, inclusive o de limite: o alerta de gasto chega na manhã seguinte, não na hora da compra. Custo: até um dia de atraso no alerta.
+136. "A cada X dias" conta a partir de uma data fixa (dias desde 01/01/2000 múltiplos de X), sem guardar estado. Mudar X muda a próxima data.
+137. Os limites de gasto são do espaço (valem para todos); as preferências são de cada pessoa.
+138. Todo membro ativo recebe avisos com as próprias preferências. Padrão: tudo ligado no app; e-mail desligado.
