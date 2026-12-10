@@ -23,6 +23,15 @@
   cursor: pointer;
   font: inherit;
   font-weight: 700;
+  transition: filter var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+
+.button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .button:disabled {

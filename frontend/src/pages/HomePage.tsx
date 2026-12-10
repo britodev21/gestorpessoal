@@ -42,7 +42,7 @@ export function HomePage() {
       </header>
 
       {!activeTenant && <FormAlert title="Nenhum espaço financeiro" detail="Sua conta não tem um espaço financeiro ativo." />}
-      {state.status === 'loading' && activeTenant && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && activeTenant && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
 
       {state.status === 'ready' && !hasAccounts && (

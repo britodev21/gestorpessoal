@@ -36,7 +36,7 @@ export function LoanFormPage() {
         <h1 className={ui.title}>Novo empréstimo</h1>
         <Link to="/previstos/emprestimos">Voltar para empréstimos</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <LoanForm categories={state.data[0]} accounts={state.data[1]} />}
     </div>
@@ -188,7 +188,7 @@ function LoanForm({ categories, accounts }: { categories: Category[]; accounts: 
           <button type="button" className={ui.secondary} onClick={calculate} disabled={!online || busy}>
             Calcular parcelas
           </button>
-          <button type="submit" className={ui.primary} disabled={!online || busy}>Salvar</button>
+          <button type="submit" className={ui.primary} aria-busy={busy || undefined} disabled={!online || busy}>Salvar</button>
         </div>
       </form>
     </section>

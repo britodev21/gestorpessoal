@@ -5,23 +5,58 @@
 }
 
 .primary {
-  min-height: 44px;
-  padding: var(--space-2) var(--space-4);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-5);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: var(--color-accent);
+  box-shadow: inset 0 -1px 0 rgb(28 27 32 / 8%), var(--shadow-xs);
   color: var(--color-on-accent);
   font-weight: 600;
+  letter-spacing: var(--tracking-snug);
   cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
 }
 
 .primary:hover:not(:disabled) {
   background: var(--color-accent-hover);
+  box-shadow: inset 0 -1px 0 rgb(28 27 32 / 10%), 0 6px 16px -6px rgb(28 27 32 / 30%);
+}
+
+.primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
 }
 
 .primary:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.5;
+}
+
+/* "Entrando…": um giro ao lado do texto enquanto espera a resposta. */
+.primary[aria-busy='true'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.primary[aria-busy='true']::before {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 650ms linear infinite;
+  content: '';
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .secondaryLink {

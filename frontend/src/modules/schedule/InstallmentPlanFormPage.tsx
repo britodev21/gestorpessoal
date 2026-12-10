@@ -37,7 +37,7 @@ export function InstallmentPlanFormPage() {
         <h1 className={ui.title}>Novo parcelamento</h1>
         <Link to="/previstos/parcelamentos">Voltar para a lista</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <PlanForm accounts={state.data[0]} categories={state.data[1]} installmentApi={installmentApi} />
@@ -160,7 +160,7 @@ function PlanForm({ accounts, categories, installmentApi }: PlanFormProps) {
         <Preview split={split} />
 
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || saving}>Criar parcelamento</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Criar parcelamento</button>
         </div>
       </form>
     </section>

@@ -30,7 +30,7 @@ export function LoanPage() {
         <h1 className={ui.title}>{state.status === 'ready' ? state.data.name : 'Empréstimo'}</h1>
         <Link to="/previstos/emprestimos">Voltar para empréstimos</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando empréstimo…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando empréstimo…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {error && <FormAlert {...error} />}
       {state.status === 'ready' && (
@@ -134,7 +134,7 @@ function CancelLoan({ loan, loanApi, onError }: { loan: Loan; loanApi: LoanApi; 
         maxLength={255} error={error} />
       <p className={ui.muted}>As parcelas em aberto e o dinheiro recebido são cancelados. As pagas continuam.</p>
       <div className={ui.actions}>
-        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={!online || busy}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} aria-busy={busy || undefined} disabled={!online || busy}>
           Confirmar cancelamento
         </button>
         <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>

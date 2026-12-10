@@ -131,7 +131,7 @@ export function ScheduledEntriesPage() {
         )}
       </div>
 
-      {!ready && !error && <p className={ui.muted} role="status">Carregando lançamentos…</p>}
+      {!ready && !error && <p className={ui.loading} role="status">Carregando lançamentos…</p>}
       {error && <FormAlert {...error} />}
 
       {ready && items.length === 0 && (

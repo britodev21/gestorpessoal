@@ -49,7 +49,7 @@ export function InvitationPage() {
       <header className={ui.headerRow}>
         <h1 className={ui.title}>Convite</h1>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando convite…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando convite…</p>}
       {state.status === 'error' && (
         <>
           <FormAlert {...state.error} />
@@ -69,7 +69,7 @@ export function InvitationPage() {
           {acceptError && <FormAlert {...acceptError} />}
           {state.preview.forYou ? (
             <div className={`${ui.actions} ${styles.acceptRow}`}>
-              <button type="button" className={ui.primary} onClick={accept} disabled={!online || busy}>
+              <button type="button" className={ui.primary} onClick={accept} aria-busy={busy || undefined} disabled={!online || busy}>
                 Aceitar convite
               </button>
               <Link to="/">Agora não</Link>

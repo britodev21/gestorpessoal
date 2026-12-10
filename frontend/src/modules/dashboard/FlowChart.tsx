@@ -86,21 +86,24 @@ export function FlowChart({ flow }: { flow: Dashboard['monthlyFlow'] }) {
         <span><i className={`${styles.swatch} ${styles.incomeSwatch}`} aria-hidden="true" />Receitas</span>
         <span><i className={`${styles.swatch} ${styles.expenseSwatch}`} aria-hidden="true" />Despesas</span>
       </figcaption>
-      <table className="visually-hidden">
-        <caption>Fluxo dos últimos 6 meses</caption>
-        <thead>
-          <tr><th scope="col">Mês</th><th scope="col">Receitas</th><th scope="col">Despesas</th></tr>
-        </thead>
-        <tbody>
-          {flow.map((month) => (
-            <tr key={month.month}>
-              <th scope="row">{formatMonth(month.month)}</th>
-              <td>{formatMoney(month.income)}</td>
-              <td>{formatMoney(month.expense)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* A tabela fica dentro de um bloco escondido: tabela não respeita largura de 1 px e alargava a página no tablet. */}
+      <div className="visually-hidden">
+        <table>
+          <caption>Fluxo dos últimos 6 meses</caption>
+          <thead>
+            <tr><th scope="col">Mês</th><th scope="col">Receitas</th><th scope="col">Despesas</th></tr>
+          </thead>
+          <tbody>
+            {flow.map((month) => (
+              <tr key={month.month}>
+                <th scope="row">{formatMonth(month.month)}</th>
+                <td>{formatMoney(month.income)}</td>
+                <td>{formatMoney(month.expense)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   )
 }

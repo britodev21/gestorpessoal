@@ -50,7 +50,7 @@ export function NotificationsPage() {
         <h1 className={ui.title}>Notificações</h1>
         <Link to="/notificacoes/preferencias" className={ui.secondary}>Preferências</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando avisos…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando avisos…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {error && <FormAlert {...error} />}
 

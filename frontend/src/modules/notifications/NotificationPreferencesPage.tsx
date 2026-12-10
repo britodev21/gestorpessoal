@@ -29,7 +29,7 @@ export function NotificationPreferencesPage() {
         <h1 className={ui.title}>Preferências de notificação</h1>
         <Link to="/notificacoes">Voltar para notificações</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <>
@@ -123,7 +123,7 @@ function PreferencesForm({ initial, notificationApi }: { initial: NotificationPr
         </label>
         {saved && <p className={ui.notice} role="status">Preferências salvas.</p>}
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || busy}>Salvar preferências</button>
+          <button type="submit" className={ui.primary} aria-busy={busy || undefined} disabled={!online || busy}>Salvar preferências</button>
         </div>
       </form>
     </section>

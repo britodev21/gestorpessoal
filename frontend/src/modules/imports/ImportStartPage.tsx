@@ -61,7 +61,7 @@ export function ImportStartPage() {
         <Link to="/movimentacoes">Voltar para movimentações</Link>
       </header>
       <ImportSteps current={1} />
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <form className={`${ui.card} ${ui.form}`} onSubmit={handleSubmit} noValidate>
@@ -82,7 +82,7 @@ export function ImportStartPage() {
               : <p id="arquivo-extrato-dica" className={ui.muted}>CSV ou XLSX, até 5 MB. Exporte o extrato no app ou no site do banco.</p>}
           </div>
           <div className={ui.actions}>
-            <button type="submit" className={ui.primary} disabled={sending || !online}>
+            <button type="submit" className={ui.primary} aria-busy={sending || undefined} disabled={sending || !online}>
               {sending ? 'Enviando…' : 'Enviar'}
             </button>
           </div>

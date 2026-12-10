@@ -59,7 +59,7 @@ export function LoginPage() {
         <FormField label="Senha" type="password" autoComplete="current-password" value={password}
           onChange={(e) => setPassword(e.target.value)} error={fieldErrors.password} />
         <Link className={styles.secondaryLink} to="/esqueci-senha">Esqueci minha senha</Link>
-        <button className={styles.primary} type="submit" disabled={!online || submitting}>
+        <button className={styles.primary} type="submit" aria-busy={submitting || undefined} disabled={!online || submitting}>
           {submitting ? 'Entrando…' : 'Entrar'}
         </button>
       </form>

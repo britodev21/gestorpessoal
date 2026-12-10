@@ -47,7 +47,7 @@ export function SharePage() {
           {activeTenant && <p className={ui.muted}>{activeTenant.name}</p>}
         </div>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando pessoas…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando pessoas…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {error && <FormAlert {...error} />}
       {notice && <p className={ui.notice} role="status">{notice}</p>}
@@ -219,7 +219,7 @@ function InviteForm({ sharingApi, run }: { sharingApi: SharingApi; run: Run }) {
           <option value="MEMBER">Membro</option>
           <option value="ADMIN">Administrador</option>
         </SelectField>
-        <button type="submit" className={ui.primary} disabled={!online || busy}>Convidar</button>
+        <button type="submit" className={ui.primary} aria-busy={busy || undefined} disabled={!online || busy}>Convidar</button>
       </form>
     </section>
   )

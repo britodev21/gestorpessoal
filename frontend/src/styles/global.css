@@ -12,6 +12,13 @@ body,
   min-height: 100%;
 }
 
+html {
+  /* Barra de rolagem fina, no tom do tema (§10.17). */
+  scrollbar-color: var(--color-scrollbar) transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   /* Com viewport-fit=cover, o iPhone deitado não esconde nada atrás do recorte da câmera. */
@@ -22,19 +29,54 @@ body {
   accent-color: var(--color-primary);
   font-family: var(--font-family);
   font-size: var(--font-size-md);
+  /* Algarismos de mesma largura: valores e datas alinham nas listas e não "pulam" ao mudar (§10.17). */
+  font-variant-numeric: tabular-nums;
   line-height: 1.5;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--color-selection);
+  color: var(--color-text);
+}
+
+/* Chromium antigo e Safari: a mesma barra fina, com o polegar arredondado. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--color-scrollbar) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-scrollbar-hover);
 }
 
 h1,
 h2,
 h3 {
   margin: 0;
+  letter-spacing: var(--tracking-snug);
   line-height: 1.25;
 }
 
 a {
   color: var(--color-primary);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color var(--duration-fast) var(--ease-standard),
+    text-decoration-color var(--duration-fast) var(--ease-standard);
 }
 
 /* Campos com a fonte do texto (16 px): abaixo disso o iPhone dá zoom ao tocar. */
@@ -43,6 +85,89 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Legenda de grupo com a cara do rótulo dos campos, sem o recuo do navegador. */
+:where(legend) {
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+::placeholder {
+  color: var(--color-muted);
+  opacity: 0.75;
+}
+
+/* Selects com a setinha do sistema no lugar da do navegador, em todas as telas (§10.17). */
+select:not([multiple]) {
+  padding-right: 40px;
+  appearance: none;
+  background-image: var(--select-chevron);
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+  cursor: pointer;
+}
+
+select:disabled {
+  cursor: not-allowed;
+}
+
+/* O calendário do campo de data some no fundo até o mouse chegar. */
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='month']::-webkit-calendar-picker-indicator {
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+input[type='date']:hover::-webkit-calendar-picker-indicator,
+input[type='month']:hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
+}
+
+/* Caixa de marcar própria: borda firme, preenchida com a tinta de destaque e o visto no tom certo do tema. */
+input[type='checkbox'] {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  appearance: none;
+  background-color: var(--color-surface);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 14px;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+
+input[type='checkbox']:hover:not(:disabled) {
+  border-color: var(--color-muted);
+}
+
+input[type='checkbox']:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+input[type='checkbox']:checked {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+  background-image: var(--check-mark);
+}
+
+input[type='checkbox']:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 :focus-visible {
@@ -58,4 +183,16 @@ textarea {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Quem pede menos movimento no sistema não vê transições nem animações. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
+  }
 }

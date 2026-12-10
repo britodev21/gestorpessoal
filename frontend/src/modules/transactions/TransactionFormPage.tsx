@@ -57,7 +57,7 @@ export function TransactionFormPage() {
         <h1 className={ui.title}>{title}</h1>
         <Link to="/movimentacoes">Voltar para movimentações</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && opening && (
         <OpeningBalanceForm key={transaction?.id ?? 'novo-saldo'} initial={transaction} accounts={state.data[0]}
@@ -341,12 +341,14 @@ function TransactionForm({
         {!refund && (
           <fieldset className={styles.typeChoice} disabled={readOnly || settlement || wasPurchase || imported}>
             <legend>Tipo</legend>
-            {TRANSACTION_TYPES.map((option) => (
-              <label key={option} className={styles.typeOption}>
-                <input type="radio" name="type" value={option} checked={type === option} onChange={() => changeType(option)} />
-                {TRANSACTION_TYPE_LABELS[option]}
-              </label>
-            ))}
+            <div className={styles.typeTrack}>
+              {TRANSACTION_TYPES.map((option) => (
+                <label key={option} className={styles.typeOption}>
+                  <input type="radio" name="type" value={option} checked={type === option} onChange={() => changeType(option)} />
+                  {TRANSACTION_TYPE_LABELS[option]}
+                </label>
+              ))}
+            </div>
           </fieldset>
         )}
 
@@ -455,7 +457,7 @@ function TransactionForm({
 
         {!readOnly && (
           <div className={ui.actions}>
-            <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+            <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Salvar</button>
           </div>
         )}
       </form>
@@ -639,7 +641,7 @@ function OpeningBalanceForm({ initial, accounts, accountId, transactionApi }: Op
 
         {!readOnly && (
           <div className={ui.actions}>
-            <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+            <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Salvar</button>
             {!initial && <Link to="/contas" className={ui.secondary}>Agora não</Link>}
           </div>
         )}
@@ -704,7 +706,7 @@ function CancelSection({ transaction, transactionApi, onError }: CancelSectionPr
         maxLength={255} error={error} />
       <p className={ui.muted}>A movimentação sai do saldo e dos totais. O cancelamento não pode ser desfeito.</p>
       <div className={ui.actions}>
-        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={!online || busy}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} aria-busy={busy || undefined} disabled={!online || busy}>
           Confirmar cancelamento
         </button>
         <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>

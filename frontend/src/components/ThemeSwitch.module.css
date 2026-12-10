@@ -43,11 +43,17 @@
   font-size: var(--font-size-sm);
   font-weight: 600;
   text-align: center;
+  transition: background-color var(--duration-base) var(--ease-standard), color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-standard);
+}
+
+.option:hover input:not(:checked) + span {
+  color: var(--color-text);
 }
 
 .option input:checked + span {
   background: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-xs), 0 0 0 1px var(--color-border);
   color: var(--color-text);
 }
 

@@ -41,7 +41,7 @@ export function ChargePage() {
         <h1 className={ui.title}>Lançar encargo</h1>
         <Link to={`/cartoes/${id}/faturas/${mes}`}>Voltar para a fatura</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <ChargeForm card={state.data[0]} month={mes} categories={state.data[1]} cardApi={cardApi} />
@@ -106,7 +106,7 @@ function ChargeForm({ card, month, categories, cardApi }: {
           error={fieldErrors.date} />
         <p className={styles.hint}>O encargo entra nesta fatura, qualquer que seja a data.</p>
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || saving}>Lançar</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Lançar</button>
         </div>
       </form>
     </section>
@@ -125,7 +125,7 @@ export function CarryOverPage() {
         <h1 className={ui.title}>Levar o saldo para a próxima fatura</h1>
         <Link to={`/cartoes/${id}/faturas/${mes}`}>Voltar para a fatura</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <CarryOverForm cardId={id} invoice={state.data} cardApi={cardApi} />}
     </div>
@@ -188,7 +188,7 @@ function CarryOverForm({ cardId, invoice, cardApi }: { cardId: string; invoice: 
           </>
         )}
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || saving}>Levar o saldo</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Levar o saldo</button>
         </div>
       </form>
     </section>

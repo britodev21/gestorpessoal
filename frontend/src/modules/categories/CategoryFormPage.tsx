@@ -32,7 +32,7 @@ export function CategoryFormPage() {
         <h1 className={ui.title}>{id ? 'Editar categoria' : 'Nova categoria'}</h1>
         <Link to="/categorias">Voltar para categorias</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <CategoryForm key={state.data?.id ?? 'nova'} initial={state.data} newType={newType} categoryApi={categoryApi} />

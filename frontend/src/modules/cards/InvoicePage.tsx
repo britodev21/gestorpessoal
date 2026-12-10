@@ -36,7 +36,7 @@ export function InvoicePage() {
         <h1 className={ui.title}>{/^\d{4}-\d{2}$/.test(mes) ? `Fatura de ${monthLabel(mes)}` : 'Fatura'}</h1>
         <Link to={`/cartoes/${id}`}>Voltar para o cartão</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando fatura…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando fatura…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <InvoiceView card={state.data[0]} invoice={state.data[1]} categories={state.data[2]} />

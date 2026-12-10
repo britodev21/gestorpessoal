@@ -45,7 +45,7 @@ export function RecurrenceFormPage() {
         <h1 className={ui.title}>{title}</h1>
         <Link to={LIST_PATH}>Voltar para a lista</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <RecurrenceForm key={rule?.id ?? 'nova'} initial={rule} accounts={state.data[0]} categories={state.data[1]}
@@ -239,7 +239,7 @@ function RecurrenceForm({ initial, accounts, categories, initialDirection, recur
 
         {!readOnly && (
           <div className={ui.actions}>
-            <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+            <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Salvar</button>
           </div>
         )}
       </form>
@@ -364,7 +364,7 @@ function EndSection({ rule, recurrenceApi, onError }: EndSectionProps) {
         Cancelar os lançamentos pendentes a partir de hoje
       </label>
       <div className={ui.actions}>
-        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={!online || busy}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} aria-busy={busy || undefined} disabled={!online || busy}>
           Confirmar encerramento
         </button>
         <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>

@@ -1168,6 +1168,30 @@ O preço do Pro e os dias de teste vêm da configuração (`PRO_PRICE`, padrão 
 - `POST /api/v1/webhooks/mercadopago` (público, com a assinatura `x-signature` conferida): atualiza a situação pela consulta à API do Mercado Pago.
 - Recurso Pro no Grátis: **402** com `feature`.
 
+### 10.17 Acabamento visual (pedido pelo usuário em 2026-12-10; revisar no PR)
+
+**O que muda:** a apresentação dos componentes, não a identidade. A paleta (§10.11), a disposição (§10.8), os textos, as regras e a API continuam iguais. Referências: Stripe, Linear e Notion (minimalista, sem gradientes nem sombras pesadas).
+
+**Fundação** (`styles/tokens.css`)
+
+| Grupo | Tokens |
+|---|---|
+| Superfícies de apoio | `--color-border-strong` (borda ao passar o mouse), `--color-surface-hover`, `--color-surface-sunken` (trilhos, campo travado) |
+| Foco e seleção | `--color-ring` e `--color-ring-error` (anel de 4 px por fora da borda), `--color-selection` |
+| Profundidade | `--shadow-xs` (botões e campos), `--shadow-card` (contorno de 1 px dentro da sombra), `--shadow-raised`, `--shadow-popover` (menus e barras flutuantes) |
+| Forma | botões e abas em pílula (`--radius-pill`), campos com `--radius-input` (10 px), cartões com 16 px |
+| Movimento | `--ease-out`, `--ease-standard`; `--duration-fast` (120 ms), `--duration-base` (180 ms), `--duration-slow` (280 ms) |
+| Tipografia | `--tracking-tight` em títulos e valores grandes; algarismos de largura fixa (`tabular-nums`) em todo o app |
+
+**Componentes**
+- **Botões:** pílula de 44 px de altura, com hover, clique (afunda 1 px), foco e desabilitado definidos. Enquanto salva, o botão de ação fica com `aria-busy` e mostra um giro antes do texto.
+- **Campos e selects:** borda que firma ao passar o mouse e anel suave no foco. O select usa uma setinha própria, no tom do tema, no lugar da do navegador. A caixa de marcar e a opção única também são próprias, preenchidas com a tinta de destaque.
+- **Listas:** a linha inteira acende ao passar o mouse, no lugar do sublinhado. Os selos ("Pendente", "Fechada") são pílulas claras com contorno fino. O tipo da movimentação vira controle segmentado, como a chave de tema.
+- **Avisos:** os alertas ganham ícone e entram deslizando de leve. A confirmação na página e o erro de campo também entram assim. "Carregando…" vem com um giro discreto, que só aparece se a espera passar de 150 ms.
+- **Menu:** no celular, o topo fica preso no alto e o topo e o menu inferior ficam translúcidos. O painel "Mais" abre com escala. Os itens do menu lateral têm transição.
+- **Movimento:** cada tela entra subindo 6 px. Os cartões da visão geral entram em cascata, 40 ms um depois do outro. Quem pede "reduzir movimento" no sistema não vê nada disso.
+- **Barra de rolagem:** fina, com o polegar no tom do tema.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1374,3 +1398,10 @@ Decisões da fase 13 (2026-12-10; propostas pelo implementador, aprovação dele
 141. No Grátis, o recurso Pro bloqueia só o que é novo (importar, estornar, lançar encargo, levar saldo, novo empréstimo, convidar, novo limite e os avisos do job). Nada some: o que já existe continua visível e pode ser editado ou cancelado.
 142. A assinatura é do espaço e quem paga é o dono. Num espaço compartilhado, o Pro vale para todos os membros.
 143. Cobrança recorrente pelo Mercado Pago (assinatura sem plano associado, com o valor da configuração). O app não guarda dados de cartão; a situação vem sempre da consulta à API do Mercado Pago.
+
+Decisões do acabamento visual (§10.17, 2026-12-10; propostas pelo implementador; revisar no PR):
+
+144. Todos os botões viram pílula, como o "Nova movimentação" da visão geral já era. Antes, cada tela tinha um raio.
+145. A fonte continua a do sistema (Segoe UI no Windows, SF no Apple), sem fonte baixada. O ganho vem do espaçamento das letras e dos algarismos de largura fixa.
+146. As animações soltam a camada ao terminar (`animation-fill-mode: backwards`). Se a camada ficasse presa, o Windows perderia o ClearType e o texto ficaria mais fino.
+147. O desfoque do topo no celular fica num fundo à parte (`::before`). No próprio topo, ele prenderia o menu inferior (fixo) dentro do topo.

@@ -81,7 +81,7 @@ export function PlanPage() {
           {activeTenant && <p className={ui.muted}>{activeTenant.name}</p>}
         </div>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando plano…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando plano…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {error && <FormAlert {...error} />}
       {returned && (
@@ -116,7 +116,7 @@ export function PlanPage() {
                 {view.owner && canSubscribe && (
                   <div className={styles.action}>
                     <button type="button" className={ui.primary} onClick={subscribe}
-                      disabled={!online || busy || !view.paymentAvailable}>
+                      aria-busy={busy || undefined} disabled={!online || busy || !view.paymentAvailable}>
                       Assinar o Pro
                     </button>
                     {!view.paymentAvailable && <p className={ui.muted}>O pagamento ainda não está disponível.</p>}

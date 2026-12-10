@@ -37,7 +37,7 @@ export function ConfirmAction({ label, confirmLabel, message, onConfirm, disable
     <div className={styles.confirm} role="group" aria-label={label}>
       <p className={styles.message}>{message}</p>
       <div className={ui.actions}>
-        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={disabled || busy}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} aria-busy={busy || undefined} disabled={disabled || busy}>
           {confirmLabel}
         </button>
         <button type="button" className={ui.secondary} onClick={() => setConfirming(false)} disabled={busy}>

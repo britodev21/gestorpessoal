@@ -37,7 +37,7 @@ export function InstallmentPlanPage() {
         <h1 className={ui.title}>{plan?.description ?? 'Parcelamento'}</h1>
         <Link to={LIST_PATH}>Voltar para a lista</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {plan && state.status === 'ready' && (
         <PlanDetail plan={plan} categories={state.data[1]} installmentApi={installmentApi} />
@@ -166,7 +166,7 @@ function CancelPlan({ plan, installmentApi, onError }: CancelPlanProps) {
         maxLength={255} error={error} />
       <p className={ui.muted}>As parcelas sem pagamento são canceladas. As pagas ou pagas em parte continuam.</p>
       <div className={ui.actions}>
-        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={!online || busy}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} aria-busy={busy || undefined} disabled={!online || busy}>
           Confirmar cancelamento
         </button>
         <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>

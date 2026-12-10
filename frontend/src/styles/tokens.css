@@ -64,8 +64,41 @@
   --font-size-md: 16px;
   --font-size-lg: 20px;
   --font-size-xl: 28px;
+  /* Títulos e valores grandes um pouco mais justos, como nos painéis do Wise e do Stripe. */
+  --tracking-tight: -0.02em;
+  --tracking-snug: -0.01em;
 
-  --shadow-card: 0 1px 2px rgb(28 27 32 / 6%), 0 4px 16px rgb(28 27 32 / 6%);
+  /* Superfícies e bordas de apoio (§10.17): passar o mouse, campo travado, trilho das pílulas. */
+  --color-border-strong: #c9c9cf;
+  --color-surface-hover: #f5f5f7;
+  --color-surface-sunken: #f3f3f5;
+  /* Anel de foco suave dos campos, por fora da borda (a borda já muda para a tinta de foco). */
+  --color-ring: rgb(28 27 32 / 12%);
+  --color-ring-error: rgb(179 64 42 / 16%);
+  --color-selection: #faf1a0;
+  --color-scrollbar: rgb(28 27 32 / 20%);
+  --color-scrollbar-hover: rgb(28 27 32 / 36%);
+
+  --radius-xs: 6px;
+  --radius-input: 10px;
+  --radius-pill: 999px;
+
+  /* Movimento (§10.17): curto e sem exagero; some com "reduzir movimento". */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+
+  /* Profundidade: um contorno de 1 px dentro da sombra deixa o cartão nítido sem pesar. */
+  --shadow-xs: 0 1px 2px rgb(28 27 32 / 5%);
+  --shadow-card: 0 0 0 1px rgb(28 27 32 / 4%), 0 1px 2px rgb(28 27 32 / 4%), 0 8px 24px -12px rgb(28 27 32 / 14%);
+  --shadow-raised: 0 0 0 1px rgb(28 27 32 / 5%), 0 2px 4px rgb(28 27 32 / 5%), 0 16px 32px -12px rgb(28 27 32 / 20%);
+  --shadow-popover: 0 0 0 1px rgb(28 27 32 / 6%), 0 4px 8px rgb(28 27 32 / 6%), 0 20px 44px -8px rgb(28 27 32 / 22%);
+
+  /* Setinha dos selects e o visto das caixas de marcar, desenhados no tom de cada tema. */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2366656d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
 /* Tema escuro (§10.11): o carvão e o amarelo da referência do Wise. As cores dos gráficos foram validadas para
@@ -101,5 +134,18 @@
   --color-inverse-alert: #a8361f;
   --color-art-start: #55545c;
   --color-art-end: #2e2d33;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 35%), 0 4px 16px rgb(0 0 0 / 25%);
+  --color-border-strong: #5e5d65;
+  --color-surface-hover: #403f46;
+  --color-surface-sunken: #2d2c32;
+  --color-ring: rgb(253 242 122 / 22%);
+  --color-ring-error: rgb(240 138 112 / 24%);
+  --color-selection: rgb(253 242 122 / 32%);
+  --color-scrollbar: rgb(255 255 255 / 16%);
+  --color-scrollbar-hover: rgb(255 255 255 / 30%);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 25%);
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 4%), 0 1px 2px rgb(0 0 0 / 30%), 0 10px 28px -12px rgb(0 0 0 / 55%);
+  --shadow-raised: 0 0 0 1px rgb(255 255 255 / 6%), 0 2px 4px rgb(0 0 0 / 30%), 0 18px 36px -12px rgb(0 0 0 / 60%);
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 7%), 0 8px 16px rgb(0 0 0 / 30%), 0 24px 48px -8px rgb(0 0 0 / 55%);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a3a2aa' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1b20' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }

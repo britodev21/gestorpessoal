@@ -27,7 +27,7 @@ export function ImportColumnsPage() {
         <Link to="/movimentacoes/importar">Enviar outro arquivo</Link>
       </header>
       <ImportSteps current={2} />
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <ColumnsForm batch={state.data} importApi={importApi} />}
     </div>
@@ -154,7 +154,7 @@ function ColumnsForm({ batch, importApi }: { batch: ImportBatch; importApi: Impo
         )}
         <p className={ui.muted}>Valor negativo ou de débito vira saída; positivo ou de crédito, entrada.</p>
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={saving || !online}>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={saving || !online}>
             {saving ? 'Lendo as linhas…' : 'Continuar'}
           </button>
         </div>

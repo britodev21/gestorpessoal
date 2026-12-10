@@ -34,7 +34,7 @@ export function InstallmentPlansPage() {
 
       <ScheduleNav />
 
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando parcelamentos…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando parcelamentos…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
 
       {state.status === 'ready' && plans.length === 0 && (

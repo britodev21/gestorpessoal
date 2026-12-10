@@ -26,7 +26,7 @@ export function RefundPage() {
         <h1 className={ui.title}>Estornar compra</h1>
         <Link to={`/movimentacoes/${id}`}>Voltar para a compra</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <RefundForm purchase={state.data} transactionApi={transactionApi} />}
     </div>
@@ -84,7 +84,7 @@ function RefundForm({ purchase, transactionApi }: { purchase: Transaction; trans
           O estorno volta para o cartão na fatura da data dele e desconta o gasto da categoria.
         </p>
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || saving}>Estornar</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Estornar</button>
         </div>
       </form>
     </section>

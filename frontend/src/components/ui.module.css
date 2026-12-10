@@ -1,10 +1,40 @@
-/* Estilos comuns das páginas da área logada (listas e formulários). */
+/* Estilos comuns das páginas da área logada (listas e formulários). Acabamento do §10.17. */
 
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Cada tela entra com um leve subir e aparecer: dá a sensação de troca sem atrasar quem usa. */
 .page {
   display: flex;
   max-width: 960px;
   flex-direction: column;
   gap: var(--space-6);
+  animation: page-in var(--duration-slow) var(--ease-out) backwards;
 }
 
 .narrow {
@@ -22,6 +52,7 @@
 .title {
   margin: 0;
   font-size: var(--font-size-xl);
+  letter-spacing: var(--tracking-tight);
 }
 
 .muted {
@@ -39,7 +70,7 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .actions {
@@ -49,44 +80,79 @@
   gap: var(--space-3);
 }
 
+/* Botões em pílula, como os do Wise: altura de toque de 44 px, peso firme e resposta ao clique. */
 .button {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  padding: var(--space-2) var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-5);
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   font: inherit;
   font-weight: 600;
+  letter-spacing: var(--tracking-snug);
+  line-height: 1.25;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
+  user-select: none;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
 }
 
 .button:disabled {
+  box-shadow: none;
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.5;
+}
+
+/* Enquanto salva: o botão fica quase aceso, com um giro antes do texto (§10.17). */
+.button[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.button[aria-busy='true']::before {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 650ms linear infinite;
+  content: '';
 }
 
 .primary {
   composes: button;
   background: var(--color-accent);
+  box-shadow: inset 0 -1px 0 rgb(28 27 32 / 8%), var(--shadow-xs);
   color: var(--color-on-accent);
 }
 
 .primary:hover:not(:disabled) {
   background: var(--color-accent-hover);
+  box-shadow: inset 0 -1px 0 rgb(28 27 32 / 10%), 0 6px 16px -6px rgb(28 27 32 / 30%);
 }
 
 .secondary {
   composes: button;
   border-color: var(--color-border);
   background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
   color: var(--color-text);
 }
 
 .secondary:hover:not(:disabled) {
-  background: var(--color-bg);
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-hover);
 }
 
 .danger {
@@ -96,23 +162,56 @@
   color: var(--color-error);
 }
 
+.danger:hover:not(:disabled) {
+  background: var(--color-error-soft);
+}
+
 .dangerSolid {
   composes: button;
   background: var(--color-error);
+  box-shadow: var(--shadow-xs);
   color: var(--color-on-danger);
+}
+
+.dangerSolid:hover:not(:disabled) {
+  filter: brightness(0.94);
 }
 
 .checkbox {
   display: flex;
   min-height: 44px;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   font-size: var(--font-size-sm);
+  cursor: pointer;
 }
 
-.checkbox input {
+/* Opção única visível (ex.: "Valor total" ou "Valor da parcela"): o círculo com o miolo na tinta de destaque. */
+.checkbox input[type='radio'] {
   width: 20px;
   height: 20px;
+  flex: none;
+  margin: 0;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 50%;
+  appearance: none;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    border-width var(--duration-fast) var(--ease-out);
+}
+
+.checkbox input[type='radio']:hover:not(:disabled) {
+  border-color: var(--color-muted);
+}
+
+.checkbox input[type='radio']:checked {
+  border: 6px solid var(--color-primary);
+}
+
+.checkbox input[type='radio']:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .dangerZone {
@@ -131,11 +230,14 @@
 .totalLabel {
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  font-weight: 500;
 }
 
 .totalValue {
   font-size: var(--font-size-xl);
   font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.15;
 }
 
 .negative {
@@ -150,16 +252,47 @@
 }
 
 .archived summary {
+  width: fit-content;
+  border-radius: var(--radius-xs);
   color: var(--color-muted);
   cursor: pointer;
   font-weight: 600;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.archived summary:hover {
+  color: var(--color-text);
 }
 
 .notice {
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--color-warning-text) 14%, transparent);
+  border-radius: var(--radius-md);
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
+  animation: fade-in var(--duration-base) var(--ease-out) backwards;
+}
+
+/* "Carregando…": um giro discreto ao lado do texto, que só aparece se a espera passar de um instante. */
+.loading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  animation: fade-in var(--duration-base) var(--ease-out) 150ms backwards;
+}
+
+.loading::before {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+  content: '';
 }
 
 /* Bloco de informação dentro de um formulário, com título pequeno (ex.: "Saldo inicial" da conta). */
@@ -174,4 +307,21 @@
 .subtitle {
   margin: 0;
   font-size: var(--font-size-md);
+  font-weight: 650;
+}
+
+@media (max-width: 480px) {
+  .page {
+    gap: var(--space-5);
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  /* No celular o cartão devolve espaço às listas: o texto não precisa ser cortado tão cedo. */
+  .card {
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+  }
 }
