@@ -252,6 +252,28 @@ public class TransactionService {
         return response(refund);
     }
 
+    /**
+     * Encargo no cartão (RN-114), pedido pelo módulo de cartões na transação em que ele põe o item na fatura escolhida:
+     * despesa na conta do cartão, com as validações de sempre (categoria de despesa ativa, data até hoje), mas sem a
+     * regra de em que fatura cai uma compra. Devolve o id da movimentação.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public UUID createCardCharge(UUID userId, UUID accountId, UUID categoryId, BigDecimal amount, LocalDate date,
+                                 String description) {
+        UUID tenantId = TenantContextHolder.require();
+        TransactionCommand command = new TransactionCommand(TransactionType.EXPENSE, accountId, null, categoryId,
+                amount, date, description, null, null, null);
+        Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(accountIdsOf(command));
+        LocalDate valid = validate(tenantId, command, accounts, null, false);
+        FinancialTransaction charge = FinancialTransaction.create(tenantId, userId, TransactionType.EXPENSE, accountId,
+                null, categoryId, scaled(amount), valid, description, PaymentMethod.CREDIT_CARD, null);
+        saveNow(charge);
+        Map<String, Object> after = snapshot(charge);
+        after.put("charge", true);
+        auditLog.record(ENTITY_TYPE, charge.getId(), "CREATE", null, after);
+        return charge.getId();
+    }
+
     /** "Estorno: {descrição da compra}", dentro dos 255 caracteres da descrição. */
     static String refundDescription(String purchaseDescription) {
         String text = "Estorno: " + purchaseDescription;

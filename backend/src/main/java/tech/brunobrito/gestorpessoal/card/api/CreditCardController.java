@@ -5,6 +5,10 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import tech.brunobrito.gestorpessoal.card.application.InvoiceActions;
+import tech.brunobrito.gestorpessoal.card.application.ChargeCommand;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,8 +32,11 @@ public class CreditCardController {
 
     private final CreditCardService service;
 
-    public CreditCardController(CreditCardService service) {
+    private final InvoiceActions actions;
+
+    public CreditCardController(CreditCardService service, InvoiceActions actions) {
         this.service = service;
+        this.actions = actions;
     }
 
     @GetMapping
@@ -56,5 +63,21 @@ public class CreditCardController {
     @GetMapping("/{id}/invoices/{month}")
     InvoiceResponse invoice(@PathVariable UUID id, @PathVariable String month) {
         return service.invoice(id, month);
+    }
+
+    /** Encargo na fatura escolhida (RN-114). */
+    @PostMapping("/{id}/invoices/{month}/charges")
+    ResponseEntity<InvoiceResponse> charge(@PathVariable UUID id, @PathVariable String month,
+                                           @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChargeRequest request) {
+        InvoiceResponse invoice = actions.charge(UUID.fromString(jwt.getSubject()), id, month,
+                new ChargeCommand(request.description(), request.amount(), request.categoryId(), request.date()));
+        return ResponseEntity.created(URI.create(BASE_PATH + "/" + id + "/invoices/" + month)).body(invoice);
+    }
+
+    /** Leva o saldo da fatura fechada para a seguinte (RN-115, RN-116). */
+    @PostMapping("/{id}/invoices/{month}/carry-over")
+    InvoiceResponse carryOver(@PathVariable UUID id, @PathVariable String month, @AuthenticationPrincipal Jwt jwt,
+                              @RequestBody CarryOverRequest request) {
+        return actions.carryOver(UUID.fromString(jwt.getSubject()), id, month, request.interest(), request.iof());
     }
 }

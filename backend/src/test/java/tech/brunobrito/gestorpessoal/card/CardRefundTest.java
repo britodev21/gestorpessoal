@@ -35,6 +35,10 @@ class CardRefundTest extends CardScenario {
         assertThat(result).bodyJson().extractingPath("$.refundedTransactionId").isEqualTo(purchase);
         assertThat(result).bodyJson().extractingPath("$.description").isEqualTo("Estorno: Mercado");
         assertThat(invoiceTotal(s, "2027-02")).isEqualTo("100.00");
+        assertThat(invoice(s, "2027-02")).bodyJson().extractingPath("$.byCategory[0].categoryId").isEqualTo(s.food());
+        assertThat(invoice(s, "2027-02")).bodyJson().extractingPath("$.byCategory[0].amount").isEqualTo("100.00");
+        assertThat(invoice(s, "2027-02")).bodyJson().extractingPath("$.items[*].kind")
+                .isEqualTo(List.of("REFUND", "PURCHASE"));
         assertThat(send(s, HttpMethod.GET, TRANSACTIONS + "/" + purchase, null)).bodyJson()
                 .extractingPath("$.refundedAmount").isEqualTo("20.00");
         assertThat(balanceOf(s, s.cardAccount())).isEqualTo("-100.00");

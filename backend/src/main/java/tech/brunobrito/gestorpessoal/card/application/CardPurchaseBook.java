@@ -178,7 +178,7 @@ class CardPurchaseBook implements CardPurchases {
      * As faturas dos meses, na ordem dos meses: as que existem são travadas (em ordem de id); as que faltam são
      * criadas com os dias atuais do cartão (decisão 80).
      */
-    private List<Invoice> invoicesFor(UUID tenantId, CreditCard card, List<YearMonth> months) {
+    List<Invoice> invoicesFor(UUID tenantId, CreditCard card, List<YearMonth> months) {
         List<Invoice> existing = invoices.findByCreditCardIdAndReferenceMonthIn(card.getId(),
                 months.stream().map(month -> month.atDay(1)).toList());
         Map<YearMonth, Invoice> byMonth = new HashMap<>();
@@ -229,7 +229,7 @@ class CardPurchaseBook implements CardPurchases {
     }
 
     /** Grava os totais e faz o lançamento de cada fatura acompanhar o dela (RN-94). */
-    private void follow(UUID userId, CreditCard card, Map<Invoice, BigDecimal> totals) {
+    void follow(UUID userId, CreditCard card, Map<Invoice, BigDecimal> totals) {
         String name = accounts.getAccount(card.getAccountId()).name();
         totals.forEach((invoice, total) -> {
             invoice.setTotal(total);
