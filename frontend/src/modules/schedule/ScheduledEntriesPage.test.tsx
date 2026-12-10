@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, type Handler } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
+import { addDays } from '../../services/dates'
 import type { EntryPage } from '../../services/types'
+import { todayInCampoGrande } from '../accounts/accountFixtures'
 import { antiga, moradia, salario } from '../categories/categoryFixtures'
 import { internetJaneiro } from './recurrenceFixtures'
 import { aluguel, entryPageOf, faturaFevereiro, internet, luz, salarioPrevisto } from './scheduleFixtures'
@@ -24,6 +26,11 @@ function api(entries: (path: string) => EntryPage): Handler {
 
 function entryRequests(fetchMock: ReturnType<typeof renderApp>): string[] {
   return fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith('/api/v1/scheduled-entries?'))
+}
+
+/** Os parâmetros do último pedido da lista. */
+function lastQuery(fetchMock: ReturnType<typeof renderApp>): URLSearchParams {
+  return new URL(entryRequests(fetchMock).at(-1) ?? '', 'http://app').searchParams
 }
 
 describe('ScheduledEntriesPage', () => {
@@ -85,10 +92,72 @@ describe('ScheduledEntriesPage', () => {
   })
 
   it('lista vazia', async () => {
-    renderApp('/previstos', api(() => entryPageOf([], { totals: { open: '0.00', overdue: '0.00' } })))
+    renderApp('/previstos?periodo=tudo', api(() => entryPageOf([], { totals: { open: '0.00', overdue: '0.00' } })))
 
     expect(await screen.findByText('Nada por aqui.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Pagar selecionados' })).not.toBeInTheDocument()
+  })
+
+  describe('período', () => {
+    it('lists what is due in the next 30 days by default, with the overdue ones', async () => {
+      const fetchMock = renderApp('/previstos', api(() => entryPageOf([luz, aluguel])))
+
+      const period = await screen.findByRole('group', { name: 'Período' })
+      expect(within(period).getByRole('button', { name: '30 dias' })).toHaveAttribute('aria-pressed', 'true')
+      expect(within(period).getByRole('button', { name: '7 dias' })).toHaveAttribute('aria-pressed', 'false')
+      expect(lastQuery(fetchMock).get('to')).toBe(addDays(todayInCampoGrande(), 30))
+      // Sem início: o atrasado de qualquer data continua na lista.
+      expect(lastQuery(fetchMock).has('from')).toBe(false)
+    })
+
+    it('switches to 7 days and to everything', async () => {
+      const fetchMock = renderApp('/previstos', api(() => entryPageOf([aluguel])))
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('button', { name: '7 dias' }))
+      await waitFor(() => expect(lastQuery(fetchMock).get('to')).toBe(addDays(todayInCampoGrande(), 7)))
+      expect(screen.getByRole('button', { name: '7 dias' })).toHaveAttribute('aria-pressed', 'true')
+
+      await user.click(screen.getByRole('button', { name: 'Tudo' }))
+      await waitFor(() => expect(lastQuery(fetchMock).has('to')).toBe(false))
+    })
+
+    it('has no period on overdue or paid', async () => {
+      const fetchMock = renderApp('/previstos?situacao=quitados&periodo=7', api(() => entryPageOf([salarioPrevisto])))
+
+      await screen.findByRole('list', { name: 'Lançamentos' })
+      expect(lastQuery(fetchMock).has('to')).toBe(false)
+      expect(screen.queryByRole('group', { name: 'Período' })).not.toBeInTheDocument()
+    })
+
+    it('falls back to 30 days on an unknown period', async () => {
+      const fetchMock = renderApp('/previstos?periodo=99', api(() => entryPageOf([aluguel])))
+
+      await screen.findByRole('list', { name: 'Lançamentos' })
+      expect(lastQuery(fetchMock).get('to')).toBe(addDays(todayInCampoGrande(), 30))
+    })
+
+    it('says nothing is due in the period and offers to see everything', async () => {
+      const fetchMock = renderApp('/previstos', api(() => entryPageOf([], { totals: { open: '0.00', overdue: '0.00' } })))
+      const user = userEvent.setup()
+
+      expect(await screen.findByText('Nada vence nos próximos 30 dias.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Ver tudo' }))
+
+      await waitFor(() => expect(lastQuery(fetchMock).has('to')).toBe(false))
+      expect(await screen.findByText('Nada por aqui.')).toBeInTheDocument()
+    })
+
+    it('clears the selection when the period changes', async () => {
+      renderApp('/previstos', api(() => entryPageOf([luz, aluguel])))
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('checkbox', { name: 'Selecionar Aluguel' }))
+      expect(screen.getByRole('link', { name: 'Pagar selecionados' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: '7 dias' }))
+
+      await waitFor(() => expect(screen.queryByRole('link', { name: 'Pagar selecionados' })).not.toBeInTheDocument())
+    })
   })
 
   it('mostra a navegação das três partes, com Lançamentos marcado', async () => {
