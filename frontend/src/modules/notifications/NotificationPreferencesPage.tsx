@@ -91,8 +91,10 @@ function PreferencesForm({ initial, notificationApi }: { initial: NotificationPr
             <input type="checkbox" checked={due} onChange={(e) => setDue(e.target.checked)} />
             Avisar vencimentos
           </label>
-          <FormField label="Dias de antecedência" value={days} onChange={(e) => setDays(e.target.value)}
-            inputMode="numeric" maxLength={2} error={fieldErrors.dueDaysBefore} disabled={!due} autoComplete="off" />
+          <div className={styles.short}>
+            <FormField label="Dias de antecedência" value={days} onChange={(e) => setDays(e.target.value)}
+              inputMode="numeric" maxLength={2} error={fieldErrors.dueDaysBefore} disabled={!due} autoComplete="off" />
+          </div>
           <p className={styles.hint}>Avisa antes, no dia e, se continuar em aberto, no dia seguinte. 0 avisa só no dia.</p>
         </fieldset>
         <fieldset className={styles.group}>
@@ -101,9 +103,11 @@ function PreferencesForm({ initial, notificationApi }: { initial: NotificationPr
             <input type="checkbox" checked={summary} onChange={(e) => setSummary(e.target.checked)} />
             Resumo da fatura do cartão
           </label>
-          <FormField label="A cada quantos dias" value={every} onChange={(e) => setEvery(e.target.value)}
-            inputMode="numeric" maxLength={2} error={fieldErrors.invoiceSummaryEveryDays} disabled={!summary}
-            autoComplete="off" />
+          <div className={styles.short}>
+            <FormField label="A cada quantos dias" value={every} onChange={(e) => setEvery(e.target.value)}
+              inputMode="numeric" maxLength={2} error={fieldErrors.invoiceSummaryEveryDays} disabled={!summary}
+              autoComplete="off" />
+          </div>
         </fieldset>
         <fieldset className={styles.group}>
           <legend className={styles.legend}>Gastos</legend>

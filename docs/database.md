@@ -721,13 +721,22 @@ RLS forçado. `installment_plans` ganha `loan_contract_id` (FK composta, UQ) e a
 
 Índice único parcial `(tenant_id, email) WHERE status = 'PENDING'`: no máximo um convite pendente por e-mail e espaço (convidar de novo renova o pendente, RN-120). **Fora do RLS**, como `tenant_members`: o aceite acontece sem espaço ativo, e o serviço confere o papel de quem convida e o e-mail de quem aceita (`RlsCoverageTest` lista as duas exceções).
 
-#### `plans`, `subscriptions`, `notifications`
+#### `notifications`, `notification_preferences`, `spending_limits` (fase 12, V17, §10.15)
+
+| Tabela | Colunas e regras |
+|---|---|
+| `notifications` | `id`, `tenant_id`, `user_id` FK `users`, `notification_type` (`DUE_SOON`, `DUE_TODAY`, `OVERDUE`, `INVOICE_DUE`, `INVOICE_SUMMARY`, `SPENDING_LIMIT`), `title` VARCHAR(150), `body` VARCHAR(1000), `link` VARCHAR(255) (rota do app), `dedupe_key` VARCHAR(150), `read_at`, `emailed_at`, `created_at`. UQ `(tenant_id, user_id, dedupe_key)` (RN-135). O app pode apagar (limpeza dos lidos com mais de 90 dias, RN-137) |
+| `notification_preferences` | `id`, `tenant_id`, `user_id`, `due_enabled` (padrão sim), `due_days_before` 0–15 (padrão 3), `invoice_summary_enabled` (sim), `invoice_summary_every_days` 1–30 (3), `spending_enabled` (sim), `email_enabled` (não), `created_at`, `updated_at`. UQ `(tenant_id, user_id)`. Sem linha, valem os padrões (RN-130) |
+| `spending_limits` | `id`, `tenant_id`, `category_id` (nulo = total do mês; FK composta `categories`, apagada junto com a categoria), `amount` NUMERIC(15,2) `> 0`, `created_at`, `updated_at`. UQ `NULLS NOT DISTINCT (tenant_id, category_id)`: um total e um por categoria (RN-134). O app pode apagar |
+
+As três com RLS forçado.
+
+#### `plans`, `subscriptions`
 
 | Tabela | Colunas |
 |---|---|
 | `plans` (sem tenant) | `id`, `code` VARCHAR(30) UQ (`FREE`, `PREMIUM`, `FAMILY`), `name`, `price` NUMERIC(15,2), `billing_period` (`MONTHLY`, `YEARLY`), `limits` JSONB, `is_active`, `created_at` |
 | `subscriptions` | `id`, `tenant_id`, `plan_id` FK, `status` (`TRIALING`, `ACTIVE`, `PAST_DUE`, `CANCELED`), `started_at`, `current_period_end`, `canceled_at`, `created_at`, `updated_at`; UQ parcial `(tenant_id) WHERE status <> 'CANCELED'` |
-| `notifications` | `id`, `tenant_id`, `user_id` FK, `notification_type` VARCHAR(50), `title` VARCHAR(150), `body` VARCHAR(1000), `link` VARCHAR(255), `read_at`, `created_at` |
 
 ## 4. Row Level Security
 

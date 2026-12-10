@@ -82,7 +82,12 @@ a.row:hover .title {
   border: 0;
 }
 
+.short {
+  max-width: 12rem;
+}
+
 .legend {
+  margin-top: var(--space-2);
   margin-bottom: var(--space-1);
   font-weight: 700;
 }
