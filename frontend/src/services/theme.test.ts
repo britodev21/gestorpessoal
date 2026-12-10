@@ -70,6 +70,23 @@ describe('theme', () => {
     meta.remove()
   })
 
+  it('lets the dark theme paint behind the iPhone status bar, and keeps the system bar in the light one', () => {
+    const meta = document.createElement('meta')
+    meta.name = 'apple-mobile-web-app-status-bar-style'
+    meta.content = 'default'
+    document.head.append(meta)
+    const media = fakeMedia(false)
+
+    applyTheme('system', document.documentElement, media)
+    expect(meta.content).toBe('default')
+    media.change(true)
+    expect(meta.content).toBe('black-translucent')
+    applyTheme('light', document.documentElement, media)
+    expect(meta.content).toBe('default')
+
+    meta.remove()
+  })
+
   it('does not follow the device with a fixed preference', () => {
     const media = fakeMedia(false)
     const root = document.documentElement

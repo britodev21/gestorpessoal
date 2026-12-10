@@ -1201,6 +1201,17 @@ O preço do Pro e os dias de teste vêm da configuração (`PRO_PRICE`, padrão 
   - Editar não decola. Quem pede "reduzir movimento" no sistema não vê.
 - **Como funciona:** o formulário sai da tela logo depois de salvar, então ele avisa por um evento da janela (`gestor:lancamento`, em `services/launch.ts`). O `AppLayout` desenha a bolinha fora do topo e do menu, por cima dos dois, e a tira depois de 1,1 s.
 
+### 10.19 Barra de status do iPhone (pedido pelo usuário em 2026-12-10; revisar no PR)
+
+- **Problema:** no app instalado, a barra de status (relógio e bateria) ficava branca no tema escuro.
+  - Com `apple-mobile-web-app-status-bar-style: default`, o iOS pinta uma barra opaca do sistema e ignora o `theme-color`.
+  - No Safari 26, a barra das abas também não usa mais o `theme-color`. Ela pega a cor do elemento fixo no alto da página ou, sem ele, a do fundo.
+- **Tema escuro:** a barra fica `black-translucent`, transparente e com o relógio claro, e o topo do app passa por baixo dela. As telas descem a altura do relógio (`env(safe-area-inset-top)`). No login, o relógio fica sobre o fundo do tema, não sobre o amarelo.
+- **Tema claro:** continua `default`, com barra clara e relógio escuro.
+- **Quando é escolhida:** o `public/tema.js` escolhe o modo da barra antes de o iPhone ler, ao abrir o app. O `services/theme.ts` repete a escolha a cada troca de tema.
+- **Safari 26:** o topo do celular tem a cor no próprio elemento (o desfoque continua no `::before`), e a raiz (`html`) tem o fundo do tema. É o que o Safari usa para pintar a barra nas abas.
+- **Limite:** o iPhone lê o modo da barra ao abrir o app. Quem troca do escuro para o claro com o app aberto fica com o relógio claro sobre o topo claro até reabrir o app.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1420,3 +1431,8 @@ Decisões da troca de tela e do "+" (§10.18, 2026-12-10; propostas pelo impleme
 148. O degradê da troca de tela é uma máscara animada, e não uma camada por cima. A camada teria de ter a cor do fundo e taparia as sombras e o menu. A máscara só existe durante a animação, pela mesma razão da decisão 146.
 149. A decolagem vale para o lançamento novo (movimentação, quitação e saldo inicial), não para a edição: é o "lançar" que o "+" representa.
 150. No desktop, a bolinha sai do botão Salvar, porque o "+" só existe no menu do celular.
+
+Decisões da barra de status do iPhone (§10.19, 2026-12-10; propostas pelo implementador; revisar no PR):
+
+151. A barra de status do iPhone fica `black-translucent` no tema escuro e `default` no claro, escolhida ao abrir o app. Translúcida no claro, ela deixaria o relógio branco sobre o fundo claro. O `black` daria uma faixa preta, que não é a cor do tema.
+152. A cor do topo do celular fica no próprio elemento, com 86% de opacidade (acima dos 75% de que o Safari precisa para usar a cor). No `::before`, o Safari leria a cor uma vez só e não acompanharia a troca de tema.
