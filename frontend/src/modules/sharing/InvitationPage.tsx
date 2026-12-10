@@ -69,7 +69,7 @@ export function InvitationPage() {
           {acceptError && <FormAlert {...acceptError} />}
           {state.preview.forYou ? (
             <div className={`${ui.actions} ${styles.acceptRow}`}>
-              <button type="button" className={ui.primary} onClick={accept} disabled={!online || busy}>
+              <button type="button" className={ui.primary} onClick={accept} aria-busy={busy || undefined} disabled={!online || busy}>
                 Aceitar convite
               </button>
               <Link to="/">Agora não</Link>

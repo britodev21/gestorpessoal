@@ -106,7 +106,7 @@ function ChargeForm({ card, month, categories, cardApi }: {
           error={fieldErrors.date} />
         <p className={styles.hint}>O encargo entra nesta fatura, qualquer que seja a data.</p>
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || saving}>Lançar</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Lançar</button>
         </div>
       </form>
     </section>
@@ -188,7 +188,7 @@ function CarryOverForm({ cardId, invoice, cardApi }: { cardId: string; invoice: 
           </>
         )}
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || saving}>Levar o saldo</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Levar o saldo</button>
         </div>
       </form>
     </section>

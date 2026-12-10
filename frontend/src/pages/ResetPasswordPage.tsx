@@ -76,7 +76,7 @@ export function ResetPasswordPage() {
           onChange={(e) => setPassword(e.target.value)} error={fieldErrors.newPassword} />
         <FormField label="Confirmar senha" type="password" autoComplete="new-password" value={confirmation}
           onChange={(e) => setConfirmation(e.target.value)} error={fieldErrors.confirmation} />
-        <button className={styles.primary} type="submit" disabled={!online || submitting}>
+        <button className={styles.primary} type="submit" aria-busy={submitting || undefined} disabled={!online || submitting}>
           {submitting ? 'Salvando…' : 'Salvar nova senha'}
         </button>
       </form>

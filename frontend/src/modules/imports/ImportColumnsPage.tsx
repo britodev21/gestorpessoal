@@ -154,7 +154,7 @@ function ColumnsForm({ batch, importApi }: { batch: ImportBatch; importApi: Impo
         )}
         <p className={ui.muted}>Valor negativo ou de débito vira saída; positivo ou de crédito, entrada.</p>
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={saving || !online}>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={saving || !online}>
             {saving ? 'Lendo as linhas…' : 'Continuar'}
           </button>
         </div>

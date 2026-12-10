@@ -457,7 +457,7 @@ function TransactionForm({
 
         {!readOnly && (
           <div className={ui.actions}>
-            <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+            <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Salvar</button>
           </div>
         )}
       </form>
@@ -641,7 +641,7 @@ function OpeningBalanceForm({ initial, accounts, accountId, transactionApi }: Op
 
         {!readOnly && (
           <div className={ui.actions}>
-            <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+            <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Salvar</button>
             {!initial && <Link to="/contas" className={ui.secondary}>Agora não</Link>}
           </div>
         )}
@@ -706,7 +706,7 @@ function CancelSection({ transaction, transactionApi, onError }: CancelSectionPr
         maxLength={255} error={error} />
       <p className={ui.muted}>A movimentação sai do saldo e dos totais. O cancelamento não pode ser desfeito.</p>
       <div className={ui.actions}>
-        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={!online || busy}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} aria-busy={busy || undefined} disabled={!online || busy}>
           Confirmar cancelamento
         </button>
         <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>

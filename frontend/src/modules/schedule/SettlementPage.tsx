@@ -229,7 +229,7 @@ function SettlementForm({ entries, accounts, scheduleApi }: SettlementFormProps)
           error={fieldErrors.notes} />
 
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Salvar</button>
         </div>
       </form>
     </section>

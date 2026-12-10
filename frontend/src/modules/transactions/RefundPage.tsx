@@ -84,7 +84,7 @@ function RefundForm({ purchase, transactionApi }: { purchase: Transaction; trans
           O estorno volta para o cartão na fatura da data dele e desconta o gasto da categoria.
         </p>
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || saving}>Estornar</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Estornar</button>
         </div>
       </form>
     </section>

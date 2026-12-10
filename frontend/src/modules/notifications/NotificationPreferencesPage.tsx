@@ -123,7 +123,7 @@ function PreferencesForm({ initial, notificationApi }: { initial: NotificationPr
         </label>
         {saved && <p className={ui.notice} role="status">Preferências salvas.</p>}
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || busy}>Salvar preferências</button>
+          <button type="submit" className={ui.primary} aria-busy={busy || undefined} disabled={!online || busy}>Salvar preferências</button>
         </div>
       </form>
     </section>

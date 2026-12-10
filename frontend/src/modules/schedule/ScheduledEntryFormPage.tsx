@@ -219,7 +219,7 @@ function EntryForm({ initial, accounts, categories, initialDirection, scheduleAp
 
         {!readOnly && (
           <div className={ui.actions}>
-            <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+            <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Salvar</button>
             {initial && (
               <Link to={`/previstos/quitar?ids=${initial.id}`} className={ui.secondary}>
                 {SETTLE_VERB[initial.direction].register}
@@ -324,7 +324,7 @@ function CancelSection({ entry, scheduleApi, onError }: CancelSectionProps) {
         maxLength={255} error={error} />
       <p className={ui.muted}>O que falta deixa de ser esperado. As quitações que já existem continuam valendo.</p>
       <div className={ui.actions}>
-        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={!online || busy}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} aria-busy={busy || undefined} disabled={!online || busy}>
           Confirmar cancelamento
         </button>
         <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>

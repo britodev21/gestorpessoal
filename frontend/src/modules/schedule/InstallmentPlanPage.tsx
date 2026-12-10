@@ -166,7 +166,7 @@ function CancelPlan({ plan, installmentApi, onError }: CancelPlanProps) {
         maxLength={255} error={error} />
       <p className={ui.muted}>As parcelas sem pagamento são canceladas. As pagas ou pagas em parte continuam.</p>
       <div className={ui.actions}>
-        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={!online || busy}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} aria-busy={busy || undefined} disabled={!online || busy}>
           Confirmar cancelamento
         </button>
         <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>

@@ -53,7 +53,7 @@ export function ForgotPasswordPage() {
           {error && <FormAlert {...error} />}
           <FormField label="E-mail" type="email" autoComplete="email" value={email}
             onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} />
-          <button className={styles.primary} type="submit" disabled={!online || submitting}>
+          <button className={styles.primary} type="submit" aria-busy={submitting || undefined} disabled={!online || submitting}>
             {submitting ? 'Enviando…' : 'Enviar link'}
           </button>
         </form>

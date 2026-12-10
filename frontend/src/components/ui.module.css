@@ -113,6 +113,23 @@
   opacity: 0.5;
 }
 
+/* Enquanto salva: o botão fica quase aceso, com um giro antes do texto (§10.17). */
+.button[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.button[aria-busy='true']::before {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 650ms linear infinite;
+  content: '';
+}
+
 .primary {
   composes: button;
   background: var(--color-accent);

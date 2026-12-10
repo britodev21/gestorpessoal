@@ -219,7 +219,7 @@ function InviteForm({ sharingApi, run }: { sharingApi: SharingApi; run: Run }) {
           <option value="MEMBER">Membro</option>
           <option value="ADMIN">Administrador</option>
         </SelectField>
-        <button type="submit" className={ui.primary} disabled={!online || busy}>Convidar</button>
+        <button type="submit" className={ui.primary} aria-busy={busy || undefined} disabled={!online || busy}>Convidar</button>
       </form>
     </section>
   )

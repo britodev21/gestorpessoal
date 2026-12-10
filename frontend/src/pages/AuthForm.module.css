@@ -33,6 +33,32 @@
   opacity: 0.5;
 }
 
+/* "Entrando…": um giro ao lado do texto enquanto espera a resposta. */
+.primary[aria-busy='true'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.primary[aria-busy='true']::before {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 650ms linear infinite;
+  content: '';
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .secondaryLink {
   align-self: flex-end;
   font-size: var(--font-size-sm);

@@ -133,7 +133,7 @@ function CardForm({ initial, cardApi }: { initial: CreditCard | null; cardApi: C
         {initial && <p className={styles.hint}>Mudar os dias vale só para as faturas criadas depois.</p>}
 
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={archived || !online || saving}>Salvar</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={archived || !online || saving}>Salvar</button>
         </div>
       </form>
     </section>

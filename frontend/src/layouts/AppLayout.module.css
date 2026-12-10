@@ -239,7 +239,14 @@
 .main {
   width: 100%;
   max-width: 1120px;
-  padding: var(--space-8) var(--space-10) var(--space-12);
+  padding: var(--space-8) var(--space-8) var(--space-12);
+}
+
+@media (min-width: 1440px) {
+  .main {
+    padding-right: var(--space-10);
+    padding-left: var(--space-10);
+  }
 }
 
 @media (max-width: 1024px) and (min-width: 769px) {

@@ -82,7 +82,7 @@ export function ImportStartPage() {
               : <p id="arquivo-extrato-dica" className={ui.muted}>CSV ou XLSX, até 5 MB. Exporte o extrato no app ou no site do banco.</p>}
           </div>
           <div className={ui.actions}>
-            <button type="submit" className={ui.primary} disabled={sending || !online}>
+            <button type="submit" className={ui.primary} aria-busy={sending || undefined} disabled={sending || !online}>
               {sending ? 'Enviando…' : 'Enviar'}
             </button>
           </div>

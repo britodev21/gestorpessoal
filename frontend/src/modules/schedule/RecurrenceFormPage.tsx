@@ -239,7 +239,7 @@ function RecurrenceForm({ initial, accounts, categories, initialDirection, recur
 
         {!readOnly && (
           <div className={ui.actions}>
-            <button type="submit" className={ui.primary} disabled={!online || saving}>Salvar</button>
+            <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Salvar</button>
           </div>
         )}
       </form>
@@ -364,7 +364,7 @@ function EndSection({ rule, recurrenceApi, onError }: EndSectionProps) {
         Cancelar os lançamentos pendentes a partir de hoje
       </label>
       <div className={ui.actions}>
-        <button type="button" className={ui.dangerSolid} onClick={confirm} disabled={!online || busy}>
+        <button type="button" className={ui.dangerSolid} onClick={confirm} aria-busy={busy || undefined} disabled={!online || busy}>
           Confirmar encerramento
         </button>
         <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>

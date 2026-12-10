@@ -15,7 +15,6 @@ body,
 html {
   /* Barra de rolagem fina, no tom do tema (§10.17). */
   scrollbar-color: var(--color-scrollbar) transparent;
-  scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -90,6 +89,13 @@ textarea {
 
 button {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Legenda de grupo com a cara do rótulo dos campos, sem o recuo do navegador. */
+:where(legend) {
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
 }
 
 ::placeholder {

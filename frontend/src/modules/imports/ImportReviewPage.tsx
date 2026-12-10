@@ -166,7 +166,7 @@ function Review({ initial, importApi, choices }: { initial: ImportBatch; importA
       {!confirmed && (
         <div className={styles.confirmBar}>
           <button type="button" className={ui.primary} onClick={confirm}
-            disabled={toImport === 0 || confirming || busyRow !== null || !online}>
+            aria-busy={confirming || undefined} disabled={toImport === 0 || confirming || busyRow !== null || !online}>
             {confirming ? 'Importando…' : `Importar ${toImport} ${toImport === 1 ? 'movimentação' : 'movimentações'}`}
           </button>
           <ConfirmAction label="Cancelar importação" confirmLabel="Cancelar importação"

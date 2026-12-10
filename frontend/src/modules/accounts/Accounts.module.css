@@ -38,7 +38,7 @@
   height: 40px;
   flex: none;
   place-items: center;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-input);
   background: var(--color-primary-soft);
   color: var(--color-primary);
 }

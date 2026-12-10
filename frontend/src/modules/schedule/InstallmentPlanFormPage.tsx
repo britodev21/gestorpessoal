@@ -160,7 +160,7 @@ function PlanForm({ accounts, categories, installmentApi }: PlanFormProps) {
         <Preview split={split} />
 
         <div className={ui.actions}>
-          <button type="submit" className={ui.primary} disabled={!online || saving}>Criar parcelamento</button>
+          <button type="submit" className={ui.primary} aria-busy={saving || undefined} disabled={!online || saving}>Criar parcelamento</button>
         </div>
       </form>
     </section>
