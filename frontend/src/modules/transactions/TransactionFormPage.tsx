@@ -163,8 +163,9 @@ function TransactionForm({
   const wasPurchase = initial !== null && initial.installmentCount !== null
   // Veio de um extrato: valor, data, tipo e contas formam o fingerprint e não mudam (RN-59).
   const imported = initial?.imported === true
-  // Estorno (RN-113): só a descrição e as observações mudam.
-  const refund = initial?.type === 'REFUND'
+  // Estorno (RN-113) e dinheiro de empréstimo (RN-101): só a descrição e as observações mudam.
+  const loanIn = initial?.type === 'LOAN_DISBURSEMENT'
+  const refund = initial?.type === 'REFUND' || loanIn
   const card = type === 'EXPENSE' ? cardOf(accountId) : undefined
   const purchase = card !== undefined
   const installmentCount = Number(installments)
@@ -324,6 +325,12 @@ function TransactionForm({
         {wasPurchase && initial && <PurchaseInvoices transaction={initial} />}
         {wasPurchase && initial && !canceled && <RefundLink purchase={initial} />}
         {imported && <p className={ui.notice}>Veio de um extrato: valor, data, tipo e conta não mudam.</p>}
+        {loanIn && (
+          <p className={ui.notice}>
+            Dinheiro de um empréstimo: só a descrição e as observações mudam. Para desfazer, cancele o contrato.{' '}
+            <Link to="/previstos/emprestimos">Ver empréstimos</Link>
+          </p>
+        )}
         {refund && initial?.refundedTransactionId && (
           <p className={ui.notice}>
             Estorno de uma compra no cartão: só a descrição e as observações mudam.{' '}
@@ -419,7 +426,7 @@ function TransactionForm({
             <button type="button" className={ui.secondary} onClick={() => setChoice(null)}>Não é este</button>
           </div>
         )}
-        {!transfer && !settlement && !settling && (
+        {!transfer && !settlement && !settling && !loanIn && (
           <SelectField label="Categoria" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
             error={fieldErrors.categoryId} disabled={readOnly || refund}>
             <option value="">Escolha a categoria</option>
@@ -453,7 +460,7 @@ function TransactionForm({
         )}
       </form>
 
-      {initial && !readOnly && (
+      {initial && !readOnly && !loanIn && (
         <CancelSection transaction={initial} transactionApi={transactionApi} onError={showError} />
       )}
     </section>

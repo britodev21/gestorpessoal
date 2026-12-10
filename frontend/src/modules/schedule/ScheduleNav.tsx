@@ -6,6 +6,7 @@ const SECTIONS = [
   { to: '/previstos', label: 'Lançamentos', end: true },
   { to: '/previstos/recorrencias', label: 'Recorrências', end: false },
   { to: '/previstos/parcelamentos', label: 'Parcelamentos', end: false },
+  { to: '/previstos/emprestimos', label: 'Empréstimos', end: false },
   { to: '/previstos/agenda', label: 'Agenda', end: false },
 ] as const
 

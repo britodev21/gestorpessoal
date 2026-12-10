@@ -66,7 +66,7 @@ export interface CategoryInput {
 }
 
 /** OPENING_BALANCE é o saldo inicial da conta: não é receita nem despesa, e o valor pode ser zero ou negativo. */
-export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'OPENING_BALANCE' | 'REFUND'
+export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'OPENING_BALANCE' | 'REFUND' | 'LOAN_DISBURSEMENT'
 
 export type TransactionStatus = 'POSTED' | 'CANCELED'
 
@@ -529,4 +529,71 @@ export interface Agenda {
   today: string
   entries: ScheduledEntry[]
   projection: { date: string; balance: string }[]
+}
+
+/** Sistema do cronograma do empréstimo (RN-103): parcela fixa, amortização fixa ou parcela informada. */
+export type LoanSystem = 'PRICE' | 'SAC' | 'FIXED'
+
+/** Situação do contrato; quitado é calculado pelas parcelas (RN-105). */
+export type LoanStatus = 'ACTIVE' | 'PAID_OFF' | 'CANCELED'
+
+/** Uma parcela do empréstimo: juros e amortização nulos na parcela informada. */
+export interface LoanInstallment {
+  number: number
+  dueDate: string
+  amount: string
+  principal: string | null
+  interest: string | null
+  entryId: string | null
+  status: EntryStatus
+}
+
+/** Contrato de empréstimo ou financiamento (§10.13); o cronograma só vem no detalhe. */
+export interface Loan {
+  id: string
+  name: string
+  lender: string | null
+  principal: string
+  system: LoanSystem
+  /** Taxa mensal em fração ("0.014900" = 1,49% a.m.); nula na parcela informada. */
+  interestRate: string | null
+  installmentAmount: string | null
+  installmentCount: number
+  startDate: string
+  firstDueDate: string
+  categoryId: string
+  accountId: string | null
+  notes: string | null
+  status: LoanStatus
+  balance: string
+  totalAmount: string
+  totalInterest: string
+  paidAmount: string
+  paidCount: number
+  nextDueDate: string | null
+  nextAmount: string | null
+  cancelReason: string | null
+  installments: LoanInstallment[] | null
+}
+
+/** O cronograma sem gravar (decisão 128). */
+export interface LoanPreview {
+  totalAmount: string
+  totalInterest: string
+  installments: LoanInstallment[]
+}
+
+export interface LoanInput {
+  name: string
+  lender: string | null
+  principal: string
+  system: LoanSystem
+  interestRate: string | null
+  installmentAmount: string | null
+  installmentCount: number
+  startDate: string
+  firstDueDate: string
+  categoryId: string
+  accountId: string | null
+  notes: string | null
 }

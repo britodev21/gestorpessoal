@@ -64,6 +64,16 @@ describe('TransactionsPage', () => {
     expect(row).toHaveTextContent('Estorno · Moradia')
   })
 
+  it('mostra o dinheiro de empréstimo com sinal de mais, sem ser receita', async () => {
+    const dinheiro = { ...mercado, id: 'd1', type: 'LOAN_DISBURSEMENT' as const, categoryId: null, amount: '10000.00',
+      description: 'Empréstimo recebido: Carro', paymentMethod: null }
+    renderApp('/movimentacoes?mes=2026-12', api(() => pageOf([dinheiro])))
+
+    const row = await screen.findByRole('link', { name: /Empréstimo recebido: Carro/ })
+    expect(row).toHaveTextContent(/\+\sR\$\s10\.000,00/)
+    expect(row).toHaveTextContent('Empréstimo recebido · Nubank')
+  })
+
   it('mostra as canceladas só com o filtro', async () => {
     const fetchMock = renderApp('/movimentacoes?mes=2026-12', api((path) =>
       pageOf(path.includes('includeCanceled=true') ? [mercado, uberCancelado] : [mercado])))

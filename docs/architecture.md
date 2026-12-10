@@ -1054,6 +1054,34 @@ Itens
 - `POST /api/v1/credit-cards/{id}/invoices/{month}/carry-over` `{interest, iof}` → a fatura (200).
 - A fatura com itens ganha, em cada item, `kind` (`PURCHASE`, `REFUND`, `CHARGE`, `CARRYOVER`), a descrição e a categoria, e o bloco `byCategory`.
 
+### 10.13 Fase 10 — Empréstimos e financiamentos (alinhada em 2026-12-10, aprovação delegada pelo usuário; revisar no PR)
+
+**O que entra:** o contrato do empréstimo ou financiamento gera as parcelas a pagar com o cronograma (Price, SAC ou parcela informada). O dinheiro recebido entra na conta sem contar como receita, e a tela do contrato mostra o saldo devedor (RN-100 a RN-106).
+
+**Telas** (uma aba nova, "Empréstimos", em "A pagar e receber")
+
+| Rota | Conteúdo |
+|---|---|
+| `/previstos/emprestimos` | Os contratos: nome, credor, saldo devedor, parcelas pagas/total e a próxima parcela. Botão "Novo empréstimo" |
+| `/previstos/emprestimos/novo` | Nome, credor (opcional), valor recebido, sistema (Price, SAC ou parcela informada), taxa ao mês (Price e SAC) ou valor da parcela (parcela informada), número de parcelas, primeiro vencimento, categoria (sugestão: "Contas e serviços") e a conta que recebeu o dinheiro (opcional). A prévia mostra a primeira e a última parcela, o total a pagar e o total de juros |
+| `/previstos/emprestimos/:id` | Saldo devedor em destaque; pago e total; o cronograma (nº, vencimento, parcela, juros, amortização e situação), com link para o lançamento de cada parcela. Botão "Cancelar contrato" |
+
+**Esboço do contrato** (360 px; no desktop, o cronograma vira tabela)
+
+```
+Financiamento do carro · Banco X
+Saldo devedor            R$ 31.420,77
+Pago 12 de 48 · R$ 11.904,00 de R$ 47.616,00
+Juros no contrato R$ 7.616,00 · Price 1,49% a.m.
+[Cancelar contrato]
+
+Cronograma
+13  10/02/2027  R$ 992,00  juros R$ 468,17  amort. R$ 523,83  A pagar
+14  10/03/2027  R$ 992,00  juros R$ 460,37  amort. R$ 531,63  A pagar
+```
+
+**API:** `GET/POST /api/v1/loans`, `GET /api/v1/loans/{id}` (com o cronograma) e `POST /api/v1/loans/{id}/cancel`. Para a prévia do formulário, `POST /api/v1/loans/preview` devolve o cronograma sem gravar.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1229,3 +1257,10 @@ Decisões da fase 9 (2026-12-10; o pedido é do usuário, o escopo e os detalhes
 122. O rotativo é pedido pelo usuário ("Levar o saldo…"), e não automático no vencimento: o app não sabe se a pessoa pagou fora dele, e mover dívida sem pedir confundiria a agenda.
 123. Juros e IOF do rotativo são informados pelo usuário (o valor vem na fatura do banco), e não calculados: cada banco calcula de um jeito.
 124. O par de itens "Saldo da fatura de março" (−X e +X) mantém a soma dos itens igual ao total em todas as faturas, sem movimentação nova: a dívida já está no saldo do cartão.
+
+Decisões da fase 10 (2026-12-10; propostas pelo implementador, aprovação delegada; revisar no PR):
+
+125. Empréstimo não é conta: o saldo devedor sai do cronograma (RN-104), e as parcelas são despesa quando pagas (regime de caixa), como o usuário já vê o parcelamento. Uma conta de passivo separaria juros de amortização no gasto do mês, mas obrigaria cada quitação a virar duas movimentações.
+126. O recebimento é um tipo próprio de movimentação (`LOAN_DISBURSEMENT`), e não receita nem transferência: receita inflaria o "entrou no mês", e transferência pediria uma conta de origem que não existe.
+127. A taxa é mensal, como os bancos mostram no contrato ("1,49% a.m."); a taxa anual fica para depois.
+128. A prévia do cronograma vem do servidor (`/loans/preview`), para a tela e o contrato gravado usarem exatamente a mesma conta.

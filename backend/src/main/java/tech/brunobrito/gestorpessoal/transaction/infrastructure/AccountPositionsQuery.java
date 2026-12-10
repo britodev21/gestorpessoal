@@ -32,7 +32,7 @@ public class AccountPositionsQuery {
                    COALESCE((
                        SELECT SUM(CASE
                                   WHEN t.destination_account_id = acc.id THEN t.amount
-                                  WHEN t.transaction_type IN ('INCOME', 'OPENING_BALANCE', 'REFUND') THEN t.amount
+                                  WHEN t.transaction_type IN ('INCOME', 'OPENING_BALANCE', 'REFUND', 'LOAN_DISBURSEMENT') THEN t.amount
                                   ELSE -t.amount
                               END)
                          FROM transactions t

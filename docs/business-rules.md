@@ -203,8 +203,16 @@ Status: **proposta para aprovação** — 2026-12-06
 
 ### Empréstimos e financiamentos
 
-- **RN-100** — O contrato gera um plano de parcelamento `LOAN` cujas parcelas geram lançamentos a pagar, como no parcelamento manual. Amortização e juros por parcela podem ser informados (`principal_amount`, `interest_amount`).
-- **A definir na fase:** como registrar o recebimento do valor emprestado (não é receita), sistema de amortização (Price/SAC) e cálculo do saldo devedor.
+- **RN-100** — O contrato gera um plano de parcelamento `LOAN` cujas parcelas geram lançamentos a pagar, como no parcelamento manual (descrição `"{nome} ({k}/{N})"`, categoria do contrato, vencimentos mensais a partir do primeiro). Cada parcela guarda amortização e juros (`principal_amount`, `interest_amount`) quando o sistema os calcula.
+- **RN-101** — **Recebimento:** se o contrato informa a conta que recebeu o dinheiro, é criada a movimentação `LOAN_DISBURSEMENT` ("Empréstimo recebido"), na data do contrato, sem categoria: soma ao saldo da conta e **não** entra nas receitas. Financiamento pago direto ao vendedor não tem conta.
+- **RN-102** — **Parcelas são despesa quando pagas** (regime de caixa, como RN-36), na categoria do contrato. A quitação segue a RN-15.
+- **RN-103** — **Cronograma**, com a taxa mensal `i` em fração e o arredondamento `HALF_UP` em 2 casas:
+  - **Price:** parcela fixa `P·i / (1 − (1 + i)^−n)` (com `i = 0`, `P / n`). Juros de cada mês = saldo × `i`; amortização = parcela − juros. A última parcela amortiza o saldo que sobrou e absorve o arredondamento.
+  - **SAC:** amortização fixa `P / n` (a última absorve o arredondamento); juros = saldo × `i`; parcela = amortização + juros.
+  - **Parcela informada:** todas as parcelas com o valor dado. Sem taxa, juros e amortização ficam em branco; o total de juros é o total das parcelas − o valor recebido.
+- **RN-104** — **Saldo devedor** = soma da amortização das parcelas cujo lançamento não está pago. Na parcela informada, a soma das parcelas em aberto (o que falta pagar, juros incluídos).
+- **RN-105** — **Situação:** `ACTIVE`; **quitado** quando todas as parcelas estão pagas (calculado, não gravado); `CANCELED` pelo usuário.
+- **RN-106** — **Cancelar o contrato** cancela as parcelas em aberto (com o motivo "Contrato cancelado: {motivo}") e o recebimento, se houver. As parcelas já pagas continuam, com as quitações.
 
 ### Cartão avançado (fase 9, docs/architecture.md §10.12)
 

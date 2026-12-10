@@ -46,6 +46,11 @@ public class TransactionException extends ApiException {
                 "Só compras no cartão de crédito podem ser estornadas.", Map.of());
     }
 
+    static TransactionException fromLoan() {
+        return new TransactionException(HttpStatus.CONFLICT, "Recebimento de empréstimo",
+                "Este dinheiro veio de um empréstimo. Cancele pelo contrato.", Map.of());
+    }
+
     static TransactionException hasRefunds() {
         return new TransactionException(HttpStatus.CONFLICT, "Compra com estornos",
                 "Esta compra tem estornos. Cancele os estornos antes de cancelar a compra.", Map.of());

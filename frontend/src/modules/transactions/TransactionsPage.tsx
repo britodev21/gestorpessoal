@@ -216,14 +216,17 @@ function TransactionRow({ transaction, accounts, categories }: RowProps) {
   const neutral = transfer || opening
   // O estorno devolve dinheiro ao cartão (RN-110): entra com sinal de mais.
   const refund = transaction.type === 'REFUND'
+  // O dinheiro do empréstimo entra no saldo, mas não é receita (RN-101): sinal de mais, sem a cor de receita.
+  const loanIn = transaction.type === 'LOAN_DISBURSEMENT'
   const comesIn = transaction.type === 'INCOME' || refund
-  const amountClass = neutral ? styles.amount
+  const amountClass = neutral || loanIn ? styles.amount
     : comesIn ? `${styles.amount} ${styles.positive}` : `${styles.amount} ${ui.negative}`
-  const sign = neutral ? '' : comesIn ? '+ ' : '− '
+  const sign = neutral ? '' : comesIn || loanIn ? '+ ' : '− '
   const detail = transfer
     ? `${accountName(transaction.accountId)} → ${accountName(transaction.destinationAccountId)}`
     : opening ? accountName(transaction.accountId)
     : refund ? `Estorno · ${category?.name ?? 'Sem categoria'} · ${accountName(transaction.accountId)}`
+    : loanIn ? `Empréstimo recebido · ${accountName(transaction.accountId)}`
       : allocations.length > 1 ? `${allocations.length} lançamentos · ${accountName(transaction.accountId)}`
         : `${category?.name ?? 'Sem categoria'} · ${accountName(transaction.accountId)}`
 

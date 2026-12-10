@@ -37,6 +37,10 @@ public class InstallmentPlan {
     @Column(name = "transaction_id", updatable = false)
     private UUID transactionId;
 
+    /** O contrato de empréstimo do plano LOAN (RN-100). */
+    @Column(name = "loan_contract_id", updatable = false)
+    private UUID loanContractId;
+
     @Column(nullable = false, length = 255, updatable = false)
     private String description;
 
@@ -106,6 +110,19 @@ public class InstallmentPlan {
         plan.transactionId = transactionId;
         return plan;
     }
+
+    /** O plano de um empréstimo (RN-100): categoria do contrato e lançamentos a pagar, sem conta. */
+    public static InstallmentPlan forLoan(UUID tenantId, UUID createdBy, UUID loanContractId, String description,
+                                          BigDecimal totalAmount, int installmentCount, LocalDate firstDueDate,
+                                          UUID categoryId) {
+        InstallmentPlan plan = create(tenantId, createdBy, description, totalAmount, installmentCount, firstDueDate,
+                categoryId, null);
+        plan.sourceType = PlanSource.LOAN;
+        plan.loanContractId = loanContractId;
+        return plan;
+    }
+
+    public UUID getLoanContractId() { return loanContractId; }
 
     /** Cancela com motivo (RN-35); os lançamentos são tratados por quem chama. */
     public void cancel(Instant at, String reason) {

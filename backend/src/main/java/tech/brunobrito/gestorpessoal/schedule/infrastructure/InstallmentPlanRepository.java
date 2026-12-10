@@ -1,6 +1,7 @@
 package tech.brunobrito.gestorpessoal.schedule.infrastructure;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,4 +31,12 @@ public interface InstallmentPlanRepository extends JpaRepository<InstallmentPlan
 
     /** Algum parcelamento (mesmo cancelado) usa a categoria (RN-02). */
     boolean existsByCategoryId(UUID categoryId);
+
+    /** O plano de cada contrato de empréstimo pedido (RN-100). */
+    List<InstallmentPlan> findByLoanContractIdIn(Collection<UUID> loanContractIds);
+
+    /** O plano do contrato, travado para o cancelamento (RN-106). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from InstallmentPlan p where p.loanContractId = :contractId")
+    Optional<InstallmentPlan> findByLoanContractIdForUpdate(@Param("contractId") UUID contractId);
 }
