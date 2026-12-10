@@ -58,5 +58,9 @@ docker compose -f docker-compose.vps.yml exec -T db pg_restore -U postgres -d ge
 
 ## Limitações da prévia
 
-- **"Esqueci a senha":** ainda não manda e-mail (precisa de um servidor SMTP). O link aparece no log do backend.
-- **Endereço:** `sslip.io`, sem domínio próprio.
+- **"Esqueci a senha":** manda o e-mail pela caixa `nao-responda@brunobrito.tech` (Hostinger, `smtp.hostinger.com:465`), com limite de 100 envios por dia. Sem `MAIL_HOST` no `.env`, o link aparece no log do backend.
+
+## Endereço
+
+- **Principal:** https://gestor.brunobrito.tech (`PUBLIC_HOST`). O registro A `gestor` aponta para o IP da VPS, no DNS da Hostinger.
+- **Antigo:** https://gestor.177-7-51-65.sslip.io continua servindo o app (`EXTRA_HOST`), para quem instalou por ele. Para tirar, apague o `EXTRA_HOST` do `.env`.

@@ -1,7 +1,7 @@
 # Gestor Pessoal na VPS da Hostinger, atrás do Traefik que já roda lá (HTTPS automático pelo Let's Encrypt).
 # As imagens vêm prontas do GitHub Container Registry (workflow "Publicação"): nada é compilado na VPS.
 # Variáveis (no .env do projeto): PUBLIC_HOST, POSTGRES_PASSWORD, DB_OWNER_PASSWORD, DB_APP_PASSWORD, JWT_SECRET e,
-# para voltar versão, GESTOR_TAG=sha-xxxxxxx (o padrão é latest).
+# para voltar versão, GESTOR_TAG=sha-xxxxxxx (o padrão é latest). Opcional: EXTRA_HOST, outro endereço que também serve o app.
 # A VPS é dividida com outros projetos: cada serviço tem limite de memória e de log (§10.10).
 name: gestorpessoal
 
@@ -61,6 +61,14 @@ services:
       FRONTEND_BASE_URL: https://${PUBLIC_HOST:?defina PUBLIC_HOST}
       # O IP de quem acessa vem do X-Forwarded-For dos proxies da rede interna (limite de tentativas por IP).
       SERVER_FORWARD_HEADERS_STRATEGY: native
+      # E-mail (SMTP) do "Esqueci a senha"; sem MAIL_HOST, o link vai para o log do backend.
+      SPRING_MAIL_HOST: ${MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${MAIL_PORT:-465}
+      SPRING_MAIL_USERNAME: ${MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "true"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE: ${MAIL_SSL:-true}
+      APP_MAIL_FROM: ${MAIL_FROM:-${MAIL_USERNAME:-nao-responda@gestorpessoal.app}}
     healthcheck:
       # /actuator/health não passa pelo nginx: só a rede do Compose enxerga.
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
@@ -93,7 +101,8 @@ services:
       retries: 3
     labels:
       - traefik.enable=true
-      - traefik.http.routers.gestorpessoal.rule=Host(`${PUBLIC_HOST}`)
+      # EXTRA_HOST: um segundo endereço que continua servindo o app (o antigo, enquanto quem instalou migra).
+      - traefik.http.routers.gestorpessoal.rule=Host(`${PUBLIC_HOST}`) || Host(`${EXTRA_HOST:-${PUBLIC_HOST}}`)
       - traefik.http.routers.gestorpessoal.entrypoints=websecure
       - traefik.http.routers.gestorpessoal.tls=true
       - traefik.http.routers.gestorpessoal.tls.certresolver=letsencrypt
