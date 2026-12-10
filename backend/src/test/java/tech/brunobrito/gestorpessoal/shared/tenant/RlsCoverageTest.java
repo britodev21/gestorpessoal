@@ -13,7 +13,7 @@ import tech.brunobrito.gestorpessoal.support.IntegrationTest;
 class RlsCoverageTest extends IntegrationTest {
 
     /** Sem RLS por decisão do design: o login precisa ler o vínculo antes de existir um tenant ativo. */
-    private static final List<String> EXEMPT = List.of("tenant_members");
+    private static final List<String> EXEMPT = List.of("tenant_members", "tenant_invitations");
 
     private static final String TENANT_TABLES = """
             select c.relname

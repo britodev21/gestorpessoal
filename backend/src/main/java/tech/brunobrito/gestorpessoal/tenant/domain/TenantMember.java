@@ -55,6 +55,31 @@ public class TenantMember {
         return member;
     }
 
+    /** Quem aceita um convite (RN-121). */
+    public static TenantMember member(UUID tenantId, UUID userId, TenantRole role) {
+        TenantMember member = new TenantMember();
+        member.tenantId = tenantId;
+        member.userId = userId;
+        member.role = role;
+        member.status = MemberStatus.ACTIVE;
+        return member;
+    }
+
+    /** Quem tinha saído ou sido removido volta com o papel do convite (RN-121). */
+    public void rejoin(TenantRole newRole) {
+        this.role = newRole;
+        this.status = MemberStatus.ACTIVE;
+    }
+
+    public void changeRole(TenantRole newRole) {
+        this.role = newRole;
+    }
+
+    /** Sai ou é removido: perde o acesso na hora (RN-124). */
+    public void remove() {
+        this.status = MemberStatus.REMOVED;
+    }
+
     public boolean isActive() {
         return status == MemberStatus.ACTIVE;
     }
