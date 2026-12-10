@@ -16,8 +16,7 @@ CREATE INDEX transactions_refunded_idx ON transactions (tenant_id, refunded_tran
     WHERE refunded_transaction_id IS NOT NULL;
 
 -- Tipos de item da fatura (RN-112, RN-114, RN-115): compra e encargo somam, estorno subtrai, e o par de saldo levado
--- (CARRYOVER) aponta para a outra fatura do par. O saldo levado por um estorno fica ligado a ele (deixa de contar se
--- o estorno for cancelado); o do rotativo não tem movimentação.
+-- (CARRYOVER) aponta para a outra fatura do par e não tem movimentação.
 ALTER TABLE invoice_items ALTER COLUMN transaction_id DROP NOT NULL;
 ALTER TABLE invoice_items ADD COLUMN item_kind varchar(20) NOT NULL DEFAULT 'PURCHASE';
 ALTER TABLE invoice_items ADD COLUMN related_invoice_id uuid;
@@ -28,7 +27,7 @@ ALTER TABLE invoice_items ADD CONSTRAINT invoice_items_kind_check
 ALTER TABLE invoice_items ADD CONSTRAINT invoice_items_carryover_check
     CHECK ((item_kind = 'CARRYOVER') = (related_invoice_id IS NOT NULL));
 ALTER TABLE invoice_items ADD CONSTRAINT invoice_items_transaction_check
-    CHECK (item_kind = 'CARRYOVER' OR transaction_id IS NOT NULL);
+    CHECK ((item_kind = 'CARRYOVER') = (transaction_id IS NULL));
 ALTER TABLE invoice_items ADD CONSTRAINT invoice_items_installment_kind_check
     CHECK (installment_id IS NULL OR item_kind = 'PURCHASE');
 ALTER TABLE invoice_items DROP CONSTRAINT invoice_items_amount_check;
@@ -39,7 +38,5 @@ ALTER TABLE invoice_items ADD CONSTRAINT invoice_items_amount_check
                ELSE amount > 0
            END);
 
--- Um item só por compra à vista, por estorno e por encargo; o estorno pode ter vários pares de saldo levado.
-DROP INDEX invoice_items_single_key;
-CREATE UNIQUE INDEX invoice_items_single_key ON invoice_items (transaction_id)
-    WHERE installment_id IS NULL AND item_kind <> 'CARRYOVER';
+-- A fatura com estorno maior que as compras fica com crédito (total negativo, RN-112).
+ALTER TABLE invoices DROP CONSTRAINT invoices_total_check;

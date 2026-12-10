@@ -84,8 +84,7 @@ class CardAdvancedTablesTest extends IntegrationTest {
         item(s, "PURCHASE", s.purchase(), "120", null);
         item(s, "REFUND", refund, "-20", null);
         item(s, "CARRYOVER", null, "-50", s.next());
-        item(s, "CARRYOVER", refund, "10", s.next());
-        item(s, "CARRYOVER", refund, "-10", s.next());
+        item(s, "CARRYOVER", null, "50", s.next());
 
         assertSqlState(CHECK_VIOLATION, () -> item(s, "PURCHASE", s.purchase(), "-1", null));
         assertSqlState(CHECK_VIOLATION, () -> item(s, "REFUND", refund, "1", null));
@@ -95,6 +94,15 @@ class CardAdvancedTablesTest extends IntegrationTest {
         assertSqlState(CHECK_VIOLATION, () -> item(s, "PURCHASE", null, "5", null));
         assertSqlState(CHECK_VIOLATION, () -> item(s, "PURCHASE", s.purchase(), "5", s.next()));
         assertSqlState(CHECK_VIOLATION, () -> item(s, "GIFT", s.purchase(), "5", null));
+        assertSqlState(CHECK_VIOLATION, () -> item(s, "CARRYOVER", refund, "5", s.next()));
+    }
+
+    @Test
+    void anInvoiceCanHoldACredit() {
+        Setup s = setup();
+
+        TenantContextHolder.runInTenant(s.tenant(), () -> tx.executeWithoutResult(status ->
+                jdbc.update("update invoices set total_amount = -20 where id = ?", s.invoice())));
     }
 
     @Test
