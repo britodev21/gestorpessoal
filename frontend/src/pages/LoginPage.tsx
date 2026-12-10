@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { FormAlert } from '../components/FormAlert'
 import { FormField } from '../components/FormField'
 import { fieldErrorsOf, toFormError, type FormError } from '../components/apiErrors'
 import { useAuth } from '../contexts/useAuth'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { AuthLayout } from '../layouts/AuthLayout'
+import { returnQuery, returnTarget } from '../services/returnTo'
 import styles from './AuthForm.module.css'
 
 export function LoginPage() {
   const { status, login } = useAuth()
   const online = useOnlineStatus()
   const navigate = useNavigate()
+  const [search] = useSearchParams()
+  const target = returnTarget(search)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -19,7 +22,7 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   if (status === 'authenticated') {
-    return <Navigate to="/" replace />
+    return <Navigate to={target} replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -34,7 +37,7 @@ export function LoginPage() {
     setSubmitting(true)
     try {
       await login(email, password)
-      navigate('/', { replace: true })
+      navigate(target, { replace: true })
     } catch (err) {
       setError(toFormError(err))
       setFieldErrors(fieldErrorsOf(err))
@@ -47,7 +50,7 @@ export function LoginPage() {
     <AuthLayout
       title="Entrar"
       subtitle="Que bom ver você de novo."
-      footer={<>Ainda não tem conta? <Link to="/cadastro">Criar conta</Link></>}
+      footer={<>Ainda não tem conta? <Link to={`/cadastro${returnQuery(target)}`}>Criar conta</Link></>}
     >
       <form className={styles.form} noValidate onSubmit={handleSubmit}>
         {error && <FormAlert title={error.title} detail={error.detail} />}
