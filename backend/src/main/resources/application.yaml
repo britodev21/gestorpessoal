@@ -25,6 +25,12 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 
+# O healthcheck do contêiner usa /actuator/health: o e-mail fora do ar não deixa o backend "doente" (§10.10).
+management:
+  health:
+    mail:
+      enabled: false
+
 app:
   auth:
     jwt-secret: ${JWT_SECRET}
