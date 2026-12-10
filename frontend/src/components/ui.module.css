@@ -3,12 +3,39 @@
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(14px);
   }
 
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Uma borda em degradê de 320 px desce pela tela e a revela de cima para baixo (§10.18). A máscara tem o
+   dobro da altura da tela mais a borda: opaca até 100%, degradê até 100% + 320 px, transparente no resto.
+   Ela só existe durante a animação: presa à tela, tiraria o ClearType do texto (decisão 146). */
+@keyframes page-reveal {
+  from {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(50% - 160px), transparent calc(50% + 160px));
+    mask-image: linear-gradient(to bottom, #000 calc(50% - 160px), transparent calc(50% + 160px));
+    -webkit-mask-position: 0 100%;
+    mask-position: 0 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% calc(200% + 320px);
+    mask-size: 100% calc(200% + 320px);
+  }
+
+  to {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(50% - 160px), transparent calc(50% + 160px));
+    mask-image: linear-gradient(to bottom, #000 calc(50% - 160px), transparent calc(50% + 160px));
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% calc(200% + 320px);
+    mask-size: 100% calc(200% + 320px);
   }
 }
 
@@ -28,13 +55,16 @@
   }
 }
 
-/* Cada tela entra com um leve subir e aparecer: dá a sensação de troca sem atrasar quem usa. */
+/* Cada tela entra subindo e aparecendo, revelada de cima para baixo por um degradê (§10.18). O degradê desce em
+   ritmo constante (linear), para se ver a borda passar mesmo numa tela comprida. A tela já responde durante a
+   animação: ela não atrasa quem usa. */
 .page {
   display: flex;
   max-width: 960px;
   flex-direction: column;
   gap: var(--space-6);
-  animation: page-in var(--duration-slow) var(--ease-out) backwards;
+  animation: page-in var(--duration-page) var(--ease-out) backwards,
+    page-reveal calc(var(--duration-page) + 200ms) linear backwards;
 }
 
 .narrow {

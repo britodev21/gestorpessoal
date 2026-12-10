@@ -9,6 +9,7 @@ import { ThemeSwitch } from '../components/ThemeSwitch'
 import { UpdateBanner } from '../components/UpdateBanner'
 import { useAuth } from '../contexts/useAuth'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
+import { LAUNCH_EVENT, type LaunchOrigin } from '../services/launch'
 import styles from './AppLayout.module.css'
 
 interface Item {
@@ -42,6 +43,17 @@ function unreadLabel(count: number): string {
   return count === 1 ? ', 1 não lida' : `, ${count} não lidas`
 }
 
+/** Quanto dura a decolagem da bolinha do "+" (§10.18): a animação mais longa do CSS, com folga. */
+const LAUNCH_MS = 1100
+
+/** Uma decolagem em curso: de onde a bolinha sai e se ela é o "+" do menu do celular. */
+interface Launch {
+  id: number
+  x: number
+  y: number
+  fromFab: boolean
+}
+
 /** "Ana Souza" → "AS": as iniciais do primeiro e do último nome, para o avatar do menu. */
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -70,6 +82,37 @@ export function AppLayout() {
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const { pathname } = useLocation()
   const [unread, setUnread] = useState(0)
+  const fabRef = useRef<HTMLAnchorElement>(null)
+  const launches = useRef(0)
+  const [launch, setLaunch] = useState<Launch | null>(null)
+
+  // Lançamento novo salvo: a bolinha do "+" decola (§10.18). No celular sai do "+" do menu; no desktop, que não
+  // tem o "+", sai do Salvar. Quem pede menos movimento no sistema não vê.
+  useEffect(() => {
+    function onLaunch(event: Event) {
+      const lessMotion = typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (lessMotion) return
+      const fab = fabRef.current
+      const fabRect = fab && fab.getClientRects().length > 0 ? fab.getBoundingClientRect() : null
+      const origin = (event as CustomEvent<LaunchOrigin | null>).detail
+      launches.current += 1
+      setLaunch({
+        id: launches.current,
+        x: fabRect ? fabRect.left + fabRect.width / 2 : origin?.x ?? window.innerWidth / 2,
+        y: fabRect ? fabRect.top + fabRect.height / 2 : origin?.y ?? window.innerHeight * 0.75,
+        fromFab: fabRect !== null,
+      })
+    }
+    window.addEventListener(LAUNCH_EVENT, onLaunch)
+    return () => window.removeEventListener(LAUNCH_EVENT, onLaunch)
+  }, [])
+
+  useEffect(() => {
+    if (!launch) return
+    const timer = window.setTimeout(() => setLaunch(null), LAUNCH_MS)
+    return () => window.clearTimeout(timer)
+  }, [launch])
 
   // O número de avisos não lidos, a cada troca de tela ou de espaço; falha não aparece (o sino só fica sem número).
   useEffect(() => {
@@ -149,7 +192,8 @@ export function AppLayout() {
         <MoreMenu onLogout={handleLogout} logoutDisabled={!online || loggingOut} />
         <nav className={styles.nav} aria-label="Principal">
           {links.slice(0, 2)}
-          <Link to="/movimentacoes/nova?tipo=EXPENSE" className={styles.fab} aria-label="Lançar movimentação">
+          <Link ref={fabRef} to="/movimentacoes/nova?tipo=EXPENSE" aria-label="Lançar movimentação"
+            className={launch?.fromFab ? `${styles.fab} ${styles.fabReload}` : styles.fab}>
             <Plus size={26} aria-hidden="true" />
           </Link>
           {links.slice(2)}
@@ -171,6 +215,14 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+      {launch && (
+        <span key={launch.id} className={styles.launch} style={{ left: launch.x, top: launch.y }}
+          data-testid="lancamento" aria-hidden="true">
+          <span className={styles.launchBall}>
+            <Plus size={26} />
+          </span>
+        </span>
+      )}
     </div>
   )
 }

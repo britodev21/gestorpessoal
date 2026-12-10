@@ -1189,8 +1189,17 @@ O preço do Pro e os dias de teste vêm da configuração (`PRO_PRICE`, padrão 
 - **Listas:** a linha inteira acende ao passar o mouse, no lugar do sublinhado. Os selos ("Pendente", "Fechada") são pílulas claras com contorno fino. O tipo da movimentação vira controle segmentado, como a chave de tema.
 - **Avisos:** os alertas ganham ícone e entram deslizando de leve. A confirmação na página e o erro de campo também entram assim. "Carregando…" vem com um giro discreto, que só aparece se a espera passar de 150 ms.
 - **Menu:** no celular, o topo fica preso no alto e o topo e o menu inferior ficam translúcidos. O painel "Mais" abre com escala. Os itens do menu lateral têm transição.
-- **Movimento:** cada tela entra subindo 6 px. Os cartões da visão geral entram em cascata, 40 ms um depois do outro. Quem pede "reduzir movimento" no sistema não vê nada disso.
+- **Movimento:** cada tela entra subindo e aparecendo (o ritmo e o degradê estão no §10.18). Os cartões da visão geral entram em cascata, 40 ms um depois do outro. Quem pede "reduzir movimento" no sistema não vê nada disso.
 - **Barra de rolagem:** fina, com o polegar no tom do tema.
+
+### 10.18 Troca de tela e decolagem do "+" (pedido pelo usuário em 2026-12-10; revisar no PR)
+
+- **Troca de tela:** mais lenta e com o degradê à vista. A tela sobe 14 px e aparece em 700 ms (`--duration-page`). Ao mesmo tempo, uma borda em degradê de 320 px desce por ela em 900 ms, em ritmo constante, e a revela de cima para baixo. A tela já responde durante a animação.
+- **Lançamento novo:** ao salvar uma movimentação nova, a bolinha do "+" decola como se fosse lançada. Vale também para a quitação e o saldo inicial.
+  - Ela agacha, estica e sobe acelerando, com um rastro em degradê amarelo e uma onda no ponto de partida. Some perto do alto em 1 s.
+  - No celular, sai do "+" do menu, que some e volta crescendo. No desktop, que não tem o "+", sai do botão Salvar.
+  - Editar não decola. Quem pede "reduzir movimento" no sistema não vê.
+- **Como funciona:** o formulário sai da tela logo depois de salvar, então ele avisa por um evento da janela (`gestor:lancamento`, em `services/launch.ts`). O `AppLayout` desenha a bolinha fora do topo e do menu, por cima dos dois, e a tira depois de 1,1 s.
 
 ## 11. Em aberto
 
@@ -1405,3 +1414,9 @@ Decisões do acabamento visual (§10.17, 2026-12-10; propostas pelo implementado
 145. A fonte continua a do sistema (Segoe UI no Windows, SF no Apple), sem fonte baixada. O ganho vem do espaçamento das letras e dos algarismos de largura fixa.
 146. As animações soltam a camada ao terminar (`animation-fill-mode: backwards`). Se a camada ficasse presa, o Windows perderia o ClearType e o texto ficaria mais fino.
 147. O desfoque do topo no celular fica num fundo à parte (`::before`). No próprio topo, ele prenderia o menu inferior (fixo) dentro do topo.
+
+Decisões da troca de tela e do "+" (§10.18, 2026-12-10; propostas pelo implementador; revisar no PR):
+
+148. O degradê da troca de tela é uma máscara animada, e não uma camada por cima. A camada teria de ter a cor do fundo e taparia as sombras e o menu. A máscara só existe durante a animação, pela mesma razão da decisão 146.
+149. A decolagem vale para o lançamento novo (movimentação, quitação e saldo inicial), não para a edição: é o "lançar" que o "+" representa.
+150. No desktop, a bolinha sai do botão Salvar, porque o "+" só existe no menu do celular.

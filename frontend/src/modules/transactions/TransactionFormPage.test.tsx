@@ -65,6 +65,21 @@ describe('TransactionFormPage', () => {
     })
   })
 
+  it('ao criar, a bolinha do + decola', async () => {
+    renderApp('/movimentacoes/nova', api((path, init) =>
+      path === '/transactions' && init?.method === 'POST' ? json(201, mercado) : undefined))
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByLabelText('Valor'), '230,00')
+    await user.selectOptions(screen.getByLabelText('Conta'), 'a1')
+    await user.selectOptions(screen.getByLabelText('Categoria'), 'c1')
+    await user.type(screen.getByLabelText('Descrição'), 'Mercado')
+    expect(screen.queryByTestId('lancamento')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByTestId('lancamento')).toBeInTheDocument()
+  })
+
   it('na transferência esconde a categoria e pede destino diferente', async () => {
     const fetchMock = renderApp('/movimentacoes/nova', api())
     const user = userEvent.setup()
@@ -129,6 +144,8 @@ describe('TransactionFormPage', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await screen.findByRole('heading', { name: 'Movimentações' })
+    // Editar não é um lançamento novo: a bolinha do + não decola.
+    expect(screen.queryByTestId('lancamento')).not.toBeInTheDocument()
     const [put] = calls(fetchMock, 'PUT', '/api/v1/transactions/t1')
     expect(bodyOf(put[1])).toMatchObject({
       type: 'EXPENSE', accountId: 'a1', categoryId: 'c1', amount: '230.00', date: '2026-12-04',

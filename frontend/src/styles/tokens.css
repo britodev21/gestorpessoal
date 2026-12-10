@@ -89,6 +89,8 @@
   --duration-fast: 120ms;
   --duration-base: 180ms;
   --duration-slow: 280ms;
+  /* Troca de tela (§10.18): devagar o bastante para se ver o degradê que revela a tela. */
+  --duration-page: 700ms;
 
   /* Profundidade: um contorno de 1 px dentro da sombra deixa o cartão nítido sem pesar. */
   --shadow-xs: 0 1px 2px rgb(28 27 32 / 5%);
