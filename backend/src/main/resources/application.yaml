@@ -1,3 +1,40 @@
 spring:
   application:
     name: gestorpessoal
+  profiles:
+    default: dev
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_APP_USER}
+    password: ${DB_APP_PASSWORD}
+  flyway:
+    user: ${DB_OWNER_USER}
+    password: ${DB_OWNER_PASSWORD}
+    placeholders:
+      app_role: ${DB_APP_USER}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+  # Importação de extrato (RN-51): arquivo de até 5 MB.
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+app:
+  auth:
+    jwt-secret: ${JWT_SECRET}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    refresh-reuse-grace: 30s
+    password-reset-ttl: 1h
+    cookie-secure: true
+    frontend-base-url: ${FRONTEND_BASE_URL}
+  # Recorrências (RN-20, RN-24): dias à frente gerados e o horário do job (zona America/Campo_Grande)
+  recurrences:
+    horizon-days: 60
+    cron: "0 0 3 * * *"

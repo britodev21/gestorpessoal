@@ -1,13 +1,11 @@
 package tech.brunobrito.gestorpessoal;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import tech.brunobrito.gestorpessoal.support.IntegrationTest;
 
-@SpringBootTest
-class GestorpessoalApplicationTests {
+class GestorpessoalApplicationTests extends IntegrationTest {
 
-	@Test
-	void contextLoads() {
-	}
-
+    @Test
+    void contextLoads() {
+    }
 }

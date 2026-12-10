@@ -1,0 +1,335 @@
+/* Visão geral no formato do Wise (§10.8, decisões 96 e 97): 6 cartões grandes, um número grande em cada. */
+
+.grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1180px) {
+  .grid {
+    gap: var(--space-5);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  min-width: 0;
+  min-height: 252px;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: 22px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+}
+
+/* O cartão de destaque, no amarelo do Wise (decisões 97 e 119). As cores de variação ficam mais escuras para ler sobre o amarelo. */
+.highlight {
+  --color-muted: var(--color-on-highlight-muted);
+  --color-positive: #1d5c3f;
+  --color-negative: #9c3a22;
+  --color-border: var(--color-on-highlight-border);
+
+  border-color: transparent;
+  background: var(--color-highlight);
+  color: var(--color-on-highlight);
+}
+
+/* O cartão invertido: claro no tema escuro e escuro no tema claro, como o "Bounce Rate" do Wise. */
+.inverse {
+  --color-muted: var(--color-inverse-muted);
+  --color-border: var(--color-inverse-border);
+  --color-surface: var(--color-inverse-surface);
+
+  border-color: transparent;
+  background: var(--color-inverse-surface);
+  color: var(--color-on-inverse);
+}
+
+/* O cartão com cara de cartão de crédito. */
+.art {
+  --color-muted: var(--color-on-art-muted);
+  --color-border: rgb(255 255 255 / 18%);
+
+  border-color: transparent;
+  background:
+    radial-gradient(circle at 88% 12%, var(--color-art-glow) 0 64px, transparent 65px),
+    radial-gradient(circle at 70% 120%, var(--color-art-glow) 0 90px, transparent 91px),
+    linear-gradient(135deg, var(--color-art-start), var(--color-art-end));
+  color: var(--color-on-art);
+}
+
+.cardHeader {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.chip {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.cardTitle {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.cardAction {
+  flex: none;
+}
+
+/* Botão redondo com seta, como o "↗" do Wise. */
+.round {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-text);
+  color: var(--color-surface);
+}
+
+.inverse .round {
+  background: var(--color-on-inverse);
+  color: var(--color-inverse-surface);
+}
+
+.round:focus-visible,
+.pay:focus-visible,
+.late:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.big {
+  font-size: clamp(30px, 4.2vw, 38px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.headline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* Empurra o resto do cartão para baixo, como no Wise. */
+.bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.lineValue {
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.art .line,
+.art .lineValue {
+  color: var(--color-on-art);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.good {
+  color: var(--color-positive);
+}
+
+.bad {
+  color: var(--color-negative);
+}
+
+.same {
+  color: var(--color-muted);
+}
+
+/* "7 dias · 30 dias", como os dias do "Bounce Rate" do Wise: o marcado em limão. */
+.pills {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pill {
+  position: relative;
+}
+
+.pill input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.pill span {
+  display: block;
+  min-width: 76px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+.pill input:checked + span {
+  border-color: transparent;
+  background: var(--color-highlight);
+  color: var(--color-on-highlight);
+}
+
+.pill input:focus-visible + span {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.split {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 1fr 1fr;
+}
+
+.splitItem {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.splitItem + .splitItem {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--color-border);
+}
+
+.splitValue {
+  font-size: clamp(20px, 2.4vw, 24px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.splitLabel {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.late {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-inverse-alert) 16%, transparent);
+  color: var(--color-inverse-alert);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.invoice {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.invoiceText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.invoiceName {
+  color: var(--color-on-art);
+  font-weight: 600;
+}
+
+.pay {
+  display: inline-flex;
+  min-height: 40px;
+  flex: none;
+  align-items: center;
+  padding: 0 var(--space-4);
+  border-radius: 999px;
+  background: var(--color-highlight);
+  color: var(--color-on-highlight);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.inlineLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: 600;
+}
+
+@media (max-width: 719px) {
+  .card {
+    min-height: 0;
+    padding: var(--space-4);
+    border-radius: 20px;
+  }
+}

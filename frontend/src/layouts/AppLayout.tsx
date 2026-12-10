@@ -1,0 +1,203 @@
+import {
+  ArrowLeftRight, CalendarClock, House, LogOut, type LucideIcon, Menu, Plus, Tags, Wallet,
+} from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { InstallApp } from '../components/InstallApp'
+import { OfflineBanner } from '../components/OfflineBanner'
+import { ThemeSwitch } from '../components/ThemeSwitch'
+import { UpdateBanner } from '../components/UpdateBanner'
+import { useAuth } from '../contexts/useAuth'
+import { useOnlineStatus } from '../hooks/useOnlineStatus'
+import styles from './AppLayout.module.css'
+
+interface Item {
+  to: string
+  label: string
+  /** Rótulo do menu inferior do celular; o nome acessível continua o completo. */
+  short: string
+  icon: LucideIcon
+  /** Outras rotas em que o item fica marcado (os cartões são contas, §12 item 72). */
+  also?: string
+  /** Só no desktop: no celular fica no "Mais" (decisão 92). */
+  desktopOnly?: boolean
+}
+
+const ITEMS: Item[] = [
+  { to: '/', label: 'Visão geral', short: 'Início', icon: House },
+  { to: '/movimentacoes', label: 'Movimentações', short: 'Movim.', icon: ArrowLeftRight },
+  { to: '/previstos', label: 'A pagar e receber', short: 'A pagar', icon: CalendarClock },
+  { to: '/contas', label: 'Contas', short: 'Contas', icon: Wallet, also: '/cartoes' },
+  { to: '/categorias', label: 'Categorias', short: 'Categorias', icon: Tags, desktopOnly: true },
+]
+
+/** "Ana Souza" → "AS": as iniciais do primeiro e do último nome, para o avatar do menu. */
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return ''
+  const first = parts[0][0]
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : ''
+  return `${first}${last}`.toUpperCase()
+}
+
+function isActive(item: Item, pathname: string): boolean {
+  if (item.to === '/') return pathname === '/'
+  const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`)
+  return under(item.to) || (item.also !== undefined && under(item.also))
+}
+
+/**
+ * O esqueleto das telas logadas (§10.8): no desktop, o menu lateral com o usuário, os ícones, a chave de tema e o
+ * "Sair" (decisão 98); no celular, o mesmo menu vira o menu inferior flutuante com o "+" no centro, e o "Mais" do
+ * topo traz Categorias, Tema e Sair.
+ */
+export function AppLayout() {
+  const { user, tenants, activeTenant, selectTenant, logout } = useAuth()
+  const navigate = useNavigate()
+  const online = useOnlineStatus()
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
+  const { pathname } = useLocation()
+
+  async function handleLogout() {
+    setLoggingOut(true)
+    setLogoutError(null)
+    try {
+      await logout()
+      navigate('/entrar', { replace: true })
+    } catch {
+      setLogoutError('Não foi possível sair. Verifique sua conexão e tente de novo.')
+    } finally {
+      setLoggingOut(false)
+    }
+  }
+
+  const links = ITEMS.map((item) => {
+    const Icon = item.icon
+    const active = isActive(item, pathname)
+    return (
+      <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined}
+        className={[styles.link, active ? styles.active : '', item.desktopOnly ? styles.desktopOnly : '']
+          .filter(Boolean).join(' ')}>
+        <Icon className={styles.linkIcon} size={20} aria-hidden="true" />
+        <span className={styles.long}>{item.label}</span>
+        <span className={styles.short} aria-hidden="true">{item.short}</span>
+      </Link>
+    )
+  })
+
+  return (
+    <div className={styles.shell}>
+      <aside className={styles.sidebar}>
+        <div className={styles.brand}>
+          <span className={styles.mark} aria-hidden="true">G</span>
+          <span className={styles.brandName}>Gestor Pessoal</span>
+        </div>
+        <div className={styles.profile}>
+          <span className={styles.avatar} aria-hidden="true">{initialsOf(user?.name ?? '')}</span>
+          <span className={styles.userName}>{user?.name}</span>
+        </div>
+        {tenants.length > 1 ? (
+          <select
+            className={styles.tenantSelect}
+            aria-label="Espaço financeiro"
+            value={activeTenant?.tenantId ?? ''}
+            onChange={(e) => selectTenant(e.target.value)}
+          >
+            {tenants.map((tenant) => (
+              <option key={tenant.tenantId} value={tenant.tenantId}>{tenant.name}</option>
+            ))}
+          </select>
+        ) : (
+          <p className={styles.tenantName}>{activeTenant?.name}</p>
+        )}
+        <MoreMenu onLogout={handleLogout} logoutDisabled={!online || loggingOut} />
+        <nav className={styles.nav} aria-label="Principal">
+          {links.slice(0, 2)}
+          <Link to="/movimentacoes/nova?tipo=EXPENSE" className={styles.fab} aria-label="Lançar movimentação">
+            <Plus size={26} aria-hidden="true" />
+          </Link>
+          {links.slice(2)}
+        </nav>
+        <div className={styles.sidebarFooter}>
+          <ThemeSwitch />
+          <InstallApp className={styles.logout} />
+          <button className={styles.logout} type="button" onClick={handleLogout} disabled={!online || loggingOut}>
+            <LogOut size={18} aria-hidden="true" />
+            Sair
+          </button>
+        </div>
+      </aside>
+      <div className={styles.content}>
+        <UpdateBanner />
+        <OfflineBanner />
+        {logoutError && <p className={styles.logoutError} role="alert">{logoutError}</p>}
+        <main className={styles.main}>
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * "Mais", só no celular (decisão 92): Categorias, Tema, Instalar app (decisão 110) e Sair. Esc e toque fora fecham; o foco vai para o primeiro
+ * item ao abrir e volta para o botão ao fechar.
+ */
+function MoreMenu({ onLogout, logoutDisabled }: { onLogout: () => void; logoutDisabled: boolean }) {
+  const [open, setOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const firstRef = useRef<HTMLAnchorElement>(null)
+  const panelId = useId()
+  const { pathname } = useLocation()
+
+  function close() {
+    setOpen(false)
+    buttonRef.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!open) return
+    firstRef.current?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close()
+    }
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (!panelRef.current?.contains(target) && !buttonRef.current?.contains(target)) setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [open])
+
+  // Ao navegar, o menu fecha.
+  useEffect(() => {
+    setOpen(false)
+  }, [pathname])
+
+  return (
+    <div className={styles.more}>
+      <button ref={buttonRef} type="button" className={styles.moreButton} aria-expanded={open}
+        aria-controls={panelId} onClick={() => (open ? close() : setOpen(true))}>
+        <Menu size={20} aria-hidden="true" />
+        <span>Mais</span>
+      </button>
+      {open && (
+        <div ref={panelRef} id={panelId} role="dialog" aria-label="Mais" className={styles.morePanel}>
+          <Link ref={firstRef} to="/categorias" className={styles.moreLink}>
+            <Tags size={20} aria-hidden="true" />
+            Categorias
+          </Link>
+          <ThemeSwitch />
+          <InstallApp className={styles.logout} />
+          <button type="button" className={styles.logout} onClick={onLogout} disabled={logoutDisabled}>Sair</button>
+        </div>
+      )}
+    </div>
+  )
+}

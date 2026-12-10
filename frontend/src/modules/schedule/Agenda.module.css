@@ -1,0 +1,255 @@
+/* Agenda (RN-41): calendário do mês e o dia escolhido. Cabe em 360 px: 7 colunas de 40 px. */
+
+.monthBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.monthTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.monthButton {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.calendar {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.calendar th {
+  padding-bottom: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.calendar abbr {
+  text-decoration: none;
+}
+
+.calendar td {
+  padding: 2px;
+  vertical-align: top;
+}
+
+.day {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1) 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.day:hover {
+  background: var(--color-primary-soft);
+}
+
+.today .dayNumber {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.dayNumber {
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.marks {
+  display: flex;
+  min-height: 6px;
+  gap: 3px;
+}
+
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.out {
+  background: var(--color-chart-expense);
+}
+
+.in {
+  background: var(--color-chart-income);
+}
+
+.late {
+  background: var(--color-text);
+}
+
+.preview {
+  display: none;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dayTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-md);
+}
+
+.projected {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+}
+
+.projected strong {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.entry {
+  display: grid;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--space-3) 0;
+}
+
+.entryName {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.amountIn {
+  color: var(--color-chart-income);
+}
+
+.entryMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.tag {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-border);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+.tagLate {
+  background: var(--color-negative);
+  color: var(--color-on-danger);
+}
+
+.settle {
+  justify-self: end;
+  font-weight: 600;
+}
+
+@media (min-width: 720px) {
+  .day {
+    min-height: 84px;
+    align-items: stretch;
+    padding: var(--space-1);
+  }
+
+  .dayNumber {
+    text-align: left;
+  }
+
+  .marks {
+    display: none;
+  }
+
+  .preview {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+
+  .previewItem {
+    overflow: hidden;
+    padding: 1px var(--space-1);
+    border-radius: 4px;
+    background: var(--color-bg);
+    font-size: var(--font-size-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .previewOut {
+    border-left: 3px solid var(--color-chart-expense);
+  }
+
+  .previewIn {
+    border-left: 3px solid var(--color-chart-income);
+  }
+
+  .previewLate {
+    border-left: 3px solid var(--color-text);
+  }
+
+  .previewMore {
+    color: var(--color-muted);
+    font-size: var(--font-size-xs);
+  }
+}

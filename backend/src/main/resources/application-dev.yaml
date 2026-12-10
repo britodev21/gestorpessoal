@@ -1,0 +1,10 @@
+# Perfil de desenvolvimento local. Valores apenas para a máquina do desenvolvedor.
+# Papéis e bancos criados por infrastructure/db/init-roles.sql.
+DB_URL: jdbc:postgresql://localhost:5432/gestorpessoal
+DB_APP_USER: gestor_app
+DB_APP_PASSWORD: gestor_app_dev
+DB_OWNER_USER: gestor_owner
+DB_OWNER_PASSWORD: gestor_owner_dev
+# Segredo de desenvolvimento (base64, 32 bytes). Nunca usar em produção.
+JWT_SECRET: N8GqGwBtPctBqsVY6DWCQ/IYRXIsj2iIHEImsbrG9D4=
+FRONTEND_BASE_URL: http://localhost:5173

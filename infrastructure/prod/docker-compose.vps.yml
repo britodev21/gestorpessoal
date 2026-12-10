@@ -1,0 +1,103 @@
+# Gestor Pessoal na VPS da Hostinger, atrás do Traefik que já roda lá (HTTPS automático pelo Let's Encrypt).
+# As imagens vêm prontas do GitHub Container Registry (workflow "Publicação"): nada é compilado na VPS.
+# Variáveis (no .env do projeto): PUBLIC_HOST, POSTGRES_PASSWORD, DB_OWNER_PASSWORD, DB_APP_PASSWORD, JWT_SECRET e,
+# para voltar versão, GESTOR_TAG=sha-xxxxxxx (o padrão é latest).
+# A VPS é dividida com outros projetos: cada serviço tem limite de memória e de log (§10.10).
+name: gestorpessoal
+
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  db:
+    image: ghcr.io/britodev21/gestorpessoal-db:${GESTOR_TAG:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    mem_limit: 384m
+    <<: *logs
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?defina DB_OWNER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?defina DB_APP_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d gestorpessoal"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    image: ghcr.io/britodev21/gestorpessoal-backend:${GESTOR_TAG:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    mem_limit: 640m
+    <<: *logs
+    read_only: true
+    tmpfs:
+      # Arquivos temporários do Tomcat e do upload do extrato (até 6 MB).
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/gestorpessoal
+      DB_APP_USER: gestor_app
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_OWNER_USER: gestor_owner
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
+      FRONTEND_BASE_URL: https://${PUBLIC_HOST:?defina PUBLIC_HOST}
+      # O IP de quem acessa vem do X-Forwarded-For dos proxies da rede interna (limite de tentativas por IP).
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    healthcheck:
+      # /actuator/health não passa pelo nginx: só a rede do Compose enxerga.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 90s
+      retries: 6
+
+  web:
+    image: ghcr.io/britodev21/gestorpessoal-web:${GESTOR_TAG:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    mem_limit: 64m
+    <<: *logs
+    read_only: true
+    tmpfs:
+      # pid e corpos de requisição do nginx (o extrato chega a 6 MB).
+      - /tmp:size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.gestorpessoal.rule=Host(`${PUBLIC_HOST}`)
+      - traefik.http.routers.gestorpessoal.entrypoints=websecure
+      - traefik.http.routers.gestorpessoal.tls=true
+      - traefik.http.routers.gestorpessoal.tls.certresolver=letsencrypt
+      - traefik.http.services.gestorpessoal.loadbalancer.server.port=8080
+
+volumes:
+  db-data:

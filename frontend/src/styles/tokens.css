@@ -1,0 +1,105 @@
+/* Tokens visuais. Paleta da referência do Wise (§10.11): carvão neutro e um único acento amarelo. */
+:root {
+  color-scheme: light;
+  /* Tinta de destaque: links, seleção, bordas marcadas. No claro é o carvão (o amarelo não se lê como texto). */
+  --color-primary: #1c1b20;
+  --color-primary-strong: #1c1b20;
+  /* Fundo da seleção suave (pílulas, abas, item do menu): amarelo bem claro. */
+  --color-primary-soft: #f8f3c6;
+  /* Acento do Wise (§10.11): preenchimento dos botões, do "+", da pílula marcada e do logo, sempre com texto escuro. */
+  --color-accent: #fdf27a;
+  --color-accent-hover: #f6e74f;
+  --color-on-accent: #1c1b20;
+  /* Texto sobre o vermelho de erro e de atraso (botão de excluir, selo "Atrasado"). */
+  --color-on-danger: #ffffff;
+  --color-positive: #2e7d5b;
+  --color-negative: #b94a32;
+  --color-bg: #efeff1;
+  --color-surface: #ffffff;
+  --color-text: #1c1b20;
+  --color-muted: #66656d;
+  --color-border: #e1e1e5;
+  --color-focus: #1c1b20;
+  --color-error: #b3402a;
+  --color-warning-bg: #fff4d6;
+  --color-warning-text: #6b4e00;
+  --color-error-soft: #fbeae6;
+  /* Gráficos: receitas em lilás e despesas em coral, validados para daltonismo (dataviz, decisão 116). */
+  --color-chart-income: #6c63d9;
+  --color-chart-expense: #d0644a;
+  /* Cartão de destaque no amarelo do Wise (decisão 119), o cartão invertido e o cartão de fatura (§10.8). */
+  --color-highlight: #fdf27a;
+  --color-on-highlight: #1c1b20;
+  --color-on-highlight-muted: #57532c;
+  --color-on-highlight-border: rgb(28 27 32 / 16%);
+  --color-inverse-surface: #252429;
+  --color-on-inverse: #f7f7f8;
+  --color-inverse-muted: #b4b3ba;
+  --color-inverse-border: #403f46;
+  --color-inverse-alert: #f29a82;
+  --color-art-start: #3d3c43;
+  --color-art-end: #1c1b20;
+  --color-art-glow: rgb(255 255 255 / 7%);
+  --color-on-art: #ffffff;
+  --color-on-art-muted: rgb(255 255 255 / 74%);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-card: 16px;
+
+  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --font-size-xl: 28px;
+
+  --shadow-card: 0 1px 2px rgb(28 27 32 / 6%), 0 4px 16px rgb(28 27 32 / 6%);
+}
+
+/* Tema escuro (§10.11): o carvão e o amarelo da referência do Wise. As cores dos gráficos foram validadas para
+   daltonismo sobre #37363c (validate_palette.js --mode dark). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-primary: #fdf27a;
+  --color-primary-strong: #fdf27a;
+  --color-primary-soft: #403d2c;
+  --color-accent: #fdf27a;
+  --color-accent-hover: #fff7a6;
+  --color-on-accent: #1c1b20;
+  --color-on-danger: #1c1b20;
+  --color-positive: #74c69d;
+  --color-negative: #f08a70;
+  --color-bg: #252429;
+  --color-surface: #37363c;
+  --color-text: #f7f7f8;
+  /* Mais claro que o #807f87 da imagem, para ter 4,5:1 sobre o cartão (decisão 115). */
+  --color-muted: #a3a2aa;
+  --color-border: #4a4950;
+  --color-focus: #fdf27a;
+  --color-error: #f08a70;
+  --color-error-soft: #45302b;
+  --color-warning-bg: #45391a;
+  --color-warning-text: #f2d48a;
+  --color-chart-income: #9790ee;
+  --color-chart-expense: #e57a5f;
+  --color-inverse-surface: #dcdcdc;
+  --color-on-inverse: #1c1b20;
+  --color-inverse-muted: #5d5c63;
+  --color-inverse-border: #c4c4c8;
+  --color-inverse-alert: #a8361f;
+  --color-art-start: #55545c;
+  --color-art-end: #2e2d33;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 35%), 0 4px 16px rgb(0 0 0 / 25%);
+}
