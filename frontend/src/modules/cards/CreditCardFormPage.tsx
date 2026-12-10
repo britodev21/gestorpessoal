@@ -31,7 +31,7 @@ export function CreditCardFormPage() {
         <Link to={id ? `/cartoes/${id}` : '/contas'}>{id ? 'Voltar para o cartão' : 'Voltar para contas'}</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <CardForm key={state.data?.id ?? 'novo'} initial={state.data} cardApi={cardApi} />
       )}
@@ -107,7 +107,7 @@ function CardForm({ initial, cardApi }: { initial: CreditCard | null; cardApi: C
             <p className={ui.muted}>Cartão arquivado. Reative para editar.</p>
           </div>
         )}
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
 
         <FormField label="Nome" value={name} onChange={(e) => setName(e.target.value)} maxLength={100}
           error={fieldErrors.name} disabled={archived} autoComplete="off" />

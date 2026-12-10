@@ -32,7 +32,7 @@ export function AccountFormPage() {
       </header>
       {id && <Link to={`/movimentacoes?conta=${id}`}>Ver movimentações</Link>}
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <AccountForm key={state.data?.id ?? 'nova'} initial={state.data} accountApi={accountApi} />
       )}
@@ -134,7 +134,7 @@ function AccountForm({ initial, accountApi }: AccountFormProps) {
             <p className={ui.muted}>Conta arquivada. Reative para editar.</p>
           </div>
         )}
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
 
         <FormField label="Nome" value={name} onChange={(e) => setName(e.target.value)} maxLength={100}
           error={fieldErrors.name} disabled={archived} autoComplete="off" />

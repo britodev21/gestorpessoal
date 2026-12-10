@@ -1,6 +1,7 @@
 package tech.brunobrito.gestorpessoal.tenant.application;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
@@ -102,6 +103,19 @@ public class TenantService implements TenantAccessVerifier {
     public List<UUID> activeMemberIds(UUID tenantId) {
         return memberRepository.findByTenantIdAndStatusOrderByCreatedAtAscIdAsc(tenantId, MemberStatus.ACTIVE).stream()
                 .map(TenantMember::getUserId).toList();
+    }
+
+    /** Se a pessoa é a dona ativa do espaço (só ela assina e cancela o plano, RN-143). */
+    @Transactional(readOnly = true)
+    public boolean isOwner(UUID userId, UUID tenantId) {
+        return findActiveRole(userId, tenantId).filter(role -> role == TenantRole.OWNER).isPresent();
+    }
+
+    /** Quando o espaço foi criado (o teste do Pro conta daí, RN-140). */
+    @Transactional(readOnly = true)
+    public Instant createdAt(UUID tenantId) {
+        return tenantRepository.findById(tenantId).map(Tenant::getCreatedAt)
+                .orElseThrow(() -> new IllegalStateException("Tenant inexistente: " + tenantId));
     }
 
     /** O nome do espaço. */

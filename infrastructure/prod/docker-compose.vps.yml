@@ -69,6 +69,11 @@ services:
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "true"
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE: ${MAIL_SSL:-true}
       APP_MAIL_FROM: ${MAIL_FROM:-${MAIL_USERNAME:-nao-responda@gestorpessoal.app}}
+      # Planos e Mercado Pago (§10.16): sem MP_ACCESS_TOKEN, "Assinar o Pro" responde 503.
+      PRO_PRICE: ${PRO_PRICE:-19.90}
+      TRIAL_DAYS: ${TRIAL_DAYS:-14}
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
+      MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
     healthcheck:
       # /actuator/health não passa pelo nginx: só a rede do Compose enxerga.
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health"]

@@ -70,7 +70,7 @@ export function ResetPasswordPage() {
   return (
     <AuthLayout title="Redefinir senha" subtitle="Escolha uma nova senha para a sua conta." footer={footer}>
       <form className={styles.form} noValidate onSubmit={handleSubmit}>
-        {error && <FormAlert title={error.title} detail={error.detail} />}
+        {error && <FormAlert {...error} />}
         {error && <Link to="/esqueci-senha">Pedir um novo link</Link>}
         <FormField label="Nova senha" type="password" autoComplete="new-password" value={password}
           onChange={(e) => setPassword(e.target.value)} error={fieldErrors.newPassword} />

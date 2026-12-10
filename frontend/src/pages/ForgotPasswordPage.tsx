@@ -50,7 +50,7 @@ export function ForgotPasswordPage() {
           detail="Se o e-mail estiver cadastrado, você vai receber um link em instantes." />
       ) : (
         <form className={styles.form} noValidate onSubmit={handleSubmit}>
-          {error && <FormAlert title={error.title} detail={error.detail} />}
+          {error && <FormAlert {...error} />}
           <FormField label="E-mail" type="email" autoComplete="email" value={email}
             onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} />
           <button className={styles.primary} type="submit" disabled={!online || submitting}>

@@ -53,7 +53,7 @@ export function LoginPage() {
       footer={<>Ainda não tem conta? <Link to={`/cadastro${returnQuery(target)}`}>Criar conta</Link></>}
     >
       <form className={styles.form} noValidate onSubmit={handleSubmit}>
-        {error && <FormAlert title={error.title} detail={error.detail} />}
+        {error && <FormAlert {...error} />}
         <FormField label="E-mail" type="email" autoComplete="email" value={email}
           onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} />
         <FormField label="Senha" type="password" autoComplete="current-password" value={password}

@@ -668,3 +668,16 @@ export interface SpendingLimit {
   spent: string
   percent: number
 }
+
+export type SubscriptionStatus = 'TRIALING' | 'COURTESY' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | 'FREE'
+
+/** O plano do espaço ativo (docs/architecture.md §10.16). */
+export interface SubscriptionView {
+  plan: 'FREE' | 'PRO'
+  status: SubscriptionStatus
+  trialEndsAt: string | null
+  currentPeriodEnd: string | null
+  price: string
+  paymentAvailable: boolean
+  owner: boolean
+}

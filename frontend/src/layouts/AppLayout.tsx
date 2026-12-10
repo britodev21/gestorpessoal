@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Bell, CalendarClock, House, LogOut, type LucideIcon, Menu, Plus, Tags, Users, Wallet,
+  ArrowLeftRight, Bell, CalendarClock, Gem, House, LogOut, type LucideIcon, Menu, Plus, Tags, Users, Wallet,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
@@ -33,6 +33,7 @@ const ITEMS: Item[] = [
   { to: '/categorias', label: 'Categorias', short: 'Categorias', icon: Tags, desktopOnly: true },
   { to: '/compartilhar', label: 'Compartilhar', short: 'Compartilhar', icon: Users, desktopOnly: true },
   { to: '/notificacoes', label: 'Notificações', short: 'Avisos', icon: Bell, desktopOnly: true, unread: true },
+  { to: '/plano', label: 'Plano', short: 'Plano', icon: Gem, desktopOnly: true },
 ]
 
 /** "Notificações, 2 não lidas": o nome do sino e do item do menu para quem usa leitor de tela. */
@@ -230,6 +231,10 @@ function MoreMenu({ onLogout, logoutDisabled }: { onLogout: () => void; logoutDi
           <Link to="/compartilhar" className={styles.moreLink}>
             <Users size={20} aria-hidden="true" />
             Compartilhar
+          </Link>
+          <Link to="/plano" className={styles.moreLink}>
+            <Gem size={20} aria-hidden="true" />
+            Plano
           </Link>
           <ThemeSwitch />
           <InstallApp className={styles.logout} />

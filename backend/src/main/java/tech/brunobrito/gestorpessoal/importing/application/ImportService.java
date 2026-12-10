@@ -35,6 +35,8 @@ import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import tech.brunobrito.gestorpessoal.subscription.application.PlanService;
+import tech.brunobrito.gestorpessoal.subscription.application.ProFeature;
 
 /**
  * A importação de extrato (docs/architecture.md §10.9, RN-50 a RN-59): enviar o arquivo, escolher as colunas,
@@ -60,9 +62,12 @@ public class ImportService {
     private final JsonMapper json;
     private final Clock clock;
 
+    private final PlanService plans;
+
     public ImportService(ImportBatchRepository batches, ImportRowRepository rows, AccountService accounts,
                          TenantService tenants, RowInterpreter interpreter, ImportReview review, JsonMapper json,
-                         Clock clock) {
+                         Clock clock, PlanService plans) {
+        this.plans = plans;
         this.batches = batches;
         this.rows = rows;
         this.accounts = accounts;
@@ -99,6 +104,7 @@ public class ImportService {
      */
     @Transactional
     public ImportBatchResponse upload(UUID userId, String fileName, byte[] bytes, String accountIdText) {
+        plans.requirePro(ProFeature.IMPORT);
         UUID tenantId = TenantContextHolder.require();
         Map<String, String> errors = new LinkedHashMap<>();
         AccountSummary account = statementAccount(accountIdText, errors);

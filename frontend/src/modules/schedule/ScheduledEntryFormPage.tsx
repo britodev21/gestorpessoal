@@ -53,7 +53,7 @@ export function ScheduledEntryFormPage() {
         <Link to={listPathFor(direction)}>Voltar para a lista</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && entry?.sourceType === 'INVOICE' && <InvoiceEntryNotice entry={entry} />}
       {state.status === 'ready' && entry?.sourceType !== 'INVOICE' && (
         <EntryForm key={entry?.id ?? 'novo'} initial={entry} accounts={state.data[0]} categories={state.data[1]}
@@ -175,7 +175,7 @@ function EntryForm({ initial, accounts, categories, initialDirection, scheduleAp
           </div>
         )}
         {initial && <EntryOrigin entry={initial} />}
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
 
         <fieldset className={styles.tabs} disabled={initial !== null}>
           <legend>Direção</legend>

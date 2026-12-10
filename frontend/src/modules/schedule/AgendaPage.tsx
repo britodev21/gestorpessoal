@@ -34,7 +34,7 @@ export function AgendaPage() {
       </header>
       <ScheduleNav />
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando agenda…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <AgendaView key={state.data[0].month} agenda={state.data[0]} categories={state.data[1]}
           onMonth={(next) => setSearchParams({ mes: next })} />

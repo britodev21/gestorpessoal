@@ -43,7 +43,7 @@ export function RecurrencesPage() {
       <ScheduleNav />
 
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando recorrências…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
 
       {state.status === 'ready' && rules.length === 0 && (
         <section className={`${ui.card} ${ui.empty}`}>

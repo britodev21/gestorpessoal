@@ -48,8 +48,8 @@ export function SharePage() {
         </div>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando pessoas…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
-      {error && <FormAlert title={error.title} detail={error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
+      {error && <FormAlert {...error} />}
       {notice && <p className={ui.notice} role="status">{notice}</p>}
       {state.status === 'ready' && (
         <ShareView members={state.data} sharingApi={sharingApi} run={run} />
@@ -244,7 +244,7 @@ function LeaveSpace({ sharingApi }: { sharingApi: SharingApi }) {
 
   return (
     <div className={ui.dangerZone}>
-      {error && <FormAlert title={error.title} detail={error.detail} />}
+      {error && <FormAlert {...error} />}
       <ConfirmAction label="Sair do espaço" confirmLabel="Confirmar saída" disabled={!online}
         message="Você perde o acesso a este espaço. Para voltar, precisa de um convite novo." onConfirm={leave} />
     </div>

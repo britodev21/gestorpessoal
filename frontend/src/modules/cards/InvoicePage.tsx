@@ -37,7 +37,7 @@ export function InvoicePage() {
         <Link to={`/cartoes/${id}`}>Voltar para o cartão</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando fatura…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <InvoiceView card={state.data[0]} invoice={state.data[1]} categories={state.data[2]} />
       )}

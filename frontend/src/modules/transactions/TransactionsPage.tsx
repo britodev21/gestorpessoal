@@ -147,7 +147,7 @@ export function TransactionsPage() {
       </section>
 
       {!ready && !error && <p className={ui.muted} role="status">Carregando movimentações…</p>}
-      {error && <FormAlert title={error.title} detail={error.detail} />}
+      {error && <FormAlert {...error} />}
 
       {ready && items.length === 0 && (
         <section className={`${ui.card} ${ui.empty}`}>
@@ -165,7 +165,7 @@ export function TransactionsPage() {
         </section>
       )}
 
-      {moreError && <FormAlert title={moreError.title} detail={moreError.detail} />}
+      {moreError && <FormAlert {...moreError} />}
       {ready && lastPage && lastPage.page + 1 < lastPage.totalPages && (
         <button type="button" className={`${ui.secondary} ${styles.more}`} disabled={busy} onClick={() => loadMore(lastPage)}>
           Carregar mais

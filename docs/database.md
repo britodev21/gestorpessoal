@@ -731,12 +731,22 @@ RLS forçado. `installment_plans` ganha `loan_contract_id` (FK composta, UQ) e a
 
 As três com RLS forçado.
 
-#### `plans`, `subscriptions`
+#### `subscriptions` (fase 13, V18, §10.16)
 
-| Tabela | Colunas |
-|---|---|
-| `plans` (sem tenant) | `id`, `code` VARCHAR(30) UQ (`FREE`, `PREMIUM`, `FAMILY`), `name`, `price` NUMERIC(15,2), `billing_period` (`MONTHLY`, `YEARLY`), `limits` JSONB, `is_active`, `created_at` |
-| `subscriptions` | `id`, `tenant_id`, `plan_id` FK, `status` (`TRIALING`, `ACTIVE`, `PAST_DUE`, `CANCELED`), `started_at`, `current_period_end`, `canceled_at`, `created_at`, `updated_at`; UQ parcial `(tenant_id) WHERE status <> 'CANCELED'` |
+| Coluna | Tipo | Nulo | Regras |
+|---|---|---|---|
+| id | UUID | não | PK |
+| tenant_id | UUID | não | UQ: uma assinatura por espaço |
+| plan | VARCHAR(20) | não | `FREE`, `PRO` |
+| status | VARCHAR(20) | não | `PENDING` (pagamento iniciado), `ACTIVE`, `PAST_DUE`, `CANCELED` |
+| provider | VARCHAR(30) | sim | `COURTESY` (Pro sem custo, RN-141) ou `MERCADO_PAGO` |
+| provider_subscription_id | VARCHAR(100) | sim | UQ; o id da assinatura no Mercado Pago; obrigatório só com `MERCADO_PAGO` |
+| trial_ends_at | TIMESTAMPTZ | sim | o fim do teste em curso quando a pessoa começou a assinar |
+| current_period_end | DATE | sim | o próximo pagamento (fim do período pago) |
+| canceled_at | TIMESTAMPTZ | sim | |
+| created_at, updated_at | TIMESTAMPTZ | não | |
+
+RLS forçado. Sem linha, o espaço está no Pro em teste até `TRIAL_DAYS` dias depois de criado (RN-140). A V18 dá a cada espaço que já existia uma linha `PRO`/`ACTIVE`/`COURTESY` antes de ligar o RLS. Não há tabela `plans`: os dois planos e o preço do Pro ficam no código e na configuração (`PRO_PRICE`, RN-147).
 
 ## 4. Row Level Security
 

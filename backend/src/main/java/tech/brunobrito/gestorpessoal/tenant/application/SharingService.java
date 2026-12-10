@@ -34,6 +34,8 @@ import tech.brunobrito.gestorpessoal.tenant.infrastructure.TenantMemberRepositor
 import tech.brunobrito.gestorpessoal.tenant.infrastructure.TenantRepository;
 import tech.brunobrito.gestorpessoal.user.application.UserService;
 import tech.brunobrito.gestorpessoal.user.application.UserView;
+import tech.brunobrito.gestorpessoal.subscription.application.PlanService;
+import tech.brunobrito.gestorpessoal.subscription.application.ProFeature;
 
 /**
  * Compartilhamento do espaço: convites por e-mail, papéis, remover e sair (docs/architecture.md §10.14,
@@ -61,10 +63,13 @@ public class SharingService {
     private final String frontendBaseUrl;
     private final SecureRandom random = new SecureRandom();
 
+    private final PlanService plans;
+
     public SharingService(TenantRepository tenants, TenantMemberRepository members, TenantInvitationRepository invitations,
                           UserService users, InvitationNotifier notifier, AuditLog auditLog,
                           TenantDatabaseContext databaseContext, Clock clock,
-                          @Value("${app.auth.frontend-base-url}") String frontendBaseUrl) {
+                          @Value("${app.auth.frontend-base-url}") String frontendBaseUrl, PlanService plans) {
+        this.plans = plans;
         this.tenants = tenants;
         this.members = members;
         this.invitations = invitations;
@@ -97,6 +102,7 @@ public class SharingService {
     /** Convida por e-mail; um convite pendente para o mesmo e-mail é renovado com o papel novo (RN-120). */
     @Transactional
     public SharingViews.Invitation invite(UUID userId, String rawEmail, TenantRole role) {
+        plans.requirePro(ProFeature.SHARING);
         UUID tenantId = TenantContextHolder.require();
         requireManager(tenantId, userId);
         if (role == null || !INVITABLE.contains(role)) {

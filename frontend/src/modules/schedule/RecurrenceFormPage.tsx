@@ -46,7 +46,7 @@ export function RecurrenceFormPage() {
         <Link to={LIST_PATH}>Voltar para a lista</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <RecurrenceForm key={rule?.id ?? 'nova'} initial={rule} accounts={state.data[0]} categories={state.data[1]}
           initialDirection={directionFromQuery(searchParams.get('direcao'))} recurrenceApi={recurrenceApi} />
@@ -158,7 +158,7 @@ function RecurrenceForm({ initial, accounts, categories, initialDirection, recur
   return (
     <section className={ui.card}>
       <form className={ui.form} onSubmit={handleSubmit} noValidate>
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
 
         <fieldset className={styles.tabs} disabled={editing}>
           <legend>Direção</legend>

@@ -38,7 +38,7 @@ export function InstallmentPlanFormPage() {
         <Link to="/previstos/parcelamentos">Voltar para a lista</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <PlanForm accounts={state.data[0]} categories={state.data[1]} installmentApi={installmentApi} />
       )}
@@ -122,7 +122,7 @@ function PlanForm({ accounts, categories, installmentApi }: PlanFormProps) {
   return (
     <section className={ui.card}>
       <form className={ui.form} onSubmit={handleSubmit} noValidate>
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
 
         <FormField label="Descrição" value={description} onChange={(e) => setDescription(e.target.value)}
           maxLength={240} error={fieldErrors.description} autoComplete="off" placeholder="Ex.: Geladeira" />

@@ -33,7 +33,7 @@ export function CategoryFormPage() {
         <Link to="/categorias">Voltar para categorias</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <CategoryForm key={state.data?.id ?? 'nova'} initial={state.data} newType={newType} categoryApi={categoryApi} />
       )}
@@ -144,7 +144,7 @@ function CategoryForm({ initial, newType, categoryApi }: CategoryFormProps) {
             <p className={ui.muted}>Categoria arquivada. Reative para editar.</p>
           </div>
         )}
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
 
         <FormField label="Nome" value={name} onChange={(e) => setName(e.target.value)} maxLength={60}
           error={fieldErrors.name} disabled={archived} autoComplete="off" />

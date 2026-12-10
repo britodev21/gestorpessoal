@@ -58,7 +58,7 @@ export function TransactionFormPage() {
         <Link to="/movimentacoes">Voltar para movimentações</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && opening && (
         <OpeningBalanceForm key={transaction?.id ?? 'novo-saldo'} initial={transaction} accounts={state.data[0]}
           accountId={transaction?.accountId ?? searchParams.get('conta')} transactionApi={transactionApi} />
@@ -319,7 +319,7 @@ function TransactionForm({
             </p>
           </div>
         )}
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
 
         {settlement && initial && <SettledEntries transaction={initial} />}
         {wasPurchase && initial && <PurchaseInvoices transaction={initial} />}
@@ -619,7 +619,7 @@ function OpeningBalanceForm({ initial, accounts, accountId, transactionApi }: Op
             <p className={ui.muted}>A conta {account.name} está arquivada. Reative-a para alterar o saldo inicial.</p>
           </div>
         )}
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
 
         {/* O erro da conta vem do servidor (arquivada ou excluída em outra aba). */}
         <FormField label="Conta" value={account?.name ?? ''} error={fieldErrors.accountId} readOnly disabled />

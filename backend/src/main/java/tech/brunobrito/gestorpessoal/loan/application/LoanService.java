@@ -26,6 +26,8 @@ import tech.brunobrito.gestorpessoal.shared.audit.AuditLog;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 import tech.brunobrito.gestorpessoal.transaction.application.TransactionService;
+import tech.brunobrito.gestorpessoal.subscription.application.PlanService;
+import tech.brunobrito.gestorpessoal.subscription.application.ProFeature;
 
 /**
  * Empréstimos e financiamentos (docs/architecture.md §10.13, RN-100 a RN-106): o contrato, o cronograma no plano LOAN,
@@ -49,9 +51,12 @@ public class LoanService {
     private final AuditLog auditLog;
     private final Clock clock;
 
+    private final PlanService plans;
+
     public LoanService(LoanContractRepository contracts, InstallmentService installments,
                        TransactionService transactions, CategoryService categories, AccountService accounts,
-                       TenantService tenantService, AuditLog auditLog, Clock clock) {
+                       TenantService tenantService, AuditLog auditLog, Clock clock, PlanService plans) {
+        this.plans = plans;
         this.contracts = contracts;
         this.installments = installments;
         this.transactions = transactions;
@@ -81,6 +86,7 @@ public class LoanService {
      */
     @Transactional
     public LoanResponse create(UUID userId, LoanCommand command) {
+        plans.requirePro(ProFeature.LOANS);
         UUID tenantId = TenantContextHolder.require();
         Valid valid = validate(command);
         LoanContract contract = contracts.saveAndFlush(LoanContract.create(tenantId, userId, valid.name(),
