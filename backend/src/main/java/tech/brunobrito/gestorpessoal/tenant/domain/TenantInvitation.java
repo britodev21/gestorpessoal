@@ -9,8 +9,10 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.type.SqlTypes;
 
 /** Convite por e-mail para um espaço (docs/architecture.md §10.14, RN-120 a RN-122). Só o hash do token é guardado. */
 @Entity
@@ -37,6 +39,7 @@ public class TenantInvitation {
     @Column(nullable = false, length = 30)
     private TenantRole role;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "token_hash", nullable = false, length = 64)
     private String tokenHash;
 
