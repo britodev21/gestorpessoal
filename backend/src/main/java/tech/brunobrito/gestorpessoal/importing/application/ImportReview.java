@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -163,7 +164,13 @@ class ImportReview {
                 .collect(Collectors.toMap(ScheduleService.OpenEntry::id, Function.identity()));
         Map<UUID, BigDecimal> left = new HashMap<>();
         Map<String, String> errors = new LinkedHashMap<>();
+        // Outro extrato que se sobrepõe a este pode ter sido confirmado depois desta revisão (RN-54).
+        Set<String> known = movements.knownFingerprints(chosen.stream().map(ImportRow::getFingerprint).toList());
         for (ImportRow row : chosen) {
+            if (known.contains(row.getFingerprint())) {
+                errors.put("rows[" + row.getRowNumber() + "]", "Outra importação já trouxe esta linha. Marque \"Ignorar\".");
+                continue;
+            }
             String problem = switch (row.getRowType()) {
                 case INCOME, EXPENSE -> row.getCategoryId() == null ? "Escolha a categoria."
                         : active.containsKey(row.getCategoryId())

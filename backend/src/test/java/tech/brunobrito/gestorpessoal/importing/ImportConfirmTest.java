@@ -154,6 +154,26 @@ class ImportConfirmTest extends ImportScenario {
     }
 
     @Test
+    void aRowAnotherImportBroughtInMeanwhileRefusesTheConfirmation() {
+        Session s = newSession("Flor Confirma");
+        String first = ready(s, "08/12/2026;Café;-5,00");
+        String second = ready(s, "08/12/2026;Café;-5,00", "09/12/2026;Padaria;-7,00");
+        assertThat(confirm(s, first)).hasStatus(HttpStatus.OK);
+        int before = transactionCount(s);
+
+        MvcTestResult refused = confirm(s, second);
+
+        assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(refused).bodyJson().extractingPath("$.errors['rows[2]']")
+                .isEqualTo("Outra importação já trouxe esta linha. Marque \"Ignorar\".");
+        assertThat(transactionCount(s)).isEqualTo(before);
+
+        edit(s, second, 0, Map.of("ignored", true));
+        assertThat(confirm(s, second)).hasStatus(HttpStatus.OK);
+        assertThat(transactionCount(s)).isEqualTo(before + 1);
+    }
+
+    @Test
     void theSameLinesInAnotherFileComeAsAlreadyImported() {
         Session s = newSession("Eva Confirma");
         confirm(s, ready(s, "08/12/2026;Café;-5,00", "08/12/2026;Café;-5,00"));
