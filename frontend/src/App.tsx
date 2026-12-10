@@ -30,6 +30,7 @@ import { LoanPage } from './modules/loans/LoanPage'
 import { LoansPage } from './modules/loans/LoansPage'
 import { RefundPage } from './modules/transactions/RefundPage'
 import { TransactionFormPage } from './modules/transactions/TransactionFormPage'
+import { SummaryPage } from './modules/summary/SummaryPage'
 import { TransactionsPage } from './modules/transactions/TransactionsPage'
 import { ImportColumnsPage } from './modules/imports/ImportColumnsPage'
 import { ImportReviewPage } from './modules/imports/ImportReviewPage'
@@ -74,6 +75,7 @@ export function AppRoutes() {
           <Route path="previstos/agenda" element={<AgendaPage />} />
           <Route path="previstos/:id" element={<ScheduledEntryFormPage />} />
           <Route path="contas" element={<AccountsPage />} />
+          <Route path="resumo" element={<SummaryPage />} />
           <Route path="contas/nova" element={<AccountFormPage />} />
           <Route path="contas/:id" element={<AccountFormPage />} />
           <Route path="cartoes/novo" element={<CreditCardFormPage />} />

@@ -147,6 +147,18 @@ public class TransactionService {
     }
 
     /**
+     * Receitas e despesas não canceladas de cada dia do período, os mesmos números de {@link #totalsBetween}; só os
+     * dias com movimentação (o Resumo, docs/architecture.md §10.21).
+     */
+    @Transactional(readOnly = true)
+    public Map<LocalDate, PeriodTotals> totalsByDay(LocalDate from, LocalDate to) {
+        Map<LocalDate, PeriodTotals> days = new HashMap<>();
+        totalsQuery.sumByDay(specification(new TransactionFilter(from, to, null, null, null, false), false, Set.of()))
+                .forEach((day, sums) -> days.put(day, new PeriodTotals(sums.income(), sums.expense())));
+        return days;
+    }
+
+    /**
      * Despesas não canceladas do período por categoria (RN-17): a despesa com categoria soma o valor nela; a quitação
      * soma, em cada alocação, o valor em dinheiro (valor + juros − desconto) na categoria do lançamento quitado. O
      * pagamento de fatura é transferência e não entra; as compras no cartão entram pela categoria delas.

@@ -7,16 +7,20 @@ import org.springframework.web.bind.annotation.RestController;
 import tech.brunobrito.gestorpessoal.dashboard.application.AgendaResponse;
 import tech.brunobrito.gestorpessoal.dashboard.application.DashboardResponse;
 import tech.brunobrito.gestorpessoal.dashboard.application.DashboardService;
+import tech.brunobrito.gestorpessoal.dashboard.application.SummaryResponse;
+import tech.brunobrito.gestorpessoal.dashboard.application.SummaryService;
 
-/** Visão geral e agenda do tenant ativo (docs/architecture.md §10.7). Exige o header X-Tenant-Id. */
+/** Visão geral, agenda e Resumo do tenant ativo (docs/architecture.md §10.7 e §10.21). Exige o header X-Tenant-Id. */
 @RestController
 @RequestMapping("/api/v1")
 public class DashboardController {
 
     private final DashboardService service;
+    private final SummaryService summaries;
 
-    public DashboardController(DashboardService service) {
+    public DashboardController(DashboardService service, SummaryService summaries) {
         this.service = service;
+        this.summaries = summaries;
     }
 
     @GetMapping("/dashboard")
@@ -28,5 +32,15 @@ public class DashboardController {
     @GetMapping("/agenda")
     AgendaResponse agenda(@RequestParam(required = false) String month) {
         return service.agenda(month);
+    }
+
+    /**
+     * O Resumo do período ({@code DAY}, {@code WEEK} ou {@code MONTH}; sem nada, o mês) que contém {@code date}
+     * ("aaaa-mm-dd"; sem nada, hoje).
+     */
+    @GetMapping("/summary")
+    SummaryResponse summary(@RequestParam(required = false) String period,
+                            @RequestParam(required = false) String date) {
+        return summaries.summary(period, date);
     }
 }

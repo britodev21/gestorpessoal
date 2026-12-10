@@ -16,10 +16,20 @@ const ARROWS = { up: '↑', down: '↓', same: '=' } as const
  */
 export function trend(current: string, previous: string | undefined, previousMonth: string | undefined): Trend | null {
   if (previous === undefined || previousMonth === undefined) return null
+  return change(current, previous, shortMonth(previousMonth))
+}
+
+/**
+ * A variação de {@code current} contra {@code previous}, com o rótulo "↑ 8% vs {@code against}"; sem
+ * {@code against}, só "↑ 8%" (quem chama diz a base à parte). Com o anterior zerado não há com o que comparar:
+ * devolve `null`.
+ */
+export function change(current: string, previous: string, against?: string): Trend | null {
   const before = Number(toCents(previous))
   if (before === 0) return null
-  const change = Number(toCents(current)) - before
-  const percent = Math.round((Math.abs(change) * 100) / Math.abs(before))
-  const direction = percent === 0 ? 'same' : change > 0 ? 'up' : 'down'
-  return { direction, percent, label: `${ARROWS[direction]} ${percent}% vs ${shortMonth(previousMonth)}` }
+  const difference = Number(toCents(current)) - before
+  const percent = Math.round((Math.abs(difference) * 100) / Math.abs(before))
+  const direction = percent === 0 ? 'same' : difference > 0 ? 'up' : 'down'
+  const label = `${ARROWS[direction]} ${percent}%`
+  return { direction, percent, label: against ? `${label} vs ${against}` : label }
 }

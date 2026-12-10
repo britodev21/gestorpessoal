@@ -525,6 +525,26 @@ export interface Dashboard {
   upcoming: ScheduledEntry[]
 }
 
+/** O período do Resumo (§10.21); a semana vai de segunda a domingo. */
+export type SummaryPeriod = 'DAY' | 'WEEK' | 'MONTH'
+
+/** O Resumo de um período (§10.21): os mesmos números da visão geral, dia a dia e por categoria. */
+export interface Summary {
+  period: SummaryPeriod
+  from: string
+  to: string
+  today: string
+  income: string
+  expense: string
+  result: string
+  /** O período anterior inteiro, com o que a variação compara (decisão 155). */
+  previous: { from: string; to: string; income: string; expense: string }
+  /** Todos os dias de {@code from} a {@code to}, com zero nos dias sem movimentação. */
+  days: { date: string; income: string; expense: string }[]
+  /** Despesas por categoria, da maior para a menor. */
+  categories: { categoryId: string; amount: string }[]
+}
+
 /** A agenda de um mês (RN-41) com o saldo previsto no fim de cada dia, de hoje em diante (RN-42). */
 export interface Agenda {
   month: string
