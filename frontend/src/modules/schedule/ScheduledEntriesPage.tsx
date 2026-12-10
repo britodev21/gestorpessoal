@@ -8,29 +8,37 @@ import ui from '../../components/ui.module.css'
 import { useAuth } from '../../contexts/useAuth'
 import { useTenantData } from '../../hooks/useTenantData'
 import { createCategoryApi } from '../../services/categoryApi'
-import { formatDate } from '../../services/dates'
+import { addDays, formatDate, todayIn } from '../../services/dates'
 import { formatMoney } from '../../services/money'
 import { createScheduleApi } from '../../services/scheduleApi'
 import type { Category, EntryFilters, EntryPage, ScheduledEntry } from '../../services/types'
 import { CategoryIcon } from '../categories/CategoryIcon'
 import {
-  DIRECTION_LABELS, SETTLE_VERB, SITUATIONS, directionFromQuery, isOpen, situationFromQuery, statusLabel,
+  DIRECTION_LABELS, PERIODS, SETTLE_VERB, SITUATIONS, directionFromQuery, isOpen, periodFromQuery, situationFromQuery,
+  statusLabel,
 } from './scheduleLabels'
 import { ScheduleNav } from './ScheduleNav'
 import styles from './Schedule.module.css'
 
 const PAGE_SIZE = 50
 
-/** A pagar e receber: abas por direção, situação na URL, totais e quitação dos selecionados (architecture.md §10.4). */
+/**
+ * A pagar e receber: abas por direção, situação e período na URL, totais e quitação dos selecionados (architecture.md
+ * §10.4 e §10.20).
+ */
 export function ScheduledEntriesPage() {
-  const { api } = useAuth()
+  const { api, activeTenant } = useAuth()
   const scheduleApi = useMemo(() => createScheduleApi(api), [api])
   const categoryApi = useMemo(() => createCategoryApi(api), [api])
 
   const [searchParams, setSearchParams] = useSearchParams()
   const direction = directionFromQuery(searchParams.get('direcao'))
   const situation = situationFromQuery(searchParams.get('situacao'))
-  const filters = useMemo<EntryFilters>(() => ({ direction, situation, size: PAGE_SIZE }), [direction, situation])
+  const period = periodFromQuery(searchParams.get('periodo'))
+  // O período só vale para "Em aberto" e só limita o futuro: sem início, os atrasados aparecem sempre (§10.20).
+  const today = todayIn(activeTenant?.timezone)
+  const to = situation === 'OPEN' && period !== null ? addDays(today, period) : undefined
+  const filters = useMemo<EntryFilters>(() => ({ direction, situation, to, size: PAGE_SIZE }), [direction, situation, to])
 
   const loadCategories = useCallback(() => categoryApi.listCategories(), [categoryApi])
   const { state: categoriesState } = useTenantData(loadCategories)
@@ -122,10 +130,22 @@ export function ScheduledEntriesPage() {
       )}
 
       <div className={styles.toolbar}>
-        <SelectField label="Situação" value={SITUATIONS.find((option) => option.situation === situation)?.query ?? ''}
-          onChange={(event) => update({ situacao: event.target.value || null })}>
-          {SITUATIONS.map((option) => <option key={option.situation} value={option.query}>{option.label}</option>)}
-        </SelectField>
+        <div className={styles.filters}>
+          <SelectField label="Situação" value={SITUATIONS.find((option) => option.situation === situation)?.query ?? ''}
+            onChange={(event) => update({ situacao: event.target.value || null })}>
+            {SITUATIONS.map((option) => <option key={option.situation} value={option.query}>{option.label}</option>)}
+          </SelectField>
+          {situation === 'OPEN' && (
+            <div className={styles.periods} role="group" aria-label="Período">
+              {PERIODS.map((option) => (
+                <button key={option.label} type="button" className={styles.period} aria-pressed={period === option.period}
+                  onClick={() => update({ periodo: option.query || null })}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         {selectedInOrder.length > 0 && (
           <Link to={`/previstos/quitar?ids=${selectedInOrder.join(',')}`} className={ui.primary}>{verb.selected}</Link>
         )}
@@ -136,7 +156,14 @@ export function ScheduledEntriesPage() {
 
       {ready && items.length === 0 && (
         <section className={`${ui.card} ${ui.empty}`}>
-          <p className={ui.muted}>Nada por aqui.</p>
+          {to ? (
+            <>
+              <p className={ui.muted}>{`Nada vence nos próximos ${period} dias.`}</p>
+              <button type="button" className={ui.secondary} onClick={() => update({ periodo: 'tudo' })}>Ver tudo</button>
+            </>
+          ) : (
+            <p className={ui.muted}>Nada por aqui.</p>
+          )}
         </section>
       )}
 

@@ -1212,6 +1212,16 @@ O preço do Pro e os dias de teste vêm da configuração (`PRO_PRICE`, padrão 
 - **Safari 26:** o topo do celular tem a cor no próprio elemento (o desfoque continua no `::before`), e a raiz (`html`) tem o fundo do tema. É o que o Safari usa para pintar a barra nas abas.
 - **Limite:** o iPhone lê o modo da barra ao abrir o app. Quem troca do escuro para o claro com o app aberto fica com o relógio claro sobre o topo claro até reabrir o app.
 
+### 10.20 Período em "A pagar e receber" (pedido pelo usuário em 2026-12-10)
+
+- **Por quê:** a lista "Em aberto" mostrava tudo, sem limite de data, e a parcela deste mês aparecia junto com a do mês que vem.
+- **Controle:** a lista ganha o período "7 dias", "30 dias" (padrão) ou "Tudo", num controle segmentado ao lado da situação. Fica na URL (`periodo=7`, `periodo=tudo`; sem nada = 30 dias), como a aba e a situação.
+- **O que entra:** o período vai até hoje + N dias, no fuso do espaço, e não tem início. Os atrasados aparecem sempre.
+- **Totais:** os do topo somam só o que está na lista.
+- **Situações:** só "Em aberto" tem período. Em "Atrasados" e "Quitados" o controle some.
+- **Lista vazia:** mostra "Nada vence nos próximos N dias." e o botão "Ver tudo".
+- **Servidor:** nada muda; a lista já aceitava o fim do vencimento (`to`).
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1436,3 +1446,7 @@ Decisões da barra de status do iPhone (§10.19, 2026-12-10; propostas pelo impl
 
 151. A barra de status do iPhone fica `black-translucent` no tema escuro e `default` no claro, escolhida ao abrir o app. Translúcida no claro, ela deixaria o relógio branco sobre o fundo claro. O `black` daria uma faixa preta, que não é a cor do tema.
 152. A cor do topo do celular fica no próprio elemento, com 86% de opacidade (acima dos 75% de que o Safari precisa para usar a cor). No `::before`, o Safari leria a cor uma vez só e não acompanharia a troca de tema.
+
+Decisão do período em "A pagar e receber" (§10.20, 2026-12-10; aprovada pelo usuário):
+
+153. O padrão é 30 dias, e não 7: com 7, uma conta mensal que vence daqui a 10 dias sumiria da lista. O período só limita o futuro, para nenhuma conta vencida sumir da vista.

@@ -221,6 +221,8 @@ export interface EntryInput {
 export interface EntryFilters {
   direction: EntryDirection
   situation?: EntrySituation
+  /** Último vencimento da lista, inclusive (aaaa-mm-dd); sem ele, sem limite (§10.20). */
+  to?: string
   page?: number
   size?: number
 }

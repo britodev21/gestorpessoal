@@ -8,6 +8,7 @@ function queryOf(filters: EntryFilters): string {
   const params = new URLSearchParams()
   params.set('direction', filters.direction)
   params.set('situation', filters.situation ?? 'OPEN')
+  if (filters.to) params.set('to', filters.to)
   if (filters.page !== undefined) params.set('page', String(filters.page))
   if (filters.size !== undefined) params.set('size', String(filters.size))
   return params.toString()

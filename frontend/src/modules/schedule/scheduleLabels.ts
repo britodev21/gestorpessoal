@@ -46,6 +46,22 @@ export function isOpen(status: EntryStatus): boolean {
 }
 
 /** Situações do filtro, na ordem da tela, com o valor usado na URL (?situacao=). */
+/** Até quando a lista "Em aberto" vai (§10.20): 7 ou 30 dias à frente, ou tudo ({@code null}). */
+export type EntryPeriod = 7 | 30 | null
+
+/** As opções de período, na ordem da tela; 30 dias é o padrão (sem nada na URL). */
+export const PERIODS: { period: EntryPeriod; label: string; query: string }[] = [
+  { period: 7, label: '7 dias', query: '7' },
+  { period: 30, label: '30 dias', query: '' },
+  { period: null, label: 'Tudo', query: 'tudo' },
+]
+
+/** O período da URL; sem ele, ou com um valor desconhecido, 30 dias. */
+export function periodFromQuery(value: string | null): EntryPeriod {
+  const option = PERIODS.find((candidate) => candidate.query !== '' && candidate.query === value)
+  return option ? option.period : 30
+}
+
 export const SITUATIONS: { situation: EntrySituation; label: string; query: string }[] = [
   { situation: 'OPEN', label: 'Em aberto', query: '' },
   { situation: 'OVERDUE', label: 'Atrasados', query: 'atrasados' },
