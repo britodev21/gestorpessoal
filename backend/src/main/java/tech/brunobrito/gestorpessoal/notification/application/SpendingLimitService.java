@@ -18,6 +18,8 @@ import tech.brunobrito.gestorpessoal.notification.infrastructure.SpendingLimitRe
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 import tech.brunobrito.gestorpessoal.transaction.application.TransactionService;
+import tech.brunobrito.gestorpessoal.subscription.application.PlanService;
+import tech.brunobrito.gestorpessoal.subscription.application.ProFeature;
 
 /** Os limites de gasto do mês do espaço, com o gasto atual (RN-134). */
 @Service
@@ -30,8 +32,11 @@ public class SpendingLimitService {
     private final TransactionService transactions;
     private final TenantService tenants;
 
+    private final PlanService plans;
+
     public SpendingLimitService(SpendingLimitRepository limits, CategoryService categories,
-                                TransactionService transactions, TenantService tenants) {
+                                TransactionService transactions, TenantService tenants, PlanService plans) {
+        this.plans = plans;
         this.limits = limits;
         this.categories = categories;
         this.transactions = transactions;
@@ -50,6 +55,7 @@ public class SpendingLimitService {
 
     @Transactional
     public NotificationViews.Limit create(UUID categoryId, BigDecimal amount) {
+        plans.requirePro(ProFeature.NOTIFICATIONS);
         requirePositive(amount);
         if (categoryId == null) {
             if (limits.existsByCategoryIdIsNull()) throw NotificationException.totalExists();

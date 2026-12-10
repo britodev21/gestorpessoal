@@ -44,3 +44,15 @@ app:
   recurrences:
     horizon-days: 60
     cron: "0 0 3 * * *"
+  # Avisos (RN-130 a RN-137): horário do job diário (zona America/Campo_Grande)
+  notifications:
+    cron: "0 0 8 * * *"
+  # Planos (RN-140, RN-147): preço do Pro por mês e dias de teste para espaço novo
+  plans:
+    pro-price: ${PRO_PRICE:19.90}
+    trial-days: ${TRIAL_DAYS:14}
+  # Mercado Pago (RN-143 a RN-146): sem o token, "Assinar" responde 503
+  mercadopago:
+    base-url: https://api.mercadopago.com
+    access-token: ${MP_ACCESS_TOKEN:}
+    webhook-secret: ${MP_WEBHOOK_SECRET:}

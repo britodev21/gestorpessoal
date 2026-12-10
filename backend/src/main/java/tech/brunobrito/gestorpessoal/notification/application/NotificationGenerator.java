@@ -29,6 +29,7 @@ import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 import tech.brunobrito.gestorpessoal.user.application.UserService;
 import tech.brunobrito.gestorpessoal.user.application.UserView;
+import tech.brunobrito.gestorpessoal.subscription.application.PlanService;
 
 /**
  * Gera os avisos do dia de um espaço para cada pessoa ativa, conforme as preferências dela (RN-130 a RN-136), e manda
@@ -54,12 +55,14 @@ public class NotificationGenerator {
     private final NotificationMailer mailer;
     private final Clock clock;
     private final String frontendBaseUrl;
+    private final PlanService plans;
 
     public NotificationGenerator(TenantService tenants, UserService users, ScheduleService schedule,
                                  CreditCardService cards, SpendingLimitService spendingLimits,
                                  SpendingLimitRepository limits, NotificationRepository notifications,
                                  NotificationPreferenceRepository preferences, NotificationMailer mailer, Clock clock,
-                                 @Value("${app.auth.frontend-base-url}") String frontendBaseUrl) {
+                                 @Value("${app.auth.frontend-base-url}") String frontendBaseUrl, PlanService plans) {
+        this.plans = plans;
         this.tenants = tenants;
         this.users = users;
         this.schedule = schedule;
@@ -81,6 +84,9 @@ public class NotificationGenerator {
     @Transactional
     public int generateForCurrentTenant() {
         UUID tenantId = TenantContextHolder.require();
+        if (!plans.isPro(tenantId)) {
+            return 0;
+        }
         LocalDate today = tenants.today(tenantId);
         List<UUID> members = tenants.activeMemberIds(tenantId);
         Map<UUID, NotificationPreference> saved = preferences.findByUserIdIn(members).stream()

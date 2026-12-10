@@ -36,4 +36,9 @@ public abstract class ApiException extends RuntimeException {
     public Map<String, String> fieldErrors() {
         return fieldErrors;
     }
+
+    /** Propriedades a mais do Problem Details (por exemplo, o recurso Pro pedido no 402). */
+    public Map<String, Object> properties() {
+        return Map.of();
+    }
 }

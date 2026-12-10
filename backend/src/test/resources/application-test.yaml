@@ -15,6 +15,13 @@ spring:
 app:
   recurrences:
     cron: "-"
+  notifications:
+    cron: "-"
+  # Espaço novo fica no Pro em teste durante os testes; o Grátis é posto pelo próprio teste (RN-140)
+  plans:
+    trial-days: 36500
+  mercadopago:
+    webhook-secret: segredo-do-webhook-de-teste
 
 logging:
   level:

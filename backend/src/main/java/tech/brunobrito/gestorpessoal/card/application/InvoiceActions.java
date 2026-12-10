@@ -23,6 +23,8 @@ import tech.brunobrito.gestorpessoal.schedule.application.InvoiceEntries;
 import tech.brunobrito.gestorpessoal.shared.tenant.TenantContextHolder;
 import tech.brunobrito.gestorpessoal.tenant.application.TenantService;
 import tech.brunobrito.gestorpessoal.transaction.application.TransactionService;
+import tech.brunobrito.gestorpessoal.subscription.application.PlanService;
+import tech.brunobrito.gestorpessoal.subscription.application.ProFeature;
 
 /**
  * O que o usuário faz numa fatura além de pagar (docs/architecture.md §10.12): lançar um encargo (RN-114) e levar o
@@ -45,9 +47,12 @@ public class InvoiceActions {
     private final TenantService tenantService;
     private final CreditCardService service;
 
+    private final PlanService plans;
+
     InvoiceActions(CreditCardRepository cards, InvoiceRepository invoices, InvoiceItemRepository items,
                    CardPurchaseBook purchases, InvoiceEntries entries, TransactionService transactions,
-                   CategoryService categories, TenantService tenantService, CreditCardService service) {
+                   CategoryService categories, TenantService tenantService, CreditCardService service, PlanService plans) {
+        this.plans = plans;
         this.cards = cards;
         this.invoices = invoices;
         this.items = items;
@@ -62,6 +67,7 @@ public class InvoiceActions {
     /** Encargo na fatura escolhida (aberta ou fechada, nunca paga): despesa no cartão e item CHARGE (RN-114). */
     @Transactional
     public InvoiceResponse charge(UUID userId, UUID cardId, String month, ChargeCommand command) {
+        plans.requirePro(ProFeature.CARD_ADVANCED);
         UUID tenantId = TenantContextHolder.require();
         CreditCard card = cards.findByIdForUpdate(cardId).orElseThrow(CardException::notFound);
         YearMonth target = parse(month);
@@ -93,6 +99,7 @@ public class InvoiceActions {
      */
     @Transactional
     public InvoiceResponse carryOver(UUID userId, UUID cardId, String month, BigDecimal interest, BigDecimal iof) {
+        plans.requirePro(ProFeature.CARD_ADVANCED);
         UUID tenantId = TenantContextHolder.require();
         CreditCard card = cards.findByIdForUpdate(cardId).orElseThrow(CardException::notFound);
         YearMonth source = parse(month);

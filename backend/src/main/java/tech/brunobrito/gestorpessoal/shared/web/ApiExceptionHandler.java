@@ -26,6 +26,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (!ex.fieldErrors().isEmpty()) {
             problem.setProperty("errors", ex.fieldErrors());
         }
+        ex.properties().forEach(problem::setProperty);
         HttpHeaders headers = new HttpHeaders();
         if (ex instanceof RateLimitExceededException rateLimit) {
             headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, rateLimit.retryAfter().toSeconds())));

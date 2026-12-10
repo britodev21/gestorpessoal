@@ -35,6 +35,8 @@ import tech.brunobrito.gestorpessoal.transaction.domain.TransactionType;
 import tech.brunobrito.gestorpessoal.transaction.infrastructure.FinancialTransactionRepository;
 import tech.brunobrito.gestorpessoal.transaction.infrastructure.TransactionSpecifications;
 import tech.brunobrito.gestorpessoal.transaction.infrastructure.TransactionTotalsQuery;
+import tech.brunobrito.gestorpessoal.subscription.application.PlanService;
+import tech.brunobrito.gestorpessoal.subscription.application.ProFeature;
 
 /** Interface pública do módulo de movimentações. Todas as operações valem para o tenant ativo (RLS). */
 @Service
@@ -64,10 +66,13 @@ public class TransactionService {
     private final Settlements settlements;
     private final CardPurchases cardPurchases;
 
+    private final PlanService plans;
+
     public TransactionService(FinancialTransactionRepository repository, TransactionTotalsQuery totalsQuery,
                               AccountService accountService, CategoryService categoryService,
                               TenantService tenantService, AuditLog auditLog, Clock clock, Settlements settlements,
-                              CardPurchases cardPurchases) {
+                              CardPurchases cardPurchases, PlanService plans) {
+        this.plans = plans;
         this.repository = repository;
         this.totalsQuery = totalsQuery;
         this.accountService = accountService;
@@ -212,6 +217,7 @@ public class TransactionService {
      */
     @Transactional
     public TransactionResponse refund(UUID userId, UUID purchaseId, RefundCommand command) {
+        plans.requirePro(ProFeature.CARD_ADVANCED);
         UUID tenantId = TenantContextHolder.require();
         FinancialTransaction purchase = findForUpdate(purchaseId);
         Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(accountIdsOf(purchase));
