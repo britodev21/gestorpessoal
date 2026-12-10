@@ -1,7 +1,7 @@
 # Gestor Pessoal na VPS da Hostinger, atrás do Traefik que já roda lá (HTTPS automático pelo Let's Encrypt).
 # As imagens vêm prontas do GitHub Container Registry (workflow "Publicação"): nada é compilado na VPS.
 # Variáveis (no .env do projeto): PUBLIC_HOST, POSTGRES_PASSWORD, DB_OWNER_PASSWORD, DB_APP_PASSWORD, JWT_SECRET e,
-# para voltar versão, GESTOR_TAG=sha-xxxxxxx (o padrão é latest).
+# para voltar versão, GESTOR_TAG=sha-xxxxxxx (o padrão é latest). Opcional: EXTRA_HOST, outro endereço que também serve o app.
 # A VPS é dividida com outros projetos: cada serviço tem limite de memória e de log (§10.10).
 name: gestorpessoal
 
@@ -93,7 +93,8 @@ services:
       retries: 3
     labels:
       - traefik.enable=true
-      - traefik.http.routers.gestorpessoal.rule=Host(`${PUBLIC_HOST}`)
+      # EXTRA_HOST: um segundo endereço que continua servindo o app (o antigo, enquanto quem instalou migra).
+      - traefik.http.routers.gestorpessoal.rule=Host(`${PUBLIC_HOST}`) || Host(`${EXTRA_HOST:-${PUBLIC_HOST}}`)
       - traefik.http.routers.gestorpessoal.entrypoints=websecure
       - traefik.http.routers.gestorpessoal.tls=true
       - traefik.http.routers.gestorpessoal.tls.certresolver=letsencrypt

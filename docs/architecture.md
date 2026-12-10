@@ -978,7 +978,7 @@ Topo de qualquer tela, com versão nova (celular e desktop):
   - todos com `no-new-privileges`, sem capabilities extras e logs limitados a 3 arquivos de 10 MB, para não encher o disco da VPS dividida.
 - **nginx:** `Content-Security-Policy` (só a própria origem), `Strict-Transport-Security`, `Permissions-Policy`, gzip e sem versão no cabeçalho `Server`.
 
-**Fica de fora:** backup (decisão do usuário), domínio próprio, envio de e-mail de "Esqueci a senha" (precisa de um servidor SMTP do usuário).
+**Fica de fora:** backup (decisão do usuário) e envio de e-mail de "Esqueci a senha" (precisa de um servidor SMTP do usuário). O domínio próprio entrou depois, em 2026-12-10: https://gestor.brunobrito.tech, com o endereço do sslip.io ainda respondendo.
 
 ### 10.11 Paleta do Wise (pedida pelo usuário em 2026-12-09; revisar no PR)
 
