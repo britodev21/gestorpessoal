@@ -20,6 +20,9 @@ import { RecurrencesPage } from './modules/schedule/RecurrencesPage'
 import { ScheduledEntriesPage } from './modules/schedule/ScheduledEntriesPage'
 import { ScheduledEntryFormPage } from './modules/schedule/ScheduledEntryFormPage'
 import { SettlementPage } from './modules/schedule/SettlementPage'
+import { LoanFormPage } from './modules/loans/LoanFormPage'
+import { LoanPage } from './modules/loans/LoanPage'
+import { LoansPage } from './modules/loans/LoansPage'
 import { RefundPage } from './modules/transactions/RefundPage'
 import { TransactionFormPage } from './modules/transactions/TransactionFormPage'
 import { TransactionsPage } from './modules/transactions/TransactionsPage'
@@ -60,6 +63,9 @@ export function AppRoutes() {
           <Route path="previstos/parcelamentos" element={<InstallmentPlansPage />} />
           <Route path="previstos/parcelamentos/novo" element={<InstallmentPlanFormPage />} />
           <Route path="previstos/parcelamentos/:id" element={<InstallmentPlanPage />} />
+          <Route path="previstos/emprestimos" element={<LoansPage />} />
+          <Route path="previstos/emprestimos/novo" element={<LoanFormPage />} />
+          <Route path="previstos/emprestimos/:id" element={<LoanPage />} />
           <Route path="previstos/agenda" element={<AgendaPage />} />
           <Route path="previstos/:id" element={<ScheduledEntryFormPage />} />
           <Route path="contas" element={<AccountsPage />} />

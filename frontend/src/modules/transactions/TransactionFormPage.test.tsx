@@ -541,6 +541,19 @@ describe('TransactionFormPage', () => {
       expect(screen.getByText(/Já estornado: R\$\s20,00/)).toBeInTheDocument()
     })
 
+    it('the money of a loan only changes its description and notes and is not canceled here', async () => {
+      const money = { ...compraCartao, id: 'd1', type: 'LOAN_DISBURSEMENT' as const, accountId: 'a1', categoryId: null,
+        amount: '10000.00', description: 'Empréstimo recebido: Carro', paymentMethod: null, installmentCount: null,
+        creditCardId: null, invoices: [] }
+      renderApp('/movimentacoes/d1', withCard((path) => (path === '/transactions/d1' ? json(200, money) : undefined)))
+
+      expect(await screen.findByText(/Dinheiro de um empréstimo: só a descrição e as observações mudam/))
+        .toBeInTheDocument()
+      expect(screen.getByLabelText('Valor')).toBeDisabled()
+      expect(screen.queryByLabelText('Categoria')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Cancelar movimentação' })).not.toBeInTheDocument()
+    })
+
     it('a refund only changes its description and notes', async () => {
       const refund = { ...compraCartao, id: 'r1', type: 'REFUND' as const, amount: '20.00', description: 'Estorno: Geladeira',
         installmentCount: null, invoices: [], refundedTransactionId: 't9', refundedAmount: null }

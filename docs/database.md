@@ -678,23 +678,31 @@ UQ parcial `(transaction_id) WHERE installment_id IS NULL`. Itens nunca são apa
 
 ### 3.9 Pós-MVP (modelagem prevista; detalhes revistos na fase de cada módulo)
 
-#### `loan_contracts`
+#### `loan_contracts` (fase 10, V15, §10.13)
 
 | Coluna | Tipo | Nulo | Regras |
 |---|---|---|---|
 | id | UUID | não | PK |
 | tenant_id | UUID | não | |
 | name | VARCHAR(100) | não | |
-| principal_amount | NUMERIC(15,2) | não | `> 0` |
-| interest_rate | NUMERIC(10,6) | sim | taxa **mensal** em fração (`0.019900` = 1,99% a.m.) |
-| total_installments | INTEGER | não | `> 0` |
-| start_date | DATE | não | |
-| end_date | DATE | sim | |
-| category_id | UUID | não | FK composta `categories` |
-| status | VARCHAR(30) | não | `ACTIVE`, `PAID_OFF`, `CANCELED` |
+| lender | VARCHAR(100) | sim | credor |
+| principal_amount | NUMERIC(15,2) | não | `> 0`; o valor recebido |
+| amortization_system | VARCHAR(20) | não | `PRICE`, `SAC`, `FIXED` |
+| interest_rate | NUMERIC(10,6) | sim | taxa **mensal** em fração (`0.014900` = 1,49% a.m.); obrigatória em Price e SAC, nula em `FIXED` |
+| installment_amount | NUMERIC(15,2) | sim | `> 0`; só e obrigatório em `FIXED` |
+| total_installments | INTEGER | não | 1 a 480 |
+| start_date | DATE | não | data do recebimento |
+| first_due_date | DATE | não | |
+| category_id | UUID | não | FK composta `categories` (despesa) |
+| financial_account_id | UUID | sim | FK composta `financial_accounts`; a conta que recebeu |
+| disbursement_transaction_id | UUID | sim | FK composta `transactions` (o `LOAN_DISBURSEMENT`); só com conta |
+| status | VARCHAR(30) | não | `ACTIVE`, `CANCELED` (quitado é calculado, RN-105) |
+| canceled_at, cancel_reason | | sim | juntos, só no cancelado |
 | notes | VARCHAR(1000) | sim | |
 | created_by | UUID | não | FK `users` |
 | created_at, updated_at | TIMESTAMPTZ | não | |
+
+RLS forçado. `installment_plans` ganha `loan_contract_id` (FK composta, UQ) e aceita `source_type = 'LOAN'`, com categoria obrigatória; `installments` ganha `principal_amount` e `interest_amount` (ambos ou nenhum, somando o valor da parcela); `transactions` aceita `LOAN_DISBURSEMENT`, sem categoria.
 
 #### `plans`, `subscriptions`, `notifications`
 

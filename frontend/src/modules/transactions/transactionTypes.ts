@@ -6,6 +6,7 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   TRANSFER: 'Transferência',
   OPENING_BALANCE: 'Saldo inicial',
   REFUND: 'Estorno',
+  LOAN_DISBURSEMENT: 'Empréstimo recebido',
 }
 
 /**
