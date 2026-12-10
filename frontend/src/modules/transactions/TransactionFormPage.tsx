@@ -711,9 +711,9 @@ function RefundLink({ purchase }: { purchase: Transaction }) {
   const refunded = purchase.refundedAmount ?? '0.00'
   const left = toCents(purchase.amount) - toCents(refunded)
   return (
-    <p className={styles.hint}>
-      {toCents(refunded) > 0n && <>Já estornado: {formatMoney(refunded)}. </>}
-      {left > 0n && <Link to={`/movimentacoes/${purchase.id}/estornar`}>Estornar</Link>}
-    </p>
+    <div className={styles.refund}>
+      {toCents(refunded) > 0n && <p className={styles.hint}>Já estornado: {formatMoney(refunded)}</p>}
+      {left > 0n && <Link to={`/movimentacoes/${purchase.id}/estornar`} className={ui.secondary}>Estornar</Link>}
+    </div>
   )
 }

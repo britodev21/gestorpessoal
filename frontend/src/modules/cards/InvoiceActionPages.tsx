@@ -167,17 +167,17 @@ function CarryOverForm({ cardId, invoice, cardApi }: { cardId: string; invoice: 
 
   return (
     <section className={ui.card}>
-      <p>
-        {credit
-          ? `Levar o crédito de ${formatMoney(invoice.credit)} para a fatura de ${monthLabel(next)}.`
-          : `Levar ${formatMoney(invoice.remainingAmount)} para a fatura de ${monthLabel(next)}.`}
-      </p>
-      <p className={styles.hint}>
-        {credit
-          ? 'O crédito sai desta fatura e desconta da próxima.'
-          : 'O restante sai desta fatura, que fica paga com o que já foi pago, e entra na próxima. Juros e IOF, se o banco cobrou, entram como encargos.'}
-      </p>
       <form className={ui.form} onSubmit={handleSubmit} noValidate>
+        <p>
+          {credit
+            ? `Levar o crédito de ${formatMoney(invoice.credit)} para a fatura de ${monthLabel(next)}.`
+            : `Levar ${formatMoney(invoice.remainingAmount)} para a fatura de ${monthLabel(next)}.`}
+        </p>
+        <p className={styles.hint}>
+          {credit
+            ? 'O crédito sai desta fatura e desconta da próxima.'
+            : 'O restante sai desta fatura, que fica paga com o que já foi pago, e entra na próxima. Juros e IOF, se o banco cobrou, entram como encargos.'}
+        </p>
         {formError && <FormAlert title={formError.title} detail={formError.detail} />}
         {!credit && (
           <>

@@ -665,12 +665,16 @@ Aberta ou fechada é calculado pela data de fechamento ([RN-99](business-rules.m
 | id | UUID | não | PK |
 | tenant_id | UUID | não | |
 | invoice_id | UUID | não | FK composta `invoices` |
-| transaction_id | UUID | não | FK composta `transactions` (a compra) |
-| installment_id | UUID | sim | FK composta `installments`; UQ |
-| amount | NUMERIC(15,2) | não | `> 0` |
+| transaction_id | UUID | sim | FK composta `transactions` (a compra, o estorno ou o encargo); nulo só em `CARRYOVER` |
+| installment_id | UUID | sim | FK composta `installments`; UQ; só em `PURCHASE` |
+| item_kind | VARCHAR(20) | não | `PURCHASE`, `REFUND`, `CHARGE` ou `CARRYOVER` (fase 9; padrão `PURCHASE`) |
+| related_invoice_id | UUID | sim | FK composta `invoices`; obrigatório e só no `CARRYOVER` (a outra fatura do par) |
+| amount | NUMERIC(15,2) | não | `> 0` em `PURCHASE` e `CHARGE`; `< 0` em `REFUND`; `≠ 0` em `CARRYOVER` |
 | created_at | TIMESTAMPTZ | não | |
 
-UQ parcial `(transaction_id) WHERE installment_id IS NULL`. Itens nunca são apagados: quando a compra é cancelada, deixam de contar no total da fatura. O papel da aplicação tem apenas `SELECT` e `INSERT`.
+UQ parcial `(transaction_id) WHERE installment_id IS NULL`. Itens nunca são apagados: quando a movimentação é cancelada, deixam de contar no total da fatura; o `CARRYOVER` conta sempre. O papel da aplicação tem apenas `SELECT` e `INSERT`.
+
+**Fase 9 (V14, §10.12):** `invoices.total_amount` pode ser negativo (crédito, RN-112). `transactions` aceita `REFUND`, com `refunded_transaction_id` (FK composta para a compra), obrigatório e só no estorno, e categoria obrigatória.
 
 ### 3.9 Pós-MVP (modelagem prevista; detalhes revistos na fase de cada módulo)
 

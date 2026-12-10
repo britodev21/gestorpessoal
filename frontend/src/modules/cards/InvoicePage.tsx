@@ -109,7 +109,7 @@ function InvoiceView({ card, invoice, categories }: InvoiceViewProps) {
                   <span className={styles.barTrack} aria-hidden="true">
                     <span className={styles.barFill} style={{ width: `${share}%`, backgroundColor: found?.color }} />
                   </span>
-                  <span className={styles.value}>{formatMoney(total.amount)}</span>
+                  <span className={`${styles.value} ${styles.barValue}`}>{formatMoney(total.amount)}</span>
                 </li>
               )
             })}
