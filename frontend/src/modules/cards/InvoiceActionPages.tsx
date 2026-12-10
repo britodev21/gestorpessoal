@@ -42,7 +42,7 @@ export function ChargePage() {
         <Link to={`/cartoes/${id}/faturas/${mes}`}>Voltar para a fatura</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <ChargeForm card={state.data[0]} month={mes} categories={state.data[1]} cardApi={cardApi} />
       )}
@@ -92,7 +92,7 @@ function ChargeForm({ card, month, categories, cardApi }: {
     <section className={ui.card}>
       <p className={ui.muted}>Fatura de {monthLabel(month)} · {card.name}</p>
       <form className={ui.form} onSubmit={handleSubmit} noValidate>
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
         <FormField label="Descrição" value={description} onChange={(e) => setDescription(e.target.value)}
           maxLength={255} placeholder="Anuidade, IOF, juros…" error={fieldErrors.description} autoComplete="off" />
         <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
@@ -126,7 +126,7 @@ export function CarryOverPage() {
         <Link to={`/cartoes/${id}/faturas/${mes}`}>Voltar para a fatura</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <CarryOverForm cardId={id} invoice={state.data} cardApi={cardApi} />}
     </div>
   )
@@ -178,7 +178,7 @@ function CarryOverForm({ cardId, invoice, cardApi }: { cardId: string; invoice: 
             ? 'O crédito sai desta fatura e desconta da próxima.'
             : 'O restante sai desta fatura, que fica paga com o que já foi pago, e entra na próxima. Juros e IOF, se o banco cobrou, entram como encargos.'}
         </p>
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
         {!credit && (
           <>
             <FormField label="Juros (opcional)" value={interest} onChange={(e) => setInterest(e.target.value)}

@@ -28,7 +28,7 @@ export function CreditCardPage() {
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando cartão…</p>}
       {state.status === 'error' && (
         <>
-          <FormAlert title={state.error.title} detail={state.error.detail} />
+          <FormAlert {...state.error} />
           <Link to="/contas">Voltar para contas</Link>
         </>
       )}
@@ -82,7 +82,7 @@ function CardView({ card, reload }: { card: CreditCard; reload: () => void }) {
         </div>
         <Link to="/contas">Voltar para contas</Link>
       </header>
-      {error && <FormAlert title={error.title} detail={error.detail} />}
+      {error && <FormAlert {...error} />}
       {!card.active && (
         <div className={ui.notice}>
           <p className={ui.muted}>Cartão arquivado.</p>

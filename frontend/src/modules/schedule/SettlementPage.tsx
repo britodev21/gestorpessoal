@@ -175,7 +175,7 @@ function SettlementForm({ entries, accounts, scheduleApi }: SettlementFormProps)
   return (
     <section className={ui.card}>
       <form className={ui.form} onSubmit={handleSubmit} noValidate>
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
 
         <SelectField label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)}
           error={fieldErrors.accountId}>

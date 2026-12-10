@@ -42,7 +42,7 @@ export function ImportReviewPage() {
       </header>
       <ImportSteps current={3} />
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <Review initial={state.data[0]} importApi={importApi} choices={{
           categories: state.data[2],
@@ -154,7 +154,7 @@ function Review({ initial, importApi, choices }: { initial: ImportBatch; importA
           </label>
         ))}
       </div>
-      {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+      {formError && <FormAlert {...formError} />}
       <ul className={styles.rows} aria-label="Linhas do extrato">
         {shown.map((row) => (
           <ImportRowCard key={row.id} row={row} choices={choices} busy={busyRow === row.id || !online}

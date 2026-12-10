@@ -39,7 +39,7 @@ export function ImportsPage() {
         <Link to="/movimentacoes/importar" className={ui.primary}>Importar extrato</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && state.data.length === 0 && (
         <p className={`${ui.card} ${ui.muted}`}>Nenhuma importação ainda.</p>
       )}

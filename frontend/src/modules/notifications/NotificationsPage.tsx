@@ -51,8 +51,8 @@ export function NotificationsPage() {
         <Link to="/notificacoes/preferencias" className={ui.secondary}>Preferências</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando avisos…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
-      {error && <FormAlert title={error.title} detail={error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
+      {error && <FormAlert {...error} />}
 
       {state.status === 'ready' && items.length === 0 && (
         <section className={`${ui.card} ${ui.empty}`}>

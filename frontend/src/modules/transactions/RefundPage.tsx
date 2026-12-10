@@ -27,7 +27,7 @@ export function RefundPage() {
         <Link to={`/movimentacoes/${id}`}>Voltar para a compra</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <RefundForm purchase={state.data} transactionApi={transactionApi} />}
     </div>
   )
@@ -72,7 +72,7 @@ function RefundForm({ purchase, transactionApi }: { purchase: Transaction; trans
       <p>{purchase.description} · {formatMoney(purchase.amount)} em {formatDate(purchase.date)}</p>
       {toCents(refunded) > 0n && <p className={ui.muted}>Já estornado: {formatMoney(refunded)}</p>}
       <form className={ui.form} onSubmit={handleSubmit} noValidate>
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
         <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
           placeholder="0,00" error={fieldErrors.amount} autoComplete="off" />
         <FormField label="Data" type="date" value={date} onChange={(e) => setDate(e.target.value)}

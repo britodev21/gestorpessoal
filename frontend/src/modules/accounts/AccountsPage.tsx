@@ -59,8 +59,8 @@ export function AccountsPage() {
       </header>
 
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando contas…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
-      {actionError && <FormAlert title={actionError.title} detail={actionError.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
+      {actionError && <FormAlert {...actionError} />}
 
       {state.status === 'ready' && accounts.length === 0 && (
         <section className={`${ui.card} ${ui.empty}`}>

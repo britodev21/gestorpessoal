@@ -28,7 +28,7 @@ export function ImportColumnsPage() {
       </header>
       <ImportSteps current={2} />
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <ColumnsForm batch={state.data} importApi={importApi} />}
     </div>
   )
@@ -114,7 +114,7 @@ function ColumnsForm({ batch, importApi }: { batch: ImportBatch; importApi: Impo
       </section>
 
       <section className={`${ui.card} ${ui.form}`}>
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
         <div className={styles.columnsGrid}>
           <SelectField label="Data" value={date} onChange={(e) => setDate(e.target.value)} error={fieldErrors.dateColumn}>
             {options}

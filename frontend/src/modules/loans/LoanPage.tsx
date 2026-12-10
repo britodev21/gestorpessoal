@@ -31,8 +31,8 @@ export function LoanPage() {
         <Link to="/previstos/emprestimos">Voltar para empréstimos</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando empréstimo…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
-      {error && <FormAlert title={error.title} detail={error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
+      {error && <FormAlert {...error} />}
       {state.status === 'ready' && (
         <LoanView loan={state.data} loanApi={loanApi} onError={(failure) => setError(toFormError(failure))} />
       )}

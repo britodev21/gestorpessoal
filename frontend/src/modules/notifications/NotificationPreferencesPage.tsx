@@ -30,7 +30,7 @@ export function NotificationPreferencesPage() {
         <Link to="/notificacoes">Voltar para notificações</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <>
           <PreferencesForm initial={state.data[0]} notificationApi={notificationApi} />
@@ -84,7 +84,7 @@ function PreferencesForm({ initial, notificationApi }: { initial: NotificationPr
     <section className={ui.card} aria-labelledby="receber-titulo">
       <h2 id="receber-titulo" className={ui.subtitle}>O que você recebe neste espaço</h2>
       <form className={ui.form} onSubmit={handleSubmit} noValidate>
-        {error && <FormAlert title={error.title} detail={error.detail} />}
+        {error && <FormAlert {...error} />}
         <fieldset className={styles.group}>
           <legend className={styles.legend}>Vencimentos</legend>
           <label className={ui.checkbox}>
@@ -173,7 +173,7 @@ function Limits({ limits, categories, notificationApi, onChange }:
     <section className={ui.card} aria-labelledby="limites-titulo">
       <h2 id="limites-titulo" className={ui.subtitle}>Limites do mês</h2>
       <p className={ui.muted}>Valem para todo o espaço. Os gastos são as despesas do mês, como no início.</p>
-      {error && <FormAlert title={error.title} detail={error.detail} />}
+      {error && <FormAlert {...error} />}
       {limits.length > 0 && (
         <ul className={styles.limits} aria-label="Limites do mês">
           {limits.map((limit) => {

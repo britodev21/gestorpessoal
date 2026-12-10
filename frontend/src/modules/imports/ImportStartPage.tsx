@@ -62,10 +62,10 @@ export function ImportStartPage() {
       </header>
       <ImportSteps current={1} />
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <form className={`${ui.card} ${ui.form}`} onSubmit={handleSubmit} noValidate>
-          {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+          {formError && <FormAlert {...formError} />}
           <SelectField label="Conta do extrato" value={accountId} onChange={(e) => setAccountId(e.target.value)}
             error={fieldErrors.accountId}>
             <option value="">Escolha a conta</option>

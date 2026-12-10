@@ -77,11 +77,11 @@ export function CategoriesPage() {
         ))}
       </div>
 
-      {actionError && <FormAlert title={actionError.title} detail={actionError.detail} />}
+      {actionError && <FormAlert {...actionError} />}
 
       <section id="painel-categorias" role="tabpanel" aria-labelledby={`aba-${activeType}`} className={ui.card}>
         {state.status === 'loading' && <p className={ui.muted} role="status">Carregando categorias…</p>}
-        {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+        {state.status === 'error' && <FormAlert {...state.error} />}
         {state.status === 'ready' && active.length === 0 && (
           <p className={ui.muted}>Nenhuma categoria ativa deste tipo.</p>
         )}

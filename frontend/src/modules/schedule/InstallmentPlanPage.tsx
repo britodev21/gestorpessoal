@@ -38,7 +38,7 @@ export function InstallmentPlanPage() {
         <Link to={LIST_PATH}>Voltar para a lista</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {plan && state.status === 'ready' && (
         <PlanDetail plan={plan} categories={state.data[1]} installmentApi={installmentApi} />
       )}
@@ -59,7 +59,7 @@ function PlanDetail({ plan, categories, installmentApi }: PlanDetailProps) {
   return (
     <section className={ui.card}>
       <div className={styles.section}>
-        {error && <FormAlert title={error.title} detail={error.detail} />}
+        {error && <FormAlert {...error} />}
         <p className={styles.planHeader}>
           <span className={styles.tag}>{PLAN_STATUS_LABELS[plan.status]}</span>
           {category && <span className={styles.meta}>{category.name}</span>}

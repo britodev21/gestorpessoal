@@ -60,7 +60,7 @@ export function RegisterPage() {
       footer={<>Já tem conta? <Link to={`/entrar${returnQuery(target)}`}>Entrar</Link></>}
     >
       <form className={styles.form} noValidate onSubmit={handleSubmit}>
-        {error && <FormAlert title={error.title} detail={error.detail} />}
+        {error && <FormAlert {...error} />}
         <FormField label="Nome" autoComplete="name" value={name}
           onChange={(e) => setName(e.target.value)} error={fieldErrors.name} />
         <FormField label="E-mail" type="email" autoComplete="email" value={email}

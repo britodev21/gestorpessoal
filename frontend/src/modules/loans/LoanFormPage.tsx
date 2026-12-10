@@ -37,7 +37,7 @@ export function LoanFormPage() {
         <Link to="/previstos/emprestimos">Voltar para empréstimos</Link>
       </header>
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
-      {state.status === 'error' && <FormAlert title={state.error.title} detail={state.error.detail} />}
+      {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <LoanForm categories={state.data[0]} accounts={state.data[1]} />}
     </div>
   )
@@ -133,7 +133,7 @@ function LoanForm({ categories, accounts }: { categories: Category[]; accounts: 
   return (
     <section className={ui.card}>
       <form className={ui.form} onSubmit={handleSubmit} noValidate>
-        {formError && <FormAlert title={formError.title} detail={formError.detail} />}
+        {formError && <FormAlert {...formError} />}
         <FormField label="Nome" value={name} onChange={(e) => setName(e.target.value)} maxLength={100}
           placeholder="Financiamento do carro" error={fieldErrors.name} autoComplete="off" />
         <FormField label="Credor (opcional)" value={lender} onChange={(e) => setLender(e.target.value)} maxLength={100}

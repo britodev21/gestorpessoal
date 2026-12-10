@@ -52,7 +52,7 @@ export function InvitationPage() {
       {state.status === 'loading' && <p className={ui.muted} role="status">Carregando convite…</p>}
       {state.status === 'error' && (
         <>
-          <FormAlert title={state.error.title} detail={state.error.detail} />
+          <FormAlert {...state.error} />
           <Link to="/">Ir para a visão geral</Link>
         </>
       )}
@@ -66,7 +66,7 @@ export function InvitationPage() {
             Aceitando, você vê e lança as contas, movimentações e previstos desse espaço. Seus outros espaços continuam
             como estão.
           </p>
-          {acceptError && <FormAlert title={acceptError.title} detail={acceptError.detail} />}
+          {acceptError && <FormAlert {...acceptError} />}
           {state.preview.forYou ? (
             <div className={`${ui.actions} ${styles.acceptRow}`}>
               <button type="button" className={ui.primary} onClick={accept} disabled={!online || busy}>
