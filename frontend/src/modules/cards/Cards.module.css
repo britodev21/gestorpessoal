@@ -247,3 +247,47 @@
     justify-content: flex-start;
   }
 }
+
+/* Crédito e estorno: valor a favor (RN-112), na cor de positivo. */
+.credit {
+  color: var(--color-positive);
+}
+
+/* Resumo da fatura por categoria (§10.12): barra na cor da categoria, nome e valor em texto. */
+.categoryBars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.categoryBar {
+  display: grid;
+  align-items: center;
+  gap: var(--space-3);
+  grid-template-columns: minmax(84px, 9rem) minmax(0, 1fr) auto;
+}
+
+.categoryName {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barTrack {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: 999px;
+  background: var(--color-chart-expense);
+}

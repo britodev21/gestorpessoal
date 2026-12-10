@@ -66,7 +66,7 @@ export interface CategoryInput {
 }
 
 /** OPENING_BALANCE é o saldo inicial da conta: não é receita nem despesa, e o valor pode ser zero ou negativo. */
-export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'OPENING_BALANCE'
+export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'OPENING_BALANCE' | 'REFUND'
 
 export type TransactionStatus = 'POSTED' | 'CANCELED'
 
@@ -96,6 +96,17 @@ export interface Transaction {
   invoices: string[]
   /** Veio de um extrato: valor, data, tipo e contas não mudam (RN-59). */
   imported?: boolean
+  /** No estorno, a compra que ele devolve (RN-110). */
+  refundedTransactionId?: string | null
+  /** Na compra no cartão, quanto já foi estornado (RN-111); nulo fora dela. */
+  refundedAmount?: string | null
+}
+
+/** Estorno de uma compra no cartão (RN-110): data e descrição opcionais. */
+export interface RefundInput {
+  amount: string
+  date: string | null
+  description: string | null
 }
 
 /** Quanto de uma quitação foi para um lançamento previsto, com a descrição e a categoria dele. */
@@ -404,15 +415,26 @@ export type CardBrand = 'VISA' | 'MASTERCARD' | 'ELO' | 'AMEX' | 'HIPERCARD' | '
 export type InvoiceStatus = 'OPEN' | 'CLOSED' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE'
 
 /** Item da fatura: a compra à vista ou uma parcela dela, com os dados atuais da compra. */
+/** Tipo do item da fatura (§10.12): compra ou parcela, estorno, encargo e saldo levado de/para outra fatura. */
+export type InvoiceItemKind = 'PURCHASE' | 'REFUND' | 'CHARGE' | 'CARRYOVER'
+
 export interface InvoiceItem {
-  transactionId: string
+  /** Nulo no saldo levado, que não é movimentação. */
+  transactionId: string | null
+  kind: InvoiceItemKind
   date: string
   description: string
   categoryId: string | null
-  installmentNumber: number
-  installmentCount: number
+  installmentNumber: number | null
+  installmentCount: number | null
   amount: string
   canceled: boolean
+}
+
+/** Quanto cada categoria soma na fatura, com estornos descontados. */
+export interface InvoiceCategoryTotal {
+  categoryId: string
+  amount: string
 }
 
 /** Fatura de um mês ("aaaa-mm"); entryId é o lançamento a pagar dela, nulo enquanto a fatura não existe. */
@@ -423,10 +445,27 @@ export interface Invoice {
   totalAmount: string
   paidAmount: string
   remainingAmount: string
+  /** Crédito da fatura, quando os estornos passam das compras (RN-112). */
+  credit: string
   status: InvoiceStatus
   entryId: string | null
   /** Só na fatura de um mês. */
   items: InvoiceItem[] | null
+  byCategory?: InvoiceCategoryTotal[] | null
+}
+
+/** Encargo numa fatura (RN-114). */
+export interface ChargeInput {
+  description: string
+  amount: string
+  categoryId: string
+  date: string | null
+}
+
+/** Levar o saldo para a fatura seguinte (RN-115, RN-116). */
+export interface CarryOverInput {
+  interest: string | null
+  iof: string | null
 }
 
 /** Cartão de crédito: o nome e a situação são os da conta dele (RN-90); disponível = limite + saldo (RN-91). */

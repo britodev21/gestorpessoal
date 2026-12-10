@@ -163,6 +163,8 @@ function TransactionForm({
   const wasPurchase = initial !== null && initial.installmentCount !== null
   // Veio de um extrato: valor, data, tipo e contas formam o fingerprint e não mudam (RN-59).
   const imported = initial?.imported === true
+  // Estorno (RN-113): só a descrição e as observações mudam.
+  const refund = initial?.type === 'REFUND'
   const card = type === 'EXPENSE' ? cardOf(accountId) : undefined
   const purchase = card !== undefined
   const installmentCount = Number(installments)
@@ -210,7 +212,7 @@ function TransactionForm({
   const overLimit = purchase && card && !initial && parsedAmount !== null && !parsedAmount.startsWith('-')
     && toCents(parsedAmount) > toCents(card.available)
   const categoryOptions = categories.filter((category) =>
-    category.type === type && (category.active || category.id === initial?.categoryId))
+    category.type === (refund ? 'EXPENSE' : type) && (category.active || category.id === initial?.categoryId))
   const paymentOptions: PaymentMethod[] = initial?.paymentMethod === 'CREDIT_CARD'
     ? [...PAYMENT_METHOD_OPTIONS, 'CREDIT_CARD'] : PAYMENT_METHOD_OPTIONS
   // Data do saldo inicial de uma das contas, quando a movimentação fica antes dela (vira histórico, RN-03).
@@ -320,23 +322,32 @@ function TransactionForm({
 
         {settlement && initial && <SettledEntries transaction={initial} />}
         {wasPurchase && initial && <PurchaseInvoices transaction={initial} />}
+        {wasPurchase && initial && !canceled && <RefundLink purchase={initial} />}
         {imported && <p className={ui.notice}>Veio de um extrato: valor, data, tipo e conta não mudam.</p>}
+        {refund && initial?.refundedTransactionId && (
+          <p className={ui.notice}>
+            Estorno de uma compra no cartão: só a descrição e as observações mudam.{' '}
+            <Link to={`/movimentacoes/${initial.refundedTransactionId}`}>Ver a compra</Link>
+          </p>
+        )}
 
-        <fieldset className={styles.typeChoice} disabled={readOnly || settlement || wasPurchase || imported}>
-          <legend>Tipo</legend>
-          {TRANSACTION_TYPES.map((option) => (
-            <label key={option} className={styles.typeOption}>
-              <input type="radio" name="type" value={option} checked={type === option} onChange={() => changeType(option)} />
-              {TRANSACTION_TYPE_LABELS[option]}
-            </label>
-          ))}
-        </fieldset>
+        {!refund && (
+          <fieldset className={styles.typeChoice} disabled={readOnly || settlement || wasPurchase || imported}>
+            <legend>Tipo</legend>
+            {TRANSACTION_TYPES.map((option) => (
+              <label key={option} className={styles.typeOption}>
+                <input type="radio" name="type" value={option} checked={type === option} onChange={() => changeType(option)} />
+                {TRANSACTION_TYPE_LABELS[option]}
+              </label>
+            ))}
+          </fieldset>
+        )}
 
         <FormField label="Valor" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
           placeholder="0,00" error={fieldErrors.amount ?? fieldErrors['allocations[0].amount']}
-          disabled={readOnly || settlement || wasPurchase || imported} autoComplete="off" />
+          disabled={readOnly || settlement || wasPurchase || imported || refund} autoComplete="off" />
         <FormField label="Data" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)}
-          error={fieldErrors.date} disabled={readOnly || wasPurchase || imported} />
+          error={fieldErrors.date} disabled={readOnly || wasPurchase || imported || refund} />
         {startsLater && !readOnly && (
           <p className={ui.notice}>
             Esta data é anterior ao saldo inicial da conta ({formatDate(startsLater)}). A
@@ -345,7 +356,7 @@ function TransactionForm({
         )}
 
         <SelectField label={transfer ? 'De' : 'Conta'} value={accountId} onChange={(e) => setAccountId(e.target.value)}
-          error={fieldErrors.accountId} disabled={readOnly || settlement || wasPurchase || imported}>
+          error={fieldErrors.accountId} disabled={readOnly || settlement || wasPurchase || imported || refund}>
           <option value="">Escolha a conta</option>
           {accountOptions.map((account) => (
             <option key={account.id} value={account.id}>{accountLabel(account)}</option>
@@ -410,7 +421,7 @@ function TransactionForm({
         )}
         {!transfer && !settlement && !settling && (
           <SelectField label="Categoria" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
-            error={fieldErrors.categoryId} disabled={readOnly}>
+            error={fieldErrors.categoryId} disabled={readOnly || refund}>
             <option value="">Escolha a categoria</option>
             {categoryOptions.map((category) => (
               <option key={category.id} value={category.id}>
@@ -422,7 +433,7 @@ function TransactionForm({
 
         <FormField label="Descrição" value={description} onChange={(e) => setDescription(e.target.value)}
           maxLength={255} error={fieldErrors.description} disabled={readOnly} autoComplete="off" />
-        {!purchase && !wasPurchase && (
+        {!purchase && !wasPurchase && !refund && (
           <SelectField label="Meio de pagamento" value={paymentMethod}
             onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod | '')} error={fieldErrors.paymentMethod}
             disabled={readOnly}>
@@ -692,5 +703,17 @@ function CancelSection({ transaction, transactionApi, onError }: CancelSectionPr
         <button type="button" className={ui.secondary} onClick={() => setOpen(false)} disabled={busy}>Voltar</button>
       </div>
     </div>
+  )
+}
+
+/** Compra no cartão: quanto já foi estornado e o "Estornar", enquanto falta algo a estornar (RN-110, RN-111). */
+function RefundLink({ purchase }: { purchase: Transaction }) {
+  const refunded = purchase.refundedAmount ?? '0.00'
+  const left = toCents(purchase.amount) - toCents(refunded)
+  return (
+    <p className={styles.hint}>
+      {toCents(refunded) > 0n && <>Já estornado: {formatMoney(refunded)}. </>}
+      {left > 0n && <Link to={`/movimentacoes/${purchase.id}/estornar`}>Estornar</Link>}
+    </p>
   )
 }

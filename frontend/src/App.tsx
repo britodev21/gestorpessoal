@@ -7,6 +7,7 @@ import { AccountFormPage } from './modules/accounts/AccountFormPage'
 import { AccountsPage } from './modules/accounts/AccountsPage'
 import { CreditCardFormPage } from './modules/cards/CreditCardFormPage'
 import { CreditCardPage } from './modules/cards/CreditCardPage'
+import { CarryOverPage, ChargePage } from './modules/cards/InvoiceActionPages'
 import { InvoicePage } from './modules/cards/InvoicePage'
 import { CategoriesPage } from './modules/categories/CategoriesPage'
 import { CategoryFormPage } from './modules/categories/CategoryFormPage'
@@ -19,6 +20,7 @@ import { RecurrencesPage } from './modules/schedule/RecurrencesPage'
 import { ScheduledEntriesPage } from './modules/schedule/ScheduledEntriesPage'
 import { ScheduledEntryFormPage } from './modules/schedule/ScheduledEntryFormPage'
 import { SettlementPage } from './modules/schedule/SettlementPage'
+import { RefundPage } from './modules/transactions/RefundPage'
 import { TransactionFormPage } from './modules/transactions/TransactionFormPage'
 import { TransactionsPage } from './modules/transactions/TransactionsPage'
 import { ImportColumnsPage } from './modules/imports/ImportColumnsPage'
@@ -48,6 +50,7 @@ export function AppRoutes() {
           <Route path="movimentacoes/importar/:id/colunas" element={<ImportColumnsPage />} />
           <Route path="movimentacoes/nova" element={<TransactionFormPage />} />
           <Route path="movimentacoes/:id" element={<TransactionFormPage />} />
+          <Route path="movimentacoes/:id/estornar" element={<RefundPage />} />
           <Route path="previstos" element={<ScheduledEntriesPage />} />
           <Route path="previstos/novo" element={<ScheduledEntryFormPage />} />
           <Route path="previstos/quitar" element={<SettlementPage />} />
@@ -66,6 +69,8 @@ export function AppRoutes() {
           <Route path="cartoes/:id" element={<CreditCardPage />} />
           <Route path="cartoes/:id/editar" element={<CreditCardFormPage />} />
           <Route path="cartoes/:id/faturas/:mes" element={<InvoicePage />} />
+          <Route path="cartoes/:id/faturas/:mes/encargo" element={<ChargePage />} />
+          <Route path="cartoes/:id/faturas/:mes/levar-saldo" element={<CarryOverPage />} />
           <Route path="categorias" element={<CategoriesPage />} />
           <Route path="categorias/nova" element={<CategoryFormPage />} />
           <Route path="categorias/:id" element={<CategoryFormPage />} />

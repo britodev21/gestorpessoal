@@ -1,5 +1,5 @@
 import type { ApiClient } from './apiClient'
-import type { Transaction, TransactionFilters, TransactionInput, TransactionPage } from './types'
+import type { Transaction, TransactionFilters, TransactionInput, TransactionPage, RefundInput } from './types'
 
 /** Query string da lista, só com os filtros definidos, sempre na mesma ordem. */
 function queryOf(filters: TransactionFilters): string {
@@ -30,6 +30,9 @@ export function createTransactionApi(client: ApiClient) {
       client.request<Transaction>('/transactions', { method: 'POST', body: json(input), tenant: true }),
     updateTransaction: (id: string, input: TransactionInput) =>
       client.request<Transaction>(`/transactions/${id}`, { method: 'PUT', body: json(input), tenant: true }),
+    /** Estorno de uma compra no cartão (RN-110). */
+    refund: (id: string, input: RefundInput) =>
+      client.request<Transaction>(`/transactions/${id}/refunds`, { method: 'POST', body: json(input), tenant: true }),
     cancelTransaction: (id: string, reason: string) =>
       client.request<Transaction>(`/transactions/${id}/cancel`, { method: 'POST', body: json({ reason }), tenant: true }),
   }

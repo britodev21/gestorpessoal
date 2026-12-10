@@ -533,6 +533,30 @@ describe('TransactionFormPage', () => {
       expect(within(screen.getByLabelText('Para')).queryByRole('option', { name: /cartão/ })).not.toBeInTheDocument()
     })
 
+    it('offers to refund a card purchase and shows what was refunded', async () => {
+      renderApp('/movimentacoes/t9', withCard((path) =>
+        path === '/transactions/t9' ? json(200, { ...compraCartao, refundedAmount: '20.00' }) : undefined))
+
+      expect(await screen.findByRole('link', { name: 'Estornar' })).toHaveAttribute('href', '/movimentacoes/t9/estornar')
+      expect(screen.getByText(/Já estornado: R\$\s20,00/)).toBeInTheDocument()
+    })
+
+    it('a refund only changes its description and notes', async () => {
+      const refund = { ...compraCartao, id: 'r1', type: 'REFUND' as const, amount: '20.00', description: 'Estorno: Geladeira',
+        installmentCount: null, invoices: [], refundedTransactionId: 't9', refundedAmount: null }
+      renderApp('/movimentacoes/r1', withCard((path) => (path === '/transactions/r1' ? json(200, refund) : undefined)))
+
+      expect(await screen.findByText('Estorno de uma compra no cartão: só a descrição e as observações mudam.'))
+        .toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Ver a compra' })).toHaveAttribute('href', '/movimentacoes/t9')
+      expect(screen.getByLabelText('Valor')).toBeDisabled()
+      expect(screen.getByLabelText('Data')).toBeDisabled()
+      expect(screen.getByLabelText('Categoria')).toBeDisabled()
+      expect(screen.getByLabelText('Descrição')).toBeEnabled()
+      expect(screen.queryByRole('group', { name: 'Tipo' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Meio de pagamento')).not.toBeInTheDocument()
+    })
+
     it('locks amount, date, account and installments when editing a purchase (decisão 76)', async () => {
       const fetchMock = renderApp('/movimentacoes/t9', withCard((path, init) => {
         if (path === '/transactions/t9' && init?.method === 'PUT') return json(200, compraCartao)

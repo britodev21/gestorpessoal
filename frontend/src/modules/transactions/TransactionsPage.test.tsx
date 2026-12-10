@@ -54,6 +54,16 @@ describe('TransactionsPage', () => {
     expect(transactionRequests(fetchMock)[0]).not.toContain('includeCanceled')
   })
 
+  it('mostra o estorno como dinheiro que volta, com a categoria da compra', async () => {
+    const estorno = { ...mercado, id: 'r1', type: 'REFUND' as const, amount: '20.00', description: 'Estorno: Mercado',
+      paymentMethod: 'CREDIT_CARD' as const, refundedTransactionId: 't1' }
+    renderApp('/movimentacoes?mes=2026-12', api(() => pageOf([estorno])))
+
+    const row = await screen.findByRole('link', { name: /Estorno: Mercado/ })
+    expect(row).toHaveTextContent(/\+\sR\$\s20,00/)
+    expect(row).toHaveTextContent('Estorno · Moradia')
+  })
+
   it('mostra as canceladas só com o filtro', async () => {
     const fetchMock = renderApp('/movimentacoes?mes=2026-12', api((path) =>
       pageOf(path.includes('includeCanceled=true') ? [mercado, uberCancelado] : [mercado])))

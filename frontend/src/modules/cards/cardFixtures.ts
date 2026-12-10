@@ -3,7 +3,7 @@ import type { Account, CreditCard, Invoice } from '../../services/types'
 /** Fatura de fevereiro/2027 do Nubank, ainda aberta, sem compras (a fatura atual de quem compra em 15/01/2027). */
 export const emptyFebruary: Invoice = {
   month: '2027-02', closingDate: '2027-02-03', dueDate: '2027-02-10', totalAmount: '0.00', paidAmount: '0.00',
-  remainingAmount: '0.00', status: 'OPEN', entryId: null, items: null,
+  remainingAmount: '0.00', credit: '0.00', status: 'OPEN', entryId: null, items: null,
 }
 
 /** Cartão Nubank (conta c1), limite 5.000, fecha dia 3 e vence dia 10, sem compras. */
