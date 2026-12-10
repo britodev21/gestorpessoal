@@ -120,7 +120,11 @@ public class DashboardService {
 
     /** Despesas do mês por categoria, da maior para a menor (RN-17). */
     private List<DashboardResponse.CategoryAmount> categories(YearMonth month) {
-        Map<UUID, BigDecimal> sums = transactions.expensesByCategory(month.atDay(1), month.atEndOfMonth());
+        return sortedCategories(transactions.expensesByCategory(month.atDay(1), month.atEndOfMonth()));
+    }
+
+    /** As somas por categoria da maior para a menor; no empate, pela categoria, para a ordem não variar. */
+    static List<DashboardResponse.CategoryAmount> sortedCategories(Map<UUID, BigDecimal> sums) {
         return sums.entrySet().stream()
                 .sorted(Map.Entry.<UUID, BigDecimal>comparingByValue(Comparator.reverseOrder())
                         .thenComparing(Map.Entry.comparingByKey()))

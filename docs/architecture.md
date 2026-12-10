@@ -1222,7 +1222,49 @@ O preço do Pro e os dias de teste vêm da configuração (`PRO_PRICE`, padrão 
 - **Lista vazia:** mostra "Nada vence nos próximos N dias." e o botão "Ver tudo".
 - **Servidor:** nada muda; a lista já aceitava o fim do vencimento (`to`).
 
-## 11. Em aberto
+### 10.21 Resumo (pedido pelo usuário em 2026-12-10; conteúdo e lugar aprovados por ele)
+
+**Para quê:** ver para onde foi o dinheiro num período escolhido: o mês, a semana ou o dia. A visão geral só mostra o mês atual. O uso é eventual, então a tela fica no menu sem destaque e o app continua rápido no dia a dia.
+
+**Onde:**
+- **Rota:** `/resumo`.
+- **Menu:** no computador, o item "Resumo" fica no menu lateral, depois de Contas. No celular, fica dentro do "Mais", depois de Categorias.
+- **Visão geral:** os cartões "Despesas do mês", "Receitas do mês" e "Fluxo dos últimos 6 meses" ganham a setinha ↗ no canto, como o "Saldo nas contas". Ela leva ao Resumo do mês.
+
+**Tela:**
+- **Visão:** Dia | Semana | Mês, num controle segmentado; o padrão é Mês.
+  - As setas ‹ › andam um período. A › trava no período de hoje, porque não há futuro.
+  - Na URL ficam `visao=dia` ou `visao=semana` (sem nada = mês) e `data=aaaa-mm-dd` (sem nada = hoje, no fuso do espaço).
+- **Semana:** vai de segunda a domingo.
+- **Números:** "Entrou" e "Saiu" lado a lado, cada um com o selo de variação contra o período anterior inteiro ("vs nov", "vs semana anterior" ou "vs dia anterior"). "Sobrou" (entrou − saiu) fica embaixo.
+- **Gasto por dia** (Mês e Semana): uma barra por dia, na cor das despesas. Tocar ou passar o mouse mostra o dia e o valor; sem toque, mostra o dia de maior gasto. Uma tabela escondida atende o leitor de tela.
+- **Dia:** no lugar das barras, aparece a lista das despesas do dia. É a mesma consulta de Movimentações (`/transactions?from&to&type=EXPENSE`).
+- **Onde foi o dinheiro:** as categorias da maior para a menor, cada uma com barra na cor dela, valor e porcentagem.
+- **Período vazio:** "Nenhum gasto neste período."
+- **Disposição:** no celular, os blocos ocupam a largura toda e os números ficam em par. No computador, gráfico e categorias ficam lado a lado.
+
+**Números:** são os mesmos da visão geral e de Movimentações (RN-17, RN-110).
+- Entram as receitas e despesas não canceladas, pela data.
+- A despesa é líquida dos estornos.
+- A quitação entra pelo dinheiro pago, na categoria do lançamento quitado.
+- A compra no cartão entra na data da compra.
+- Transferência e pagamento de fatura não entram.
+
+**API:** `GET /api/v1/summary?period=DAY|WEEK|MONTH&date=aaaa-mm-dd`. O padrão de `period` é MONTH e o de `date` é hoje no fuso do espaço. Resposta:
+
+```
+{ "period": "MONTH", "from": "2027-01-01", "to": "2027-01-31", "today": "2027-01-15",
+  "income": "5000.00", "expense": "580.00", "result": "4420.00",
+  "previous": { "from": "2026-12-01", "to": "2026-12-31", "income": "0.00", "expense": "0.00" },
+  "days": [ { "date": "2027-01-01", "income": "0.00", "expense": "0.00" }, ... ],
+  "categories": [ { "categoryId": "…", "amount": "380.00" }, ... ] }
+```
+
+- `days` traz todos os dias de `from` a `to`, com zero nos dias sem movimento. No Dia, é um só.
+- `categories` traz as despesas por categoria, da maior para a menor, como a visão geral.
+- `period` ou `date` inválidos dão 400, com o campo em `errors`.
+- Os dados são do espaço ativo (RLS).
+
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
 
@@ -1450,3 +1492,11 @@ Decisões da barra de status do iPhone (§10.19, 2026-12-10; propostas pelo impl
 Decisão do período em "A pagar e receber" (§10.20, 2026-12-10; aprovada pelo usuário):
 
 153. O padrão é 30 dias, e não 7: com 7, uma conta mensal que vence daqui a 10 dias sumiria da lista. O período só limita o futuro, para nenhuma conta vencida sumir da vista.
+
+Decisões do Resumo (§10.21, 2026-12-10; 154 é do usuário, as outras são propostas pelo implementador; revisar no PR):
+
+154. O Resumo fica no menu (lateral no computador, "Mais" no celular), e os cartões de gráfico da visão geral levam a ele pela setinha do canto. Não há botão "Ver resumo".
+155. A variação compara com o período anterior inteiro, como na visão geral (decisão 93). Assim, o mesmo mês mostra o mesmo selo nas duas telas.
+156. A semana vai de segunda a domingo.
+157. O Resumo tem uma consulta própria no servidor (`/summary`). Somar por dia e por categoria no navegador exigiria baixar todas as movimentações do período.
+158. O Dia reaproveita a lista de Movimentações para mostrar o que foi gasto, sem consulta nova.

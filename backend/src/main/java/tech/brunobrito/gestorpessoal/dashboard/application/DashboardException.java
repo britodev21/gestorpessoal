@@ -15,4 +15,14 @@ public class DashboardException extends ApiException {
         return new DashboardException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.",
                 Map.of("month", "Use o formato aaaa-mm."));
     }
+
+    static DashboardException invalidPeriod() {
+        return new DashboardException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.",
+                Map.of("period", "Use DAY, WEEK ou MONTH."));
+    }
+
+    static DashboardException invalidDate() {
+        return new DashboardException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.",
+                Map.of("date", "Use o formato aaaa-mm-dd."));
+    }
 }
