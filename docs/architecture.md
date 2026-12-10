@@ -1143,6 +1143,31 @@ E-mail [            ]  Papel [Membro ▾]  [Convidar]
 
 **Job:** todo dia às 08:00 de Campo Grande (`app.notifications.cron`), um espaço por vez, como o das recorrências (RN-24). Para cada pessoa ativa do espaço, gera o que as preferências pedem. Uma chave por aviso (`dedupe_key`) impede repetir. Depois, quem ligou o e-mail recebe um só e-mail com os avisos novos do dia.
 
+### 10.16 Fase 13 — Planos e assinatura (alinhada em 2026-12-10, aprovação delegada pelo usuário; revisar no PR)
+
+**O que entra:** os planos Grátis e Pro, a assinatura do Pro pelo Mercado Pago (cobrança mensal recorrente) e o bloqueio dos recursos Pro no plano Grátis (RN-140 a RN-147).
+
+| Plano | Inclui |
+|---|---|
+| Grátis | Contas, cartões (compras e faturas), movimentações, categorias, a pagar e receber (previstos, recorrências e parcelamentos), visão geral e agenda |
+| Pro | Tudo do Grátis e mais: importar extratos, cartão avançado (estorno, encargo e levar saldo), empréstimos, notificações e compartilhar o espaço |
+
+O preço do Pro e os dias de teste vêm da configuração (`PRO_PRICE`, padrão R$ 19,90 por mês; `TRIAL_DAYS`, padrão 14): mudam sem mexer no código.
+
+**Telas**
+
+| Rota | Conteúdo |
+|---|---|
+| `/plano` ("Plano" no menu lateral e no "Mais") | O plano atual ("Grátis", "Pro", "Pro · teste até 24/12", "Pro · cortesia", "Pro até 10/02 · cancelado"), o que o Pro inclui e o preço. Para o dono: "Assinar o Pro" (vai ao Mercado Pago) ou "Cancelar assinatura". Os outros veem o plano e "Fale com o dono do espaço" |
+| Avisos de recurso Pro | Quem tenta usar um recurso Pro no plano Grátis vê "Este recurso faz parte do plano Pro." com o link "Ver planos" |
+
+**API**
+- `GET /api/v1/subscription`: plano em vigor, situação, fim do teste ou do período, preço e se o pagamento está disponível.
+- `POST /api/v1/subscription/checkout` (só o dono): cria a assinatura no Mercado Pago e devolve o link de pagamento.
+- `POST /api/v1/subscription/cancel` (só o dono): cancela no Mercado Pago; o Pro vale até o fim do período pago.
+- `POST /api/v1/webhooks/mercadopago` (público, com a assinatura `x-signature` conferida): atualiza a situação pela consulta à API do Mercado Pago.
+- Recurso Pro no Grátis: **402** com `feature`.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1341,3 +1366,11 @@ Decisões da fase 12 (2026-12-10; propostas pelo implementador, aprovação dele
 136. "A cada X dias" conta a partir de uma data fixa (dias desde 01/01/2000 múltiplos de X), sem guardar estado. Mudar X muda a próxima data.
 137. Os limites de gasto são do espaço (valem para todos); as preferências são de cada pessoa.
 138. Todo membro ativo recebe avisos com as próprias preferências. Padrão: tudo ligado no app; e-mail desligado.
+
+Decisões da fase 13 (2026-12-10; propostas pelo implementador, aprovação delegada; revisar no PR):
+
+139. Os espaços que já existiam viram Pro como cortesia, sem fim: nada para de funcionar para quem já usa (inclusive a conta de demonstração).
+140. Espaço novo tem 14 dias de Pro em teste, contados da criação, sem pedir cartão.
+141. No Grátis, o recurso Pro bloqueia só o que é novo (importar, estornar, lançar encargo, levar saldo, novo empréstimo, convidar, novo limite e os avisos do job). Nada some: o que já existe continua visível e pode ser editado ou cancelado.
+142. A assinatura é do espaço e quem paga é o dono. Num espaço compartilhado, o Pro vale para todos os membros.
+143. Cobrança recorrente pelo Mercado Pago (assinatura sem plano associado, com o valor da configuração). O app não guarda dados de cartão; a situação vem sempre da consulta à API do Mercado Pago.

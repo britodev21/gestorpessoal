@@ -214,6 +214,20 @@ Status: **proposta para aprovação** — 2026-12-06
 - **RN-105** — **Situação:** `ACTIVE`; **quitado** quando todas as parcelas estão pagas (calculado, não gravado); `CANCELED` pelo usuário.
 - **RN-106** — **Cancelar o contrato** cancela as parcelas em aberto (com o motivo "Contrato cancelado: {motivo}") e o recebimento, se houver. As parcelas já pagas continuam, com as quitações.
 
+### Planos e assinatura (fase 13, docs/architecture.md §10.16)
+
+- **RN-140** — O plano vale por espaço. Sem assinatura gravada, o espaço tem o Pro em teste por `TRIAL_DAYS` dias (padrão 14) desde a criação; depois, Grátis.
+- **RN-141** — Os espaços que já existiam quando a fase 13 entrou ganham o Pro como cortesia, sem fim.
+- **RN-142** — **Recursos Pro:** importar extratos, estorno, encargo e levar saldo da fatura, empréstimos, notificações (avisos e limites) e convidar pessoas. No Grátis, criar ou executar um deles responde 402 ("Este recurso faz parte do plano Pro."); o que já existe continua visível e pode ser editado ou cancelado. O job de avisos pula os espaços no Grátis.
+- **RN-143** — Só o dono assina e cancela. Assinar cria no Mercado Pago uma assinatura mensal com o preço `PRO_PRICE` (padrão R$ 19,90) e a referência do espaço; a pessoa paga lá e volta para `/plano`.
+- **RN-144** — A situação vem do Mercado Pago:
+  - autorizada → `ACTIVE` (Pro);
+  - pausada ou pendente depois de autorizada → `PAST_DUE` (Pro até 3 dias depois do fim do período);
+  - cancelada → `CANCELED` (Pro até o fim do período pago, depois Grátis).
+- **RN-145** — O webhook só é aceito com a assinatura `x-signature` válida (HMAC-SHA256 com a chave secreta). A situação é sempre lida da API do Mercado Pago, nunca do corpo do aviso.
+- **RN-146** — Sem as credenciais do Mercado Pago, "Assinar" responde 503 ("O pagamento ainda não está disponível.").
+- **RN-147** — O preço do Pro e os dias de teste ficam na configuração e mudam sem alterar o código.
+
 ### Notificações (fase 12, docs/architecture.md §10.15)
 
 - **RN-130** — **Preferências** por pessoa e espaço. Padrões: vencimentos ligado, 3 dias antes; resumo da fatura ligado, a cada 3 dias; limites ligado; e-mail desligado. Dias antes: 0 a 15 (0 = só no dia). A cada: 1 a 30 dias.
