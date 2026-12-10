@@ -631,3 +631,40 @@ export interface InvitationPreview {
   expiresAt: string
   forYou: boolean
 }
+
+export type NotificationType = 'DUE_SOON' | 'DUE_TODAY' | 'OVERDUE' | 'INVOICE_DUE' | 'INVOICE_SUMMARY' | 'SPENDING_LIMIT'
+
+/** Um aviso (docs/architecture.md §10.15); {@code link} é uma rota do app. */
+export interface AppNotification {
+  id: string
+  type: NotificationType
+  title: string
+  body: string | null
+  link: string | null
+  read: boolean
+  createdAt: string
+}
+
+export interface NotificationInbox {
+  unreadCount: number
+  items: AppNotification[]
+}
+
+export interface NotificationPreferences {
+  dueEnabled: boolean
+  dueDaysBefore: number
+  invoiceSummaryEnabled: boolean
+  invoiceSummaryEveryDays: number
+  spendingEnabled: boolean
+  emailEnabled: boolean
+}
+
+/** Limite de gasto do mês; {@code categoryId} nulo é o total do mês. */
+export interface SpendingLimit {
+  id: string
+  categoryId: string | null
+  categoryName: string | null
+  amount: string
+  spent: string
+  percent: number
+}

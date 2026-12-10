@@ -97,6 +97,20 @@ public class TenantService implements TenantAccessVerifier {
         return tenantRepository.findIdsByStatus(TenantStatus.ACTIVE);
     }
 
+    /** As pessoas com vínculo ativo no espaço (os avisos, RN-130). */
+    @Transactional(readOnly = true)
+    public List<UUID> activeMemberIds(UUID tenantId) {
+        return memberRepository.findByTenantIdAndStatusOrderByCreatedAtAscIdAsc(tenantId, MemberStatus.ACTIVE).stream()
+                .map(TenantMember::getUserId).toList();
+    }
+
+    /** O nome do espaço. */
+    @Transactional(readOnly = true)
+    public String tenantName(UUID tenantId) {
+        return tenantRepository.findById(tenantId).map(Tenant::getName)
+                .orElseThrow(() -> new IllegalStateException("Tenant inexistente: " + tenantId));
+    }
+
     /** A data de hoje no fuso do tenant (RN-80). */
     @Transactional(readOnly = true)
     public LocalDate today(UUID tenantId) {
