@@ -36,7 +36,7 @@ class ModuleBoundariesTest {
 
     @ArchTest
     static void modulesAreDiscoveredFromPackages(JavaClasses classes) {
-        assertThat(modules(classes)).contains("account", "auth", "card", "category", "dashboard", "importing", "schedule", "tenant", "transaction",
+        assertThat(modules(classes)).contains("account", "auth", "card", "category", "dashboard", "importing", "loan", "schedule", "tenant", "transaction",
                 "user");
     }
 

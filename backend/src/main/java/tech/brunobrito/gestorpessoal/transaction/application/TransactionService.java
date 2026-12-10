@@ -274,6 +274,59 @@ public class TransactionService {
         return charge.getId();
     }
 
+    /**
+     * O dinheiro do empréstimo que entrou na conta (RN-101), pedido pelo módulo de empréstimos na transação em que ele
+     * grava o contrato: sem categoria e fora das receitas. A conta já foi conferida pelo contrato. Devolve o id.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public UUID createLoanDisbursement(UUID userId, UUID accountId, BigDecimal amount, LocalDate date,
+                                       String description) {
+        UUID tenantId = TenantContextHolder.require();
+        lockAccounts(Stream.of(accountId));
+        FinancialTransaction disbursement = FinancialTransaction.create(tenantId, userId,
+                TransactionType.LOAN_DISBURSEMENT, accountId, null, null, scaled(amount), date,
+                description.length() <= 255 ? description : description.substring(0, 255), null, null);
+        saveNow(disbursement);
+        auditLog.record(ENTITY_TYPE, disbursement.getId(), "CREATE", null, snapshot(disbursement));
+        return disbursement.getId();
+    }
+
+    /** Cancela o recebimento junto com o contrato (RN-106), na transação de quem cancela o contrato. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void cancelLoanDisbursement(UUID id, UUID userId, String reason) {
+        FinancialTransaction disbursement = findForUpdate(id);
+        if (disbursement.isCanceled()) {
+            return;
+        }
+        disbursement.cancel(clock.instant(), userId, reason);
+        auditLog.record(ENTITY_TYPE, id, "CANCEL", Map.of("status", "POSTED"),
+                Map.of("status", "CANCELED", "cancelReason", reason));
+    }
+
+    /** O recebimento do empréstimo só muda descrição e observações (RN-101): o resto segue o contrato. */
+    private TransactionResponse updateDisbursement(FinancialTransaction disbursement, TransactionCommand command) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (command.type() != TransactionType.LOAN_DISBURSEMENT) {
+            errors.put("type", "O tipo do recebimento não muda.");
+        }
+        if (!disbursement.getAccountId().equals(command.accountId())) {
+            errors.put("accountId", "O recebimento segue o contrato do empréstimo.");
+        }
+        if (command.amount() == null || scaled(command.amount()).compareTo(disbursement.getAmount()) != 0) {
+            errors.put("amount", "O recebimento segue o contrato do empréstimo.");
+        }
+        if (command.date() != null && !command.date().equals(disbursement.getDate())) {
+            errors.put("date", "O recebimento segue o contrato do empréstimo.");
+        }
+        if (!errors.isEmpty()) {
+            throw TransactionException.invalid(errors);
+        }
+        Map<String, Object> before = snapshot(disbursement);
+        disbursement.describe(command.description(), command.notes());
+        auditLog.record(ENTITY_TYPE, disbursement.getId(), "UPDATE", before, snapshot(disbursement));
+        return response(disbursement);
+    }
+
     /** "Estorno: {descrição da compra}", dentro dos 255 caracteres da descrição. */
     static String refundDescription(String purchaseDescription) {
         String text = "Estorno: " + purchaseDescription;
@@ -424,6 +477,9 @@ public class TransactionService {
         if (transaction.getType() == TransactionType.REFUND) {
             return updateRefund(transaction, command);
         }
+        if (transaction.getType() == TransactionType.LOAN_DISBURSEMENT) {
+            return updateDisbursement(transaction, command);
+        }
         keepImportedIdentity(transaction, command);
         Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(
                 Stream.concat(accountIdsOf(transaction), accountIdsOf(command)));
@@ -476,6 +532,9 @@ public class TransactionService {
         FinancialTransaction transaction = findForUpdate(id);
         if (transaction.isCanceled()) {
             throw TransactionException.alreadyCanceled();
+        }
+        if (transaction.getType() == TransactionType.LOAN_DISBURSEMENT) {
+            throw TransactionException.fromLoan();
         }
         requireActiveAccounts(transaction, lockAccounts(accountIdsOf(transaction)));
         if (transaction.getType() == TransactionType.EXPENSE
@@ -566,6 +625,9 @@ public class TransactionService {
         Map<String, String> errors = new LinkedHashMap<>();
         if (command.type() == TransactionType.REFUND) {
             throw TransactionException.invalid(Map.of("type", "Para estornar, use \"Estornar\" na compra."));
+        }
+        if (command.type() == TransactionType.LOAN_DISBURSEMENT) {
+            throw TransactionException.invalid(Map.of("type", "O recebimento de empréstimo vem do contrato."));
         }
         boolean transfer = command.type() == TransactionType.TRANSFER;
         UUID currentCategoryId = current == null ? null : current.getCategoryId();

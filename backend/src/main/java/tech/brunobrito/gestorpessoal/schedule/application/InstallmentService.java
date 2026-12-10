@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,15 @@ public class InstallmentService {
     }
 
     /** A posição de uma parcela no plano: "parcela {number} de {count}". */
+    /** Uma parcela do cronograma do empréstimo (RN-103): valor, amortização e juros (nulos na parcela informada). */
+    public record LoanParcel(int number, BigDecimal amount, BigDecimal principal, BigDecimal interest) {
+    }
+
+    /** Uma parcela do empréstimo e o lançamento dela, com a situação efetiva (com atrasado). */
+    public record LoanInstallment(int number, BigDecimal amount, BigDecimal principal, BigDecimal interest,
+                                  LocalDate dueDate, UUID entryId, BigDecimal entryAmount, String status) {
+    }
+
     public record InstallmentPosition(int number, int count) {
     }
 
@@ -173,6 +183,66 @@ public class InstallmentService {
         // grava agora: os itens das faturas apontam para as parcelas
         installments.flush();
         return created;
+    }
+
+    /**
+     * Cria o plano do empréstimo, as parcelas (com amortização e juros) e um lançamento a pagar por parcela,
+     * "{nome} ({k}/{N})", na categoria do contrato, com vencimentos mensais a partir do primeiro (RN-100), na
+     * transação de quem grava o contrato. Devolve o id do plano.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID createLoanPlan(UUID userId, UUID contractId, String name, UUID categoryId, LocalDate firstDueDate,
+                               List<LoanParcel> parcels) {
+        UUID tenantId = TenantContextHolder.require();
+        BigDecimal total = parcels.stream().map(LoanParcel::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        InstallmentPlan plan = plans.save(InstallmentPlan.forLoan(tenantId, userId, contractId, name, total,
+                parcels.size(), firstDueDate, categoryId));
+        int count = parcels.size();
+        for (LoanParcel parcel : parcels) {
+            LocalDate dueDate = firstDueDate.plusMonths(parcel.number() - 1L);
+            Installment installment = installments.save(Installment.forLoan(tenantId, plan.getId(), parcel.number(),
+                    parcel.amount(), dueDate, parcel.principal(), parcel.interest()));
+            entries.save(ScheduledEntry.fromInstallment(tenantId, userId, name + " (" + parcel.number() + "/" + count
+                    + ")", parcel.amount(), dueDate, categoryId, null, installment.getId()));
+        }
+        return plan.getId();
+    }
+
+    /**
+     * Cancela o plano do empréstimo e os lançamentos ainda sem quitação, com "Contrato cancelado: {motivo}" (RN-106),
+     * na transação de quem cancela o contrato.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelLoanPlan(UUID contractId, String reason) {
+        InstallmentPlan plan = plans.findByLoanContractIdForUpdate(contractId)
+                .orElseThrow(() -> new IllegalStateException("Contrato sem plano: " + contractId));
+        plan.cancel(clock.instant(), reason.length() <= REASON_MAX ? reason : reason.substring(0, REASON_MAX));
+        List<UUID> installmentIds = installments.findByPlanIdInOrderByNumber(List.of(plan.getId())).stream()
+                .map(Installment::getId).toList();
+        String entryReason = "Contrato cancelado: " + reason;
+        batch.cancel(entries.findPendingOfInstallmentsForUpdate(installmentIds),
+                entryReason.length() <= REASON_MAX ? entryReason : entryReason.substring(0, REASON_MAX));
+    }
+
+    /** As parcelas de cada contrato pedido, em ordem, com o lançamento e a situação de cada uma (RN-104, RN-105). */
+    @Transactional(readOnly = true)
+    public Map<UUID, List<LoanInstallment>> loanInstallments(Collection<UUID> contractIds) {
+        if (contractIds.isEmpty()) {
+            return Map.of();
+        }
+        List<InstallmentPlan> found = plans.findByLoanContractIdIn(contractIds);
+        Map<UUID, List<Parcel>> parcels = parcelsOf(found.stream().map(InstallmentPlan::getId).toList());
+        LocalDate today = today();
+        Map<UUID, List<LoanInstallment>> result = new HashMap<>();
+        for (InstallmentPlan plan : found) {
+            result.put(plan.getLoanContractId(), parcels.getOrDefault(plan.getId(), List.of()).stream()
+                    .map(parcel -> new LoanInstallment(parcel.installment().getNumber(), parcel.installment().getAmount(),
+                            parcel.installment().getPrincipalAmount(), parcel.installment().getInterestAmount(),
+                            parcel.entry().getDueDate(), parcel.entry().getId(), parcel.entry().getAmount(),
+                            EntryResponse.effectiveStatus(parcel.entry(), today)))
+                    .toList());
+        }
+        return result;
     }
 
     /** Cancela o plano da compra no cartão, se ela foi parcelada (RN-98), com o motivo cortado em 255. */

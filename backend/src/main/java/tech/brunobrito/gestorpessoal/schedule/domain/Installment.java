@@ -40,6 +40,13 @@ public class Installment {
     @Column(name = "due_date", nullable = false)
     private LocalDate dueDate;
 
+    /** Amortização e juros da parcela do empréstimo, quando o sistema os calcula (RN-103). */
+    @Column(name = "principal_amount", precision = 15, scale = 2)
+    private BigDecimal principalAmount;
+
+    @Column(name = "interest_amount", precision = 15, scale = 2)
+    private BigDecimal interestAmount;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -57,6 +64,17 @@ public class Installment {
         return installment;
     }
 
+    /** Parcela de empréstimo com amortização e juros (nulos na parcela informada, RN-103). */
+    public static Installment forLoan(UUID tenantId, UUID planId, int number, BigDecimal amount, LocalDate dueDate,
+                                      BigDecimal principalAmount, BigDecimal interestAmount) {
+        Installment installment = create(tenantId, planId, number, amount, dueDate);
+        installment.principalAmount = principalAmount;
+        installment.interestAmount = interestAmount;
+        return installment;
+    }
+
+    public BigDecimal getPrincipalAmount() { return principalAmount; }
+    public BigDecimal getInterestAmount() { return interestAmount; }
     public UUID getId() { return id; }
     public UUID getTenantId() { return tenantId; }
     public UUID getPlanId() { return planId; }

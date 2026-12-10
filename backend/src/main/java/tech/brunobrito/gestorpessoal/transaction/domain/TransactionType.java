@@ -10,5 +10,7 @@ public enum TransactionType {
     EXPENSE,
     TRANSFER,
     OPENING_BALANCE,
-    REFUND
+    REFUND,
+    /** O dinheiro de um empréstimo que entrou na conta (RN-101): soma ao saldo e não é receita. */
+    LOAN_DISBURSEMENT
 }
