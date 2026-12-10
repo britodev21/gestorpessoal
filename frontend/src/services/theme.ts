@@ -12,6 +12,12 @@ const KEY = 'gestor.tema'
 const QUERY = '(prefers-color-scheme: dark)'
 /** A barra do sistema com o fundo da tela de cada tema (`--color-bg`, decisão 112). */
 const BAR_COLOR: Record<Theme, string> = { light: '#efeff1', dark: '#252429' }
+/**
+ * A barra de status do app instalado no iPhone (§10.19, decisão 151). Com "default" o iOS pinta uma barra branca
+ * opaca e ignora o theme-color; no escuro ela fica transparente, o topo do app passa por baixo e o relógio fica
+ * claro. O iPhone lê ao abrir o app; o `public/tema.js` escolhe antes disso.
+ */
+const STATUS_BAR: Record<Theme, string> = { light: 'default', dark: 'black-translucent' }
 
 /** O que `applyTheme` precisa do `matchMedia`. */
 export interface DarkQuery {
@@ -47,6 +53,8 @@ export function applyTheme(preference: ThemePreference, root: HTMLElement = docu
     const theme = resolveTheme(preference, media?.matches ?? false)
     root.dataset.theme = theme
     root.ownerDocument.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOR[theme])
+    root.ownerDocument.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+      ?.setAttribute('content', STATUS_BAR[theme])
   }
   apply()
   if (preference !== 'system' || !media) return () => undefined

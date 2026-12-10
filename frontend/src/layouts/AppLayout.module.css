@@ -13,7 +13,8 @@
   height: 100vh;
   flex-direction: column;
   gap: var(--space-5);
-  padding: var(--space-6) var(--space-4);
+  /* Com a barra de status transparente do iPhone no escuro (§10.19), o conteúdo desce a altura do relógio. */
+  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-4) var(--space-6);
   overflow-y: auto;
   border-right: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -239,7 +240,7 @@
 .main {
   width: 100%;
   max-width: 1120px;
-  padding: var(--space-8) var(--space-8) var(--space-12);
+  padding: calc(var(--space-8) + env(safe-area-inset-top)) var(--space-8) var(--space-12);
 }
 
 @media (min-width: 1440px) {
@@ -255,7 +256,7 @@
   }
 
   .main {
-    padding: var(--space-6);
+    padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-6) var(--space-6);
   }
 }
 
@@ -275,18 +276,20 @@
     flex-direction: row;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
+    /* O topo passa por baixo da barra de status transparente do iPhone no escuro e dá a cor a ela (§10.19). */
+    padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-4) var(--space-3);
     overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--color-border);
-    background: transparent;
+    /* A cor no próprio topo, e não no fundo à parte: o Safari do iPhone pinta a barra de status com a cor do
+       elemento fixo no alto e a relê quando o tema muda (decisão 152). Opaca acima de 75%, como ele pede. */
+    background: color-mix(in srgb, var(--color-surface) 86%, transparent);
   }
 
   /* O desfoque fica num fundo à parte: no próprio topo ele prenderia o menu inferior (fixo) dentro do topo. */
   .sidebar::before {
     position: absolute;
     z-index: -1;
-    background: color-mix(in srgb, var(--color-surface) 86%, transparent);
     content: '';
     inset: 0;
     -webkit-backdrop-filter: saturate(1.4) blur(14px);

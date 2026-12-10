@@ -13,6 +13,8 @@ body,
 }
 
 html {
+  /* O fundo do tema também na raiz: o Safari do iPhone pinta a barra de status com ele quando não há topo fixo. */
+  background-color: var(--color-bg);
   /* Barra de rolagem fina, no tom do tema (§10.17). */
   scrollbar-color: var(--color-scrollbar) transparent;
   -webkit-text-size-adjust: 100%;
