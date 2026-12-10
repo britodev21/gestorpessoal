@@ -1,10 +1,10 @@
 # Testes do backend e do frontend em todo push e PR (docs/architecture.md §10.10).
-# O push no deploy-fase5 roda os testes pelo workflow "Imagens da prévia", que chama este.
+# O push no main roda os testes pelo workflow "Publicação", que chama este.
 name: Testes
 
 on:
   push:
-    branches-ignore: [deploy-fase5]
+    branches-ignore: [main]
   pull_request:
   workflow_call:
 

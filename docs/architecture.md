@@ -968,9 +968,9 @@ Topo de qualquer tela, com versão nova (celular e desktop):
 
 **Deploy (prévia na VPS)**
 
-- A infraestrutura (Dockerfiles, nginx, Compose da VPS, workflows) passa a viver nos branches das fases e vai para o `main` com a revisão. O branch `deploy-fase5` continua sendo o que dispara a publicação.
+- A infraestrutura (Dockerfiles, nginx, Compose da VPS, workflows) passa a viver nos branches das fases e vai para o `main` com a revisão. Desde a integração ao `main` (2026-12-09), o push no `main` dispara a publicação.
 - **Testes automáticos** (GitHub Actions) em todo push e PR: backend (`./mvnw verify` contra um PostgreSQL 18 de serviço) e frontend (lint, testes, build).
-- **Publicação** (push em `deploy-fase5`): testes → imagens marcadas com o commit (`sha-xxxxxxx`) → teste de fumaça (sobe banco, backend e web com o Compose da VPS, cria uma conta e confere `/`, o manifesto, a API e os cabeçalhos) → só então a marca `latest` passa para a versão nova.
+- **Publicação** (push no `main`): testes → imagens marcadas com o commit (`sha-xxxxxxx`) → teste de fumaça (sobe banco, backend e web com o Compose da VPS, cria uma conta e confere `/`, o manifesto, a API e os cabeçalhos) → só então a marca `latest` passa para a versão nova.
 - **Voltar versão:** `GESTOR_TAG=sha-xxxxxxx` no `.env` do projeto na VPS e atualizar.
 - **Contêineres:**
   - nginx sem root (porta 8080), sistema de arquivos só leitura;

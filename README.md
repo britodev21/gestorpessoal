@@ -68,5 +68,5 @@ As variáveis estão em [`backend/.env.example`](backend/.env.example). Em produ
 ## Testes automáticos e deploy
 
 - Todo push e PR roda os testes do backend e do frontend no GitHub Actions (`.github/workflows/testes.yml`).
-- A prévia roda numa VPS com Docker Compose. O push no branch `deploy-fase5` testa, constrói as imagens, faz um teste de fumaça e só então publica. Como atualizar, voltar versão e copiar o banco: [`infrastructure/prod/README.md`](infrastructure/prod/README.md).
+- A prévia roda numa VPS com Docker Compose. O push no `main` testa, constrói as imagens, faz um teste de fumaça e só então publica. Como atualizar, voltar versão e copiar o banco: [`infrastructure/prod/README.md`](infrastructure/prod/README.md).
 - Não há backup automático do banco por enquanto (decisão do usuário, `docs/architecture.md` §10.10).

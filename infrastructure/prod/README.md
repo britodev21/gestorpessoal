@@ -11,15 +11,15 @@ Os dois têm o mesmo endurecimento: nginx sem root na porta 8080, backend e web 
 
 ## Como a prévia é publicada
 
-1. O branch da fase mais nova é integrado ao `deploy-fase5` e enviado ao GitHub.
-2. O workflow **Imagens da prévia** roda:
+1. O trabalho revisado é integrado ao `main` e enviado ao GitHub.
+2. O workflow **Publicação** roda:
    - os **testes** (backend contra um PostgreSQL 18 de serviço e frontend: lint, testes e build);
    - as **imagens** `gestorpessoal-{db,backend,web}:sha-xxxxxxx` (os 7 primeiros caracteres do commit);
    - o **teste de fumaça** (`smoke.sh`), que sobe as três imagens com este Compose e confere a página, o manifesto, os cabeçalhos, o cadastro, uma conta e o envio de um extrato;
    - só então a marca **`latest`** passa para as imagens novas.
 3. Na VPS, o projeto `gestorpessoal` é atualizado (baixa a `latest` e recria os contêineres). As migrações do Flyway rodam quando o backend sobe.
 
-Fora do `deploy-fase5`, todo push e PR roda só os testes (workflow **Testes**).
+Fora do `main`, todo push e PR roda só os testes (workflow **Testes**).
 
 ## Voltar versão
 

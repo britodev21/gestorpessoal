@@ -1,5 +1,5 @@
 # Gestor Pessoal na VPS da Hostinger, atrás do Traefik que já roda lá (HTTPS automático pelo Let's Encrypt).
-# As imagens vêm prontas do GitHub Container Registry (workflow "Imagens da prévia"): nada é compilado na VPS.
+# As imagens vêm prontas do GitHub Container Registry (workflow "Publicação"): nada é compilado na VPS.
 # Variáveis (no .env do projeto): PUBLIC_HOST, POSTGRES_PASSWORD, DB_OWNER_PASSWORD, DB_APP_PASSWORD, JWT_SECRET e,
 # para voltar versão, GESTOR_TAG=sha-xxxxxxx (o padrão é latest).
 # A VPS é dividida com outros projetos: cada serviço tem limite de memória e de log (§10.10).

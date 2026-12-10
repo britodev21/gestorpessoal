@@ -1,12 +1,12 @@
-# Publica as imagens da prévia (banco, backend e web) no GitHub Container Registry (docs/architecture.md §10.10).
+# Publica o app (banco, backend e web) no GitHub Container Registry a cada push no main (docs/architecture.md §10.10).
 # A VPS só baixa as imagens prontas: nada é compilado lá, que é dividida com outros projetos.
 # Ordem: testes → imagens marcadas com o commit (sha-xxxxxxx) → teste de fumaça → a marca latest passa para elas.
 # Uma imagem que não sobe nunca vira latest; para voltar versão, GESTOR_TAG=sha-xxxxxxx no .env da VPS.
-name: Imagens da prévia
+name: Publicação
 
 on:
   push:
-    branches: [deploy-fase5]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: imagens-previa
+  group: publicacao
   cancel-in-progress: false
 
 jobs:
