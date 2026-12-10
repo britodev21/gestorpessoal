@@ -30,7 +30,7 @@ export function LoansPage() {
 
       <ScheduleNav />
 
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando empréstimos…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando empréstimos…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
 
       {state.status === 'ready' && state.data.length === 0 && (

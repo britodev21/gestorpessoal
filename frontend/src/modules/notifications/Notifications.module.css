@@ -29,8 +29,16 @@
   text-decoration: none;
 }
 
-a.row:hover .title {
-  text-decoration: underline;
+a.row {
+  margin: 0 calc(var(--space-3) * -1);
+  padding-right: var(--space-3);
+  padding-left: var(--space-3);
+  border-radius: var(--radius-input);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+a.row:hover {
+  background: var(--color-surface-hover);
 }
 
 .icon {

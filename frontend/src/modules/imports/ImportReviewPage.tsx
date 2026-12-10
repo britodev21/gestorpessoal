@@ -41,7 +41,7 @@ export function ImportReviewPage() {
         <Link to="/movimentacoes/importacoes">Importações anteriores</Link>
       </header>
       <ImportSteps current={3} />
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <Review initial={state.data[0]} importApi={importApi} choices={{

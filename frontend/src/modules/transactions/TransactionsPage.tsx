@@ -146,7 +146,7 @@ export function TransactionsPage() {
         </label>
       </section>
 
-      {!ready && !error && <p className={ui.muted} role="status">Carregando movimentações…</p>}
+      {!ready && !error && <p className={ui.loading} role="status">Carregando movimentações…</p>}
       {error && <FormAlert {...error} />}
 
       {ready && items.length === 0 && (

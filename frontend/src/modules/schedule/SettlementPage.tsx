@@ -48,7 +48,7 @@ export function SettlementPage() {
         <h1 className={ui.title}>{SETTLE_VERB[direction].title}</h1>
         <Link to={direction === 'IN' ? '/previstos?direcao=IN' : '/previstos'}>Voltar para a lista</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {(state.status === 'error' || (state.status === 'ready' && !valid)) && (
         <section className={`${ui.card} ${ui.empty}`}>
           <p className={ui.muted}>

@@ -81,7 +81,7 @@ export function PlanPage() {
           {activeTenant && <p className={ui.muted}>{activeTenant.name}</p>}
         </div>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando plano…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando plano…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {error && <FormAlert {...error} />}
       {returned && (

@@ -30,7 +30,7 @@ export function LoanPage() {
         <h1 className={ui.title}>{state.status === 'ready' ? state.data.name : 'Empréstimo'}</h1>
         <Link to="/previstos/emprestimos">Voltar para empréstimos</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando empréstimo…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando empréstimo…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {error && <FormAlert {...error} />}
       {state.status === 'ready' && (

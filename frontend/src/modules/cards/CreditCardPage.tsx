@@ -25,7 +25,7 @@ export function CreditCardPage() {
 
   return (
     <div className={ui.page}>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando cartão…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando cartão…</p>}
       {state.status === 'error' && (
         <>
           <FormAlert {...state.error} />

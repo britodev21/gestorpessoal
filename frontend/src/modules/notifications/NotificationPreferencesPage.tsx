@@ -29,7 +29,7 @@ export function NotificationPreferencesPage() {
         <h1 className={ui.title}>Preferências de notificação</h1>
         <Link to="/notificacoes">Voltar para notificações</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <>

@@ -19,10 +19,22 @@
   height: 44px;
   place-items: center;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
   color: var(--color-text);
   cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+
+.monthButton:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-hover);
+}
+
+.monthButton:active {
+  transform: scale(0.94);
 }
 
 .calendar {
@@ -56,11 +68,13 @@
   gap: 2px;
   padding: var(--space-1) 2px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-input);
   background: none;
   color: var(--color-text);
   cursor: pointer;
   font: inherit;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
 }
 
 .day:hover {

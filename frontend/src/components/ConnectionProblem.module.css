@@ -16,9 +16,19 @@
 .retry {
   min-height: 44px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: var(--color-accent);
+  box-shadow: var(--shadow-xs);
   color: var(--color-on-accent);
   font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+
+.retry:hover {
+  background: var(--color-accent-hover);
+}
+
+.retry:active {
+  transform: translateY(1px) scale(0.985);
 }

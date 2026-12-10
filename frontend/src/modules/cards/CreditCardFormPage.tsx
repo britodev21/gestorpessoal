@@ -30,7 +30,7 @@ export function CreditCardFormPage() {
         <h1 className={ui.title}>{id ? 'Editar cartão' : 'Novo cartão'}</h1>
         <Link to={id ? `/cartoes/${id}` : '/contas'}>{id ? 'Voltar para o cartão' : 'Voltar para contas'}</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <CardForm key={state.data?.id ?? 'novo'} initial={state.data} cardApi={cardApi} />

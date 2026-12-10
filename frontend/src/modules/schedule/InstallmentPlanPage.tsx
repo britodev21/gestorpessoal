@@ -37,7 +37,7 @@ export function InstallmentPlanPage() {
         <h1 className={ui.title}>{plan?.description ?? 'Parcelamento'}</h1>
         <Link to={LIST_PATH}>Voltar para a lista</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {plan && state.status === 'ready' && (
         <PlanDetail plan={plan} categories={state.data[1]} installmentApi={installmentApi} />

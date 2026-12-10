@@ -3,7 +3,7 @@
 .shell {
   display: grid;
   min-height: 100vh;
-  grid-template-columns: 248px 1fr;
+  grid-template-columns: 252px 1fr;
 }
 
 .sidebar {
@@ -14,15 +14,19 @@
   flex-direction: column;
   gap: var(--space-5);
   padding: var(--space-6) var(--space-4);
+  overflow-y: auto;
   border-right: 1px solid var(--color-border);
   background: var(--color-surface);
+  scrollbar-width: thin;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  padding: 0 var(--space-1);
   font-weight: 700;
+  letter-spacing: var(--tracking-snug);
 }
 
 .mark {
@@ -33,6 +37,7 @@
   place-items: center;
   border-radius: 10px;
   background: var(--color-accent);
+  box-shadow: inset 0 -1px 0 rgb(28 27 32 / 10%);
   color: var(--color-on-accent);
   font-weight: 800;
 }
@@ -42,42 +47,53 @@
   padding: var(--space-2) var(--space-3);
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-input);
+  background: var(--color-surface-sunken);
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .tenantSelect {
   min-height: 40px;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  border-radius: var(--radius-input);
+  background-color: var(--color-surface-sunken);
   color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.tenantSelect:hover {
+  border-color: var(--color-border-strong);
 }
 
 .nav {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
 }
 
 .link {
+  position: relative;
   display: flex;
-  min-height: 44px;
+  min-height: 42px;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
-  border-radius: 10px;
+  border-radius: var(--radius-input);
   color: var(--color-muted);
   font-weight: 500;
   text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
 
 .link:hover {
-  background: var(--color-bg);
+  background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
@@ -90,6 +106,11 @@
 
 .linkIcon {
   flex: none;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.link:hover .linkIcon {
+  transform: translateX(1px);
 }
 
 .short,
@@ -111,6 +132,19 @@
   font-weight: 700;
   line-height: 1.4rem;
   text-align: center;
+  animation: badge-in var(--duration-slow) var(--ease-out) backwards;
+}
+
+@keyframes badge-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* O usuário no menu lateral, como o avatar do Wise (decisão 98). */
@@ -119,6 +153,7 @@
   min-width: 0;
   align-items: center;
   gap: var(--space-3);
+  padding: 0 var(--space-1);
 }
 
 .avatar {
@@ -129,6 +164,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--color-highlight);
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 3px var(--color-border);
   color: var(--color-on-highlight);
   font-size: var(--font-size-sm);
   font-weight: 700;
@@ -139,6 +175,8 @@
   flex-direction: column;
   gap: var(--space-3);
   margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
 }
 
 .content {
@@ -169,6 +207,19 @@
   color: var(--color-text);
   cursor: pointer;
   font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+
+.logout:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-hover);
+}
+
+.logout:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .logout:disabled {
@@ -186,7 +237,19 @@
 }
 
 .main {
-  padding: var(--space-8);
+  width: 100%;
+  max-width: 1120px;
+  padding: var(--space-8) var(--space-10) var(--space-12);
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .shell {
+    grid-template-columns: 232px 1fr;
+  }
+
+  .main {
+    padding: var(--space-6);
+  }
 }
 
 @media (max-width: 768px) {
@@ -195,17 +258,36 @@
     grid-template-rows: auto 1fr;
   }
 
-  /* No celular o topo tem a marca, o espaço e o "Mais". */
+  /* No celular o topo tem a marca, o espaço e o "Mais"; fica preso no alto, com fundo translúcido. */
   .sidebar {
-    position: static;
+    position: sticky;
+    z-index: 25;
+    top: 0;
     height: auto;
     min-width: 0;
     flex-direction: row;
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-3) var(--space-4);
+    overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--color-border);
+    background: transparent;
+  }
+
+  /* O desfoque fica num fundo à parte: no próprio topo ele prenderia o menu inferior (fixo) dentro do topo. */
+  .sidebar::before {
+    position: absolute;
+    z-index: -1;
+    background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+    content: '';
+    inset: 0;
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    backdrop-filter: saturate(1.4) blur(14px);
+  }
+
+  .brand {
+    padding: 0;
   }
 
   .brandName,
@@ -241,6 +323,11 @@
     border-radius: 999px;
     background: var(--color-surface);
     color: var(--color-text);
+    transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+  }
+
+  .bell:active {
+    transform: scale(0.94);
   }
 
   .bellBadge {
@@ -251,11 +338,13 @@
     padding: 0 4px;
     border-radius: 999px;
     background: var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-surface);
     color: var(--color-on-accent);
     font-size: 11px;
     font-weight: 700;
     line-height: 1.2rem;
     text-align: center;
+    animation: badge-in var(--duration-slow) var(--ease-out) backwards;
   }
 
   .moreButton {
@@ -263,13 +352,24 @@
     min-height: 44px;
     align-items: center;
     gap: var(--space-2);
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-4) 0 var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: 999px;
     background: var(--color-surface);
     color: var(--color-text);
     cursor: pointer;
     font: inherit;
+    font-weight: 600;
+    transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+  }
+
+  .moreButton:active {
+    transform: scale(0.96);
+  }
+
+  .moreButton[aria-expanded='true'] {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-hover);
   }
 
   .morePanel {
@@ -278,14 +378,28 @@
     top: calc(100% + var(--space-2));
     right: 0;
     display: flex;
-    width: min(280px, calc(100vw - 32px));
+    width: min(288px, calc(100vw - 32px));
     flex-direction: column;
-    gap: var(--space-4);
-    padding: var(--space-4);
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4) var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-card);
     background: var(--color-surface);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-popover);
+    transform-origin: top right;
+    animation: panel-in var(--duration-base) var(--ease-out) backwards;
+  }
+
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.97);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 
   .moreLink {
@@ -293,9 +407,17 @@
     min-height: 44px;
     align-items: center;
     gap: var(--space-3);
+    margin: 0 calc(var(--space-2) * -1);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-input);
     color: var(--color-text);
     font-weight: 600;
     text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+
+  .moreLink:active {
+    background: var(--color-surface-hover);
   }
 
   .logoutError {
@@ -304,10 +426,11 @@
 
   /* Espaço para o conteúdo não ficar atrás do menu inferior. */
   .main {
+    max-width: none;
     padding: var(--space-4) var(--space-4) calc(104px + env(safe-area-inset-bottom));
   }
 
-  /* O menu inferior flutuante, com o "+" no centro. */
+  /* O menu inferior flutuante, com o "+" no centro; translúcido, como as barras do sistema. */
   .nav {
     position: fixed;
     z-index: 20;
@@ -321,8 +444,10 @@
     padding: var(--space-1) var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: 28px;
-    background: var(--color-surface);
-    box-shadow: var(--shadow-card);
+    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+    box-shadow: var(--shadow-popover);
+    -webkit-backdrop-filter: saturate(1.4) blur(16px);
+    backdrop-filter: saturate(1.4) blur(16px);
   }
 
   .link {
@@ -335,6 +460,23 @@
     padding: var(--space-1) 0;
     border-radius: 20px;
     font-size: var(--font-size-xs);
+  }
+
+  .link:hover {
+    background: transparent;
+  }
+
+  .link:hover .linkIcon {
+    transform: none;
+  }
+
+  .link:active .linkIcon {
+    transform: scale(0.9);
+  }
+
+  .active,
+  .active:hover {
+    background: var(--color-primary-soft);
   }
 
   .short {
@@ -350,7 +492,13 @@
     margin: -22px var(--space-1) 0;
     border-radius: 50%;
     background: var(--color-accent);
-    box-shadow: var(--shadow-card);
+    box-shadow: 0 0 0 4px var(--color-bg), 0 8px 20px -6px rgb(28 27 32 / 40%);
     color: var(--color-on-accent);
+    transition: transform var(--duration-base) var(--ease-out), background-color var(--duration-fast) var(--ease-standard);
+  }
+
+  .fab:active {
+    background: var(--color-accent-hover);
+    transform: scale(0.92);
   }
 }

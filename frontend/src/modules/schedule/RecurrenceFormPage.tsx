@@ -45,7 +45,7 @@ export function RecurrenceFormPage() {
         <h1 className={ui.title}>{title}</h1>
         <Link to={LIST_PATH}>Voltar para a lista</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <RecurrenceForm key={rule?.id ?? 'nova'} initial={rule} accounts={state.data[0]} categories={state.data[1]}

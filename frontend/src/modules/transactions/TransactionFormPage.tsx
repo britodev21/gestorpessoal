@@ -57,7 +57,7 @@ export function TransactionFormPage() {
         <h1 className={ui.title}>{title}</h1>
         <Link to="/movimentacoes">Voltar para movimentações</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && opening && (
         <OpeningBalanceForm key={transaction?.id ?? 'novo-saldo'} initial={transaction} accounts={state.data[0]}
@@ -341,12 +341,14 @@ function TransactionForm({
         {!refund && (
           <fieldset className={styles.typeChoice} disabled={readOnly || settlement || wasPurchase || imported}>
             <legend>Tipo</legend>
-            {TRANSACTION_TYPES.map((option) => (
-              <label key={option} className={styles.typeOption}>
-                <input type="radio" name="type" value={option} checked={type === option} onChange={() => changeType(option)} />
-                {TRANSACTION_TYPE_LABELS[option]}
-              </label>
-            ))}
+            <div className={styles.typeTrack}>
+              {TRANSACTION_TYPES.map((option) => (
+                <label key={option} className={styles.typeOption}>
+                  <input type="radio" name="type" value={option} checked={type === option} onChange={() => changeType(option)} />
+                  {TRANSACTION_TYPE_LABELS[option]}
+                </label>
+              ))}
+            </div>
           </fieldset>
         )}
 

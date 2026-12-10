@@ -49,7 +49,7 @@ export function InvitationPage() {
       <header className={ui.headerRow}>
         <h1 className={ui.title}>Convite</h1>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando convite…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando convite…</p>}
       {state.status === 'error' && (
         <>
           <FormAlert {...state.error} />

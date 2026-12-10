@@ -26,7 +26,7 @@ export function RefundPage() {
         <h1 className={ui.title}>Estornar compra</h1>
         <Link to={`/movimentacoes/${id}`}>Voltar para a compra</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <RefundForm purchase={state.data} transactionApi={transactionApi} />}
     </div>

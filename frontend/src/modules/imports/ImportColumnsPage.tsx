@@ -27,7 +27,7 @@ export function ImportColumnsPage() {
         <Link to="/movimentacoes/importar">Enviar outro arquivo</Link>
       </header>
       <ImportSteps current={2} />
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && <ColumnsForm batch={state.data} importApi={importApi} />}
     </div>

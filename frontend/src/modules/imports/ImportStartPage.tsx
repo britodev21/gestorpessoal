@@ -61,7 +61,7 @@ export function ImportStartPage() {
         <Link to="/movimentacoes">Voltar para movimentações</Link>
       </header>
       <ImportSteps current={1} />
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <form className={`${ui.card} ${ui.form}`} onSubmit={handleSubmit} noValidate>

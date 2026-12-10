@@ -52,7 +52,7 @@ export function ScheduledEntryFormPage() {
         <h1 className={ui.title}>{title}</h1>
         <Link to={listPathFor(direction)}>Voltar para a lista</Link>
       </header>
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && entry?.sourceType === 'INVOICE' && <InvoiceEntryNotice entry={entry} />}
       {state.status === 'ready' && entry?.sourceType !== 'INVOICE' && (

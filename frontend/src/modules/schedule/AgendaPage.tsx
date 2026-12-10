@@ -33,7 +33,7 @@ export function AgendaPage() {
         <h1 className={ui.title}>A pagar e receber</h1>
       </header>
       <ScheduleNav />
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando agenda…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando agenda…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <AgendaView key={state.data[0].month} agenda={state.data[0]} categories={state.data[1]}

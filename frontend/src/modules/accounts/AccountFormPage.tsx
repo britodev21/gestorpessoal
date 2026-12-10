@@ -31,7 +31,7 @@ export function AccountFormPage() {
         <Link to="/contas">Voltar para contas</Link>
       </header>
       {id && <Link to={`/movimentacoes?conta=${id}`}>Ver movimentações</Link>}
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {state.status === 'ready' && (
         <AccountForm key={state.data?.id ?? 'nova'} initial={state.data} accountApi={accountApi} />

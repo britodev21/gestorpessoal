@@ -58,7 +58,7 @@ export function AccountsPage() {
         <Link to="/contas/nova" className={ui.primary}>Nova conta</Link>
       </header>
 
-      {state.status === 'loading' && <p className={ui.muted} role="status">Carregando contas…</p>}
+      {state.status === 'loading' && <p className={ui.loading} role="status">Carregando contas…</p>}
       {state.status === 'error' && <FormAlert {...state.error} />}
       {actionError && <FormAlert {...actionError} />}
 
