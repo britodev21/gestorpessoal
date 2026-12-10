@@ -20,6 +20,7 @@ import tech.brunobrito.gestorpessoal.account.application.AccountService;
 import tech.brunobrito.gestorpessoal.card.domain.CreditCard;
 import tech.brunobrito.gestorpessoal.card.domain.Invoice;
 import tech.brunobrito.gestorpessoal.card.domain.InvoiceItem;
+import tech.brunobrito.gestorpessoal.card.domain.InvoiceItemKind;
 import tech.brunobrito.gestorpessoal.card.infrastructure.CreditCardRepository;
 import tech.brunobrito.gestorpessoal.card.infrastructure.InvoiceItemRepository;
 import tech.brunobrito.gestorpessoal.card.infrastructure.InvoiceRepository;
@@ -122,31 +123,61 @@ public class CreditCardService {
         cards.findById(cardId).orElseThrow(CardException::notFound);
         Invoice invoice = invoices.findByCreditCardIdAndReferenceMonth(cardId, parse(month).atDay(1))
                 .orElseThrow(CardException::invoiceNotFound);
-        return book.views(List.of(invoice), today()).getFirst().withItems(itemsOf(invoice));
+        List<InvoiceResponse.Item> list = itemsOf(invoice);
+        return book.views(List.of(invoice), today()).getFirst().withItems(list, byCategory(list));
     }
 
     /**
-     * Os itens da fatura com a compra como ela está agora (descrição e categoria editáveis, RN-09), pela data da
-     * compra; os de compras canceladas vêm marcados e não entram no total (RN-98).
+     * Os itens da fatura com a movimentação como ela está agora (descrição e categoria editáveis, RN-09), pela data;
+     * os de movimentações canceladas vêm marcados e não entram no total (RN-98). O saldo levado (RN-115) vem com a
+     * data de fechamento da fatura de onde saiu e a descrição do par.
      */
     private List<InvoiceResponse.Item> itemsOf(Invoice invoice) {
         List<InvoiceItem> found = items.findByInvoiceIdIn(List.of(invoice.getId()));
-        Map<UUID, TransactionSummary> purchases = transactions.summaries(found.stream()
-                .map(InvoiceItem::getTransactionId).distinct().toList());
+        Map<UUID, TransactionSummary> movements = transactions.summaries(found.stream()
+                .map(InvoiceItem::getTransactionId).filter(Objects::nonNull).distinct().toList());
         Map<UUID, InstallmentService.InstallmentPosition> positions = installments.positionsOf(found.stream()
                 .map(InvoiceItem::getInstallmentId).filter(Objects::nonNull).toList());
+        Map<UUID, Invoice> related = invoices.findAllById(found.stream().map(InvoiceItem::getRelatedInvoiceId)
+                .filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(Invoice::getId, Function.identity()));
         return found.stream()
-                .map(item -> {
-                    TransactionSummary purchase = purchases.get(item.getTransactionId());
-                    InstallmentService.InstallmentPosition position = item.getInstallmentId() == null
-                            ? new InstallmentService.InstallmentPosition(1, 1)
-                            : positions.get(item.getInstallmentId());
-                    return new InvoiceResponse.Item(item.getTransactionId(), purchase.date(), purchase.description(),
-                            purchase.categoryId(), position.number(), position.count(),
-                            CreditCardResponse.money(item.getAmount()), purchase.canceled());
-                })
+                .map(item -> item.getKind() == InvoiceItemKind.CARRYOVER
+                        ? carryover(invoice, item, related.get(item.getRelatedInvoiceId()))
+                        : movement(item, movements.get(item.getTransactionId()), item.getInstallmentId() == null
+                                ? new InstallmentService.InstallmentPosition(1, 1)
+                                : positions.get(item.getInstallmentId())))
                 .sorted(Comparator.comparing(InvoiceResponse.Item::date)
                         .thenComparing(InvoiceResponse.Item::description))
+                .toList();
+    }
+
+    private static InvoiceResponse.Item movement(InvoiceItem item, TransactionSummary movement,
+                                                 InstallmentService.InstallmentPosition position) {
+        return new InvoiceResponse.Item(item.getTransactionId(), item.getKind(), movement.date(),
+                movement.description(), movement.categoryId(), position.number(), position.count(),
+                CreditCardResponse.money(item.getAmount()), movement.canceled());
+    }
+
+    /** "Saldo da fatura de fevereiro/2027" na fatura que recebe; "Saldo levado para a fatura de março/2027" na outra. */
+    private static InvoiceResponse.Item carryover(Invoice invoice, InvoiceItem item, Invoice other) {
+        boolean incoming = other.getMonth().isBefore(invoice.getMonth());
+        String description = incoming
+                ? "Saldo da fatura de " + InvoiceMonths.label(other.getMonth())
+                : "Saldo levado para a fatura de " + InvoiceMonths.label(other.getMonth());
+        LocalDate date = incoming ? other.getClosingDate() : invoice.getClosingDate();
+        return new InvoiceResponse.Item(null, InvoiceItemKind.CARRYOVER, date, description, null, null, null,
+                CreditCardResponse.money(item.getAmount()), false);
+    }
+
+    /** Soma por categoria dos itens que contam (compras, encargos e estornos não cancelados), do maior ao menor. */
+    private static List<InvoiceResponse.CategoryTotal> byCategory(List<InvoiceResponse.Item> list) {
+        Map<UUID, BigDecimal> sums = new LinkedHashMap<>();
+        list.stream().filter(item -> item.categoryId() != null && !item.canceled())
+                .forEach(item -> sums.merge(item.categoryId(), new BigDecimal(item.amount()), BigDecimal::add));
+        return sums.entrySet().stream()
+                .sorted(Map.Entry.<UUID, BigDecimal>comparingByValue().reversed())
+                .map(entry -> new InvoiceResponse.CategoryTotal(entry.getKey(), CreditCardResponse.money(entry.getValue())))
                 .toList();
     }
 

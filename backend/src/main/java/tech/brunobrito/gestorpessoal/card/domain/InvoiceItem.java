@@ -2,6 +2,8 @@ package tech.brunobrito.gestorpessoal.card.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
@@ -30,8 +32,17 @@ public class InvoiceItem {
     @Column(name = "invoice_id", nullable = false)
     private UUID invoiceId;
 
-    @Column(name = "transaction_id", nullable = false)
+    /** Nulo só no saldo levado (CARRYOVER), que não é movimentação. */
+    @Column(name = "transaction_id")
     private UUID transactionId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "item_kind", nullable = false)
+    private InvoiceItemKind kind;
+
+    /** No saldo levado, a outra fatura do par (RN-115). */
+    @Column(name = "related_invoice_id")
+    private UUID relatedInvoiceId;
 
     @Column(name = "installment_id")
     private UUID installmentId;
@@ -54,6 +65,29 @@ public class InvoiceItem {
         item.transactionId = transactionId;
         item.installmentId = installmentId;
         item.amount = amount;
+        item.kind = InvoiceItemKind.PURCHASE;
+        return item;
+    }
+
+    /** O estorno, negativo, na fatura (RN-112). */
+    public static InvoiceItem refund(UUID tenantId, UUID invoiceId, UUID refundId, BigDecimal amount) {
+        InvoiceItem item = create(tenantId, invoiceId, refundId, null, amount.negate());
+        item.kind = InvoiceItemKind.REFUND;
+        return item;
+    }
+
+    /** O encargo na fatura escolhida (RN-114). */
+    public static InvoiceItem charge(UUID tenantId, UUID invoiceId, UUID chargeId, BigDecimal amount) {
+        InvoiceItem item = create(tenantId, invoiceId, chargeId, null, amount);
+        item.kind = InvoiceItemKind.CHARGE;
+        return item;
+    }
+
+    /** Uma metade do saldo levado: {@code amount} nesta fatura, ligada à outra fatura do par (RN-115). */
+    public static InvoiceItem carryover(UUID tenantId, UUID invoiceId, UUID relatedInvoiceId, BigDecimal amount) {
+        InvoiceItem item = create(tenantId, invoiceId, null, null, amount);
+        item.kind = InvoiceItemKind.CARRYOVER;
+        item.relatedInvoiceId = relatedInvoiceId;
         return item;
     }
 
@@ -62,6 +96,8 @@ public class InvoiceItem {
     public UUID getInvoiceId() { return invoiceId; }
     public UUID getTransactionId() { return transactionId; }
     public UUID getInstallmentId() { return installmentId; }
+    public InvoiceItemKind getKind() { return kind; }
+    public UUID getRelatedInvoiceId() { return relatedInvoiceId; }
     public BigDecimal getAmount() { return amount; }
     public Instant getCreatedAt() { return createdAt; }
 }

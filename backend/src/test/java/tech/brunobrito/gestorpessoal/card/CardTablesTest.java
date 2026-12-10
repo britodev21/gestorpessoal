@@ -96,8 +96,7 @@ class CardTablesTest extends IntegrationTest {
         assertSqlState(CHECK_VIOLATION, () -> invoice(s, "2027-03-02"));
         invoice(s, "2027-03-01");
         assertSqlState(UNIQUE_VIOLATION, () -> invoice(s, "2027-03-01"));
-        assertSqlState(CHECK_VIOLATION, () -> execInTenant(s.tenant(),
-                "update invoices set total_amount = -1 where credit_card_id = ?", s.card()));
+        // Total negativo é crédito desde a fase 9 (RN-112, decisão 121): CardAdvancedTablesTest.anInvoiceCanHoldACredit.
     }
 
     @Test

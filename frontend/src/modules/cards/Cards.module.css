@@ -247,3 +247,65 @@
     justify-content: flex-start;
   }
 }
+
+/* Crédito e estorno: valor a favor (RN-112), na cor de positivo. */
+.credit {
+  color: var(--color-positive);
+}
+
+/* Resumo da fatura por categoria (§10.12): barra na cor da categoria, nome e valor em texto. */
+.categoryBars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Desktop: nome, barra e valor numa linha, com a coluna do valor fixa para as barras começarem e terminarem juntas. */
+.categoryBar {
+  display: grid;
+  align-items: center;
+  gap: var(--space-3);
+  grid-template-areas: 'name bar value';
+  grid-template-columns: minmax(84px, 9rem) minmax(0, 1fr) 7.5rem;
+}
+
+.barValue {
+  grid-area: value;
+  text-align: right;
+}
+
+/* Celular: nome e valor na primeira linha, a barra inteira embaixo. */
+@media (max-width: 600px) {
+  .categoryBar {
+    row-gap: var(--space-1);
+    grid-template-areas: 'name value' 'bar bar';
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.categoryName {
+  grid-area: name;
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barTrack {
+  grid-area: bar;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: 999px;
+  background: var(--color-chart-expense);
+}

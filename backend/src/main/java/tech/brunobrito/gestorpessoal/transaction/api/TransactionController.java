@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tech.brunobrito.gestorpessoal.transaction.application.TransactionFilter;
 import tech.brunobrito.gestorpessoal.transaction.application.TransactionPage;
 import tech.brunobrito.gestorpessoal.transaction.application.TransactionResponse;
+import tech.brunobrito.gestorpessoal.transaction.application.RefundCommand;
 import tech.brunobrito.gestorpessoal.transaction.application.TransactionService;
 import tech.brunobrito.gestorpessoal.transaction.domain.TransactionType;
 
@@ -63,6 +64,15 @@ public class TransactionController {
     @PutMapping("/{id}")
     TransactionResponse update(@PathVariable UUID id, @Valid @RequestBody TransactionRequest request) {
         return transactionService.updateTransaction(id, request.toCommand());
+    }
+
+    /** Estorno de uma compra no cartão (RN-110 a RN-112). */
+    @PostMapping("/{id}/refunds")
+    ResponseEntity<TransactionResponse> refund(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt,
+                                               @Valid @RequestBody RefundRequest request) {
+        TransactionResponse refund = transactionService.refund(userId(jwt), id,
+                new RefundCommand(request.amount(), request.date(), request.description()));
+        return ResponseEntity.created(URI.create(BASE_PATH + "/" + refund.id())).body(refund);
     }
 
     @PostMapping("/{id}/cancel")

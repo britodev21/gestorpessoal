@@ -164,6 +164,10 @@ public class TransactionService {
                 .forEach(allocation -> sums.merge(allocation.entryCategoryId(),
                         allocation.amount().add(allocation.interestAmount()).subtract(allocation.discountAmount()),
                         BigDecimal::add)));
+        // O estorno desconta o gasto da categoria da compra no mês da sua data (RN-110).
+        repository.findAll(specification(new TransactionFilter(from, to, null, null, TransactionType.REFUND, false),
+                false, Set.of())).forEach(refund -> sums.merge(refund.getCategoryId(), refund.getAmount().negate(),
+                BigDecimal::add));
         return sums;
     }
 
@@ -180,14 +184,100 @@ public class TransactionService {
         List<UUID> ids = transactions.stream().map(FinancialTransaction::getId).toList();
         Map<UUID, List<SettlementAllocation>> allocations = settlements.allocationsOf(ids);
         Map<UUID, CardPurchases.PurchaseInfo> purchases = cardPurchases.purchasesOf(ids);
+        Map<UUID, BigDecimal> refunded = refundedAmounts(purchases.keySet());
         return transactions.stream()
                 .map(t -> TransactionResponse.from(t, allocations.getOrDefault(t.getId(), List.of()),
-                        purchases.get(t.getId())))
+                        purchases.get(t.getId()), refunded.get(t.getId())))
                 .toList();
     }
 
     private TransactionResponse response(FinancialTransaction transaction) {
         return responses(List.of(transaction)).getFirst();
+    }
+
+    /** O já estornado de cada compra (RN-111); compra sem estorno fica com zero. */
+    private Map<UUID, BigDecimal> refundedAmounts(Collection<UUID> purchaseIds) {
+        Map<UUID, BigDecimal> result = new HashMap<>();
+        purchaseIds.forEach(id -> result.put(id, BigDecimal.ZERO.setScale(2)));
+        if (!purchaseIds.isEmpty()) {
+            repository.sumPostedRefunds(purchaseIds).forEach(row -> result.put((UUID) row[0], (BigDecimal) row[1]));
+        }
+        return result;
+    }
+
+    /**
+     * Estorna parte ou toda uma compra no cartão (RN-110 a RN-112): cria a movimentação REFUND na conta do cartão, com
+     * a categoria da compra, e o item negativo na fatura. A compra e a conta ficam travadas até o fim, para dois
+     * estornos ao mesmo tempo não passarem do valor da compra.
+     */
+    @Transactional
+    public TransactionResponse refund(UUID userId, UUID purchaseId, RefundCommand command) {
+        UUID tenantId = TenantContextHolder.require();
+        FinancialTransaction purchase = findForUpdate(purchaseId);
+        Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(accountIdsOf(purchase));
+        if (purchase.isCanceled()) {
+            throw TransactionException.canceled();
+        }
+        if (purchase.getType() != TransactionType.EXPENSE || !isCard(accounts.get(purchase.getAccountId()))) {
+            throw TransactionException.notRefundable();
+        }
+        requireActiveAccounts(purchase, accounts);
+        LocalDate today = tenantService.today(tenantId);
+        LocalDate date = command.date() == null ? today : command.date();
+        BigDecimal left = purchase.getAmount().subtract(refundedAmounts(List.of(purchaseId)).get(purchaseId));
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (command.amount() == null || command.amount().signum() <= 0) {
+            errors.put("amount", "O valor deve ser maior que zero.");
+        } else if (scaled(command.amount()).compareTo(left) > 0) {
+            errors.put("amount", "O estorno passa do valor da compra que falta estornar (" + Money.brl(left) + ").");
+        }
+        if (date.isBefore(purchase.getDate())) {
+            errors.put("date", "O estorno não pode ser antes da compra.");
+        } else if (date.isAfter(today)) {
+            errors.put("date", "A data não pode estar no futuro.");
+        }
+        if (!errors.isEmpty()) {
+            throw TransactionException.invalid(errors);
+        }
+        String description = command.description() == null || command.description().isBlank()
+                ? refundDescription(purchase.getDescription()) : command.description().strip();
+        FinancialTransaction refund = FinancialTransaction.refund(tenantId, userId, purchase, scaled(command.amount()),
+                date, description);
+        saveNow(refund);
+        Map<String, Object> after = snapshot(refund);
+        after.put("refundedTransactionId", purchaseId);
+        cardPurchases.refunded(userId, new CardPurchases.RefundRecord(refund.getId(), purchaseId,
+                refund.getAccountId(), refund.getAmount(), date));
+        auditLog.record(ENTITY_TYPE, refund.getId(), "CREATE", null, after);
+        return response(refund);
+    }
+
+    /**
+     * Encargo no cartão (RN-114), pedido pelo módulo de cartões na transação em que ele põe o item na fatura escolhida:
+     * despesa na conta do cartão, com as validações de sempre (categoria de despesa ativa, data até hoje), mas sem a
+     * regra de em que fatura cai uma compra. Devolve o id da movimentação.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public UUID createCardCharge(UUID userId, UUID accountId, UUID categoryId, BigDecimal amount, LocalDate date,
+                                 String description) {
+        UUID tenantId = TenantContextHolder.require();
+        TransactionCommand command = new TransactionCommand(TransactionType.EXPENSE, accountId, null, categoryId,
+                amount, date, description, null, null, null);
+        Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(accountIdsOf(command));
+        LocalDate valid = validate(tenantId, command, accounts, null, false);
+        FinancialTransaction charge = FinancialTransaction.create(tenantId, userId, TransactionType.EXPENSE, accountId,
+                null, categoryId, scaled(amount), valid, description, PaymentMethod.CREDIT_CARD, null);
+        saveNow(charge);
+        Map<String, Object> after = snapshot(charge);
+        after.put("charge", true);
+        auditLog.record(ENTITY_TYPE, charge.getId(), "CREATE", null, after);
+        return charge.getId();
+    }
+
+    /** "Estorno: {descrição da compra}", dentro dos 255 caracteres da descrição. */
+    static String refundDescription(String purchaseDescription) {
+        String text = "Estorno: " + purchaseDescription;
+        return text.length() <= 255 ? text : text.substring(0, 255);
     }
 
     /**
@@ -331,6 +421,9 @@ public class TransactionService {
         if (transaction.isCanceled()) {
             throw TransactionException.canceled();
         }
+        if (transaction.getType() == TransactionType.REFUND) {
+            return updateRefund(transaction, command);
+        }
         keepImportedIdentity(transaction, command);
         Map<UUID, Optional<AccountSummary>> accounts = lockAccounts(
                 Stream.concat(accountIdsOf(transaction), accountIdsOf(command)));
@@ -346,6 +439,33 @@ public class TransactionService {
         return response(transaction);
     }
 
+    /** O estorno só muda descrição e observações (RN-113): valor, data, conta e categoria vêm da compra. */
+    private TransactionResponse updateRefund(FinancialTransaction refund, TransactionCommand command) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (command.type() != TransactionType.REFUND) {
+            errors.put("type", "O tipo do estorno não muda.");
+        }
+        if (!refund.getAccountId().equals(command.accountId())) {
+            errors.put("accountId", "O estorno não muda de conta.");
+        }
+        if (!Objects.equals(refund.getCategoryId(), command.categoryId())) {
+            errors.put("categoryId", "A categoria do estorno é a da compra.");
+        }
+        if (command.amount() == null || scaled(command.amount()).compareTo(refund.getAmount()) != 0) {
+            errors.put("amount", "O valor do estorno não muda. Cancele e estorne de novo.");
+        }
+        if (command.date() != null && !command.date().equals(refund.getDate())) {
+            errors.put("date", "A data do estorno não muda. Cancele e estorne de novo.");
+        }
+        if (!errors.isEmpty()) {
+            throw TransactionException.invalid(errors);
+        }
+        Map<String, Object> before = snapshot(refund);
+        refund.describe(command.description(), command.notes());
+        auditLog.record(ENTITY_TYPE, refund.getId(), "UPDATE", before, snapshot(refund));
+        return response(refund);
+    }
+
     /**
      * Cancela a movimentação: sai do saldo e dos totais, com data, autor e motivo, e não pode ser desfeito
      * (RN-08). Cancelar de novo é recusado; movimentação de conta arquivada também (RN-01). Se for uma
@@ -358,6 +478,10 @@ public class TransactionService {
             throw TransactionException.alreadyCanceled();
         }
         requireActiveAccounts(transaction, lockAccounts(accountIdsOf(transaction)));
+        if (transaction.getType() == TransactionType.EXPENSE
+                && refundedAmounts(List.of(id)).get(id).signum() > 0) {
+            throw TransactionException.hasRefunds();
+        }
         transaction.cancel(clock.instant(), userId, reason);
         // grava antes de recalcular os lançamentos e as faturas, para a movimentação já aparecer cancelada
         repository.flush();
@@ -440,6 +564,9 @@ public class TransactionService {
     private LocalDate validate(UUID tenantId, TransactionCommand command, Map<UUID, Optional<AccountSummary>> accounts,
                                FinancialTransaction current, boolean settlement) {
         Map<String, String> errors = new LinkedHashMap<>();
+        if (command.type() == TransactionType.REFUND) {
+            throw TransactionException.invalid(Map.of("type", "Para estornar, use \"Estornar\" na compra."));
+        }
         boolean transfer = command.type() == TransactionType.TRANSFER;
         UUID currentCategoryId = current == null ? null : current.getCategoryId();
         LocalDate today = tenantService.today(tenantId);

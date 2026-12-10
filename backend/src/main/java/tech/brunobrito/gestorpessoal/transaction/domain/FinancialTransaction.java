@@ -81,6 +81,10 @@ public class FinancialTransaction {
     @Column(name = "import_fingerprint", length = 64)
     private String importFingerprint;
 
+    /** No estorno, a compra que ele devolve (RN-110); nulo nos outros tipos. */
+    @Column(name = "refunded_transaction_id", updatable = false)
+    private UUID refundedTransactionId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -103,6 +107,21 @@ public class FinancialTransaction {
         transaction.update(type, accountId, destinationAccountId, categoryId, amount, date, description,
                 paymentMethod, notes);
         return transaction;
+    }
+
+    /** Estorno de uma compra no cartão: na conta do cartão, com a categoria da compra (RN-110). */
+    public static FinancialTransaction refund(UUID tenantId, UUID createdBy, FinancialTransaction purchase,
+                                              BigDecimal amount, LocalDate date, String description) {
+        FinancialTransaction refund = create(tenantId, createdBy, TransactionType.REFUND, purchase.getAccountId(),
+                null, purchase.getCategoryId(), amount, date, description, PaymentMethod.CREDIT_CARD, null);
+        refund.refundedTransactionId = purchase.getId();
+        return refund;
+    }
+
+    /** No estorno, só a descrição e as observações mudam (RN-113). */
+    public void describe(String description, String notes) {
+        this.description = description;
+        this.notes = notes;
     }
 
     /** Substitui os dados da movimentação (RN-09, movimentação comum: tudo pode mudar). */
@@ -158,6 +177,7 @@ public class FinancialTransaction {
     public UUID getCanceledBy() { return canceledBy; }
     public String getCancelReason() { return cancelReason; }
     public String getImportFingerprint() { return importFingerprint; }
+    public UUID getRefundedTransactionId() { return refundedTransactionId; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

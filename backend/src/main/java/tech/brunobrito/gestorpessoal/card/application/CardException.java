@@ -27,6 +27,30 @@ public class CardException extends ApiException {
     }
 
     /** Cancelar a compra deixaria a fatura abaixo do que já foi pago nela (RN-97). */
+    static CardException invalid(Map<String, String> errors) {
+        return new CardException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.", errors);
+    }
+
+    static CardException paidForCharge(String monthLabel) {
+        return new CardException(HttpStatus.CONFLICT, "Fatura já paga", "A fatura de " + monthLabel
+                + " já está paga. Lance o encargo em outra fatura.", Map.of());
+    }
+
+    static CardException stillOpen(String monthLabel) {
+        return new CardException(HttpStatus.CONFLICT, "Fatura aberta", "A fatura de " + monthLabel
+                + " ainda está aberta: o saldo só é levado depois do fechamento.", Map.of());
+    }
+
+    static CardException nothingToCarry(String monthLabel) {
+        return new CardException(HttpStatus.CONFLICT, "Fatura sem saldo", "A fatura de " + monthLabel
+                + " não tem saldo para levar.", Map.of());
+    }
+
+    static CardException nextPaid(String monthLabel) {
+        return new CardException(HttpStatus.CONFLICT, "Fatura seguinte paga", "A fatura de " + monthLabel
+                + " já está paga: não dá para levar o saldo para ela.", Map.of());
+    }
+
     static CardException belowPaid(String monthLabel) {
         return new CardException(HttpStatus.CONFLICT, "Fatura já paga", "Cancelar esta compra deixaria a fatura de "
                 + monthLabel + " abaixo do que já foi pago nela.", Map.of());

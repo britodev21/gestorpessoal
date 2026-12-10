@@ -63,7 +63,7 @@ class InvoiceBook {
                     LocalDate closing = closingOf(card, month);
                     LocalDate due = dueOf(card, month);
                     return new InvoiceResponse(month.toString(), closing, due, money(ZERO), money(ZERO), money(ZERO),
-                            InvoiceStatus.of(today, closing, due, ZERO, ZERO), null, null);
+                            money(ZERO), InvoiceStatus.of(today, closing, due, ZERO, ZERO), null, null, null);
                 });
     }
 
@@ -76,10 +76,11 @@ class InvoiceBook {
     private static InvoiceResponse view(Invoice invoice, InvoicePayment payment, LocalDate today) {
         BigDecimal paid = payment == null ? ZERO : payment.paid();
         BigDecimal remaining = invoice.getTotalAmount().subtract(paid).max(ZERO);
+        BigDecimal credit = paid.subtract(invoice.getTotalAmount()).max(ZERO);
         return new InvoiceResponse(invoice.getMonth().toString(), invoice.getClosingDate(), invoice.getDueDate(),
-                money(invoice.getTotalAmount()), money(paid), money(remaining),
+                money(invoice.getTotalAmount()), money(paid), money(remaining), money(credit),
                 InvoiceStatus.of(today, invoice.getClosingDate(), invoice.getDueDate(), remaining, paid),
-                payment == null ? null : payment.entryId(), null);
+                payment == null ? null : payment.entryId(), null, null);
     }
 
     /** Descrição do lançamento a pagar da fatura: "Fatura Nubank — março/2027" (§12 item 82). */

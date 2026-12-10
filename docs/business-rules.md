@@ -153,7 +153,7 @@ Status: **proposta para aprovação** — 2026-12-06
 - **RN-94** — **Lançamento previsto da fatura**: cada fatura tem um lançamento a pagar (`source_type = INVOICE`, sem categoria) com vencimento igual ao da fatura e valor sempre igual ao total da fatura (soma dos itens). Quando o total muda, o valor do lançamento acompanha e o status é recalculado (RN-11). Se o total chegar a zero sem nada pago, o lançamento é cancelado ("Fatura sem lançamentos") e reaberto se novos itens chegarem.
 - **RN-95** — Compra parcelada: plano `CREDIT_CARD` ligado à transação da compra, com parcelas (RN-32 para arredondamento) e um `invoice_item` por parcela. Parcelas de cartão **não** geram lançamentos previstos próprios: entram no total das faturas.
 - **RN-96** — **Pagar a fatura** = `TRANSFER` da conta pagadora para a conta do cartão, alocada ao lançamento da fatura (RN-15). Nunca uma `EXPENSE`, para não contar o gasto duas vezes. Pagamento menor que o total deixa a fatura `PARTIALLY_PAID`; o restante continua em aberto nessa fatura (sem cálculo de rotativo no MVP).
-- **RN-97** — Uma compra não pode cair numa fatura já `PAID`, nem ser cancelada se isso deixar o total de alguma fatura abaixo do que já foi pago nela. Nesses casos, a operação é recusada com explicação; estornos ficam para depois do MVP.
+- **RN-97** — Uma compra não pode cair numa fatura já `PAID`, nem ser cancelada se isso deixar o total de alguma fatura abaixo do que já foi pago nela. Nesses casos, a operação é recusada com explicação; para devolver parte do valor depois de paga, use o estorno (RN-110).
 - **RN-98** — Cancelar uma compra (RN-08) faz seus itens deixarem de contar no total das faturas (os itens continuam gravados) e cancela o plano de parcelas, se houver.
 - **RN-99** — A fatura está **aberta** enquanto hoje < data de fechamento e **fechada** depois. Isso é calculado, não gravado.
 - **Consequência registrada:** nos relatórios mensais, uma compra parcelada no cartão aparece inteira no mês da compra (decisão do documento original: "a despesa será reconhecida na compra").
@@ -206,6 +206,13 @@ Status: **proposta para aprovação** — 2026-12-06
 - **RN-100** — O contrato gera um plano de parcelamento `LOAN` cujas parcelas geram lançamentos a pagar, como no parcelamento manual. Amortização e juros por parcela podem ser informados (`principal_amount`, `interest_amount`).
 - **A definir na fase:** como registrar o recebimento do valor emprestado (não é receita), sistema de amortização (Price/SAC) e cálculo do saldo devedor.
 
-### Cartões (além do básico)
+### Cartão avançado (fase 9, docs/architecture.md §10.12)
 
-- Rotativo, juros e encargos, estornos de compras, cartões adicionais e importação de fatura.
+- **RN-110** — **Estorno** = movimentação `REFUND` na conta do cartão, ligada à compra (`refunded_transaction_id`), com a categoria da compra. Soma ao saldo da conta do cartão e desconta o gasto da categoria no mês da sua data.
+- **RN-111** — Só compras no cartão (`EXPENSE` ativa numa conta `CREDIT_CARD`) recebem estorno. A soma dos estornos ativos de uma compra não passa do valor dela. A data do estorno não é anterior à da compra nem futura.
+- **RN-112** — O estorno vira um item negativo (`REFUND`) na fatura em que cairia uma compra na data do estorno (RN-93); se essa fatura já tem algum pagamento, vai para a primeira seguinte sem pagamento. A fatura pode ficar com total negativo: é **crédito** ("Crédito de R$ X"), o lançamento a pagar dela é cancelado (RN-94) e o crédito pode ser levado para a fatura seguinte (RN-115).
+- **RN-113** — Cancelar o estorno (RN-08) faz o item deixar de contar; o total da fatura volta a subir. Uma compra com estorno ativo não pode ser cancelada ("Cancele os estornos antes").
+- **RN-114** — **Encargo** = `EXPENSE` na conta do cartão que entra na fatura escolhida (aberta ou fechada, nunca paga), com item `CHARGE`. A categoria sugerida é "Impostos e taxas".
+- **RN-115** — **Levar o saldo para a próxima fatura**: só em fatura fechada (RN-99) com saldo (total − pago) diferente de zero. Cria o par `CARRYOVER` ("Saldo da fatura de {mês}"): −saldo nesta e +saldo na seguinte (com crédito, os sinais se invertem). Esta fatura fica com total igual ao pago: o lançamento dela fica `PAID` ou, sem pagamento, cancelado (RN-94). A fatura seguinte é criada se faltar e não pode estar paga.
+- **RN-116** — Juros e IOF informados no rotativo viram encargos (RN-114) na fatura seguinte, com as descrições "Juros do rotativo" e "IOF do rotativo".
+- **Fora da fase 9:** cartões adicionais, antecipação de parcelas, saque, cashback e importação da fatura do cartão.

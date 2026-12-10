@@ -22,7 +22,7 @@ public record TransactionResponse(UUID id, TransactionType type, TransactionStat
                                   String description, PaymentMethod paymentMethod, String notes, Instant canceledAt,
                                   String cancelReason, List<AllocationResponse> allocations,
                                   Integer installmentCount, UUID creditCardId, List<String> invoices,
-                                  boolean imported) {
+                                  boolean imported, UUID refundedTransactionId, String refundedAmount) {
 
     /** Uma alocação da quitação: o lançamento (descrição e categoria) e os valores. */
     public record AllocationResponse(UUID scheduledEntryId, String description, UUID categoryId, String amount,
@@ -35,9 +35,12 @@ public record TransactionResponse(UUID id, TransactionType type, TransactionStat
         }
     }
 
-    /** {@code purchase} é nulo quando a movimentação não é uma compra no cartão. */
+    /**
+     * {@code purchase} é nulo quando a movimentação não é uma compra no cartão; {@code refunded} é o já estornado da
+     * compra (RN-111), nulo fora das compras no cartão.
+     */
     static TransactionResponse from(FinancialTransaction t, List<SettlementAllocation> allocations,
-                                    CardPurchases.PurchaseInfo purchase) {
+                                    CardPurchases.PurchaseInfo purchase, BigDecimal refunded) {
         return new TransactionResponse(t.getId(), t.getType(), t.getStatus(), t.getAccountId(),
                 t.getDestinationAccountId(), t.getCategoryId(), money(t.getAmount()), t.getDate(), t.getDescription(),
                 t.getPaymentMethod(), t.getNotes(), t.getCanceledAt(), t.getCancelReason(),
@@ -45,7 +48,7 @@ public record TransactionResponse(UUID id, TransactionType type, TransactionStat
                 purchase == null ? null : purchase.installmentCount(),
                 purchase == null ? null : purchase.creditCardId(),
                 purchase == null ? List.of() : purchase.invoices().stream().map(Object::toString).toList(),
-                t.isImported());
+                t.isImported(), t.getRefundedTransactionId(), refunded == null ? null : money(refunded));
     }
 
     static String money(BigDecimal value) {

@@ -19,6 +19,10 @@ public interface CardPurchases {
                           int installmentCount) {
     }
 
+    /** O estorno que acabou de ser gravado: REFUND na conta do cartão, ligado à compra (RN-110). */
+    record RefundRecord(UUID refundId, UUID purchaseId, UUID accountId, BigDecimal amount, LocalDate date) {
+    }
+
     /** Em quantas parcelas e em que faturas (meses, em ordem) a compra caiu, e de que cartão. */
     record PurchaseInfo(UUID creditCardId, int installmentCount, List<YearMonth> invoices) {
     }
@@ -35,6 +39,12 @@ public interface CardPurchases {
      * já foi pago nela (RN-97). Não faz nada se a movimentação não é uma compra no cartão.
      */
     void purchaseCanceled(UUID userId, UUID transactionId, String reason);
+
+    /**
+     * Põe o estorno, como item negativo, na fatura em que cairia uma compra na data dele, ou na primeira seguinte sem
+     * pagamento (RN-112), e recalcula os totais e os lançamentos, na transação de quem chama.
+     */
+    void refunded(UUID userId, RefundRecord refund);
 
     /** As compras entre as movimentações pedidas; quem não é compra no cartão fica de fora do mapa. */
     Map<UUID, PurchaseInfo> purchasesOf(Collection<UUID> transactionIds);

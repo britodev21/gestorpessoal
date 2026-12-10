@@ -1007,6 +1007,53 @@ Topo de qualquer tela, com versão nova (celular e desktop):
 - **Login:** o painel da marca fica amarelo.
 - **Barra do sistema:** acompanha o fundo (`#efeff1` ou `#252429`).
 
+### 10.12 Fase 9 — Cartão avançado (alinhada em 2026-12-10, aprovação delegada pelo usuário; revisar no PR)
+
+**O que entra:** estorno de compra, encargos lançados numa fatura escolhida, rotativo ("levar o restante para a próxima fatura") e o resumo da fatura por categoria. Fica de fora: cartão adicional, antecipação de parcelas, saque, cashback automático e importação da fatura do cartão.
+
+**Estorno (RN-110 a RN-113)**
+- Na compra no cartão (`/movimentacoes/:id`), o botão "Estornar" abre valor (padrão: o que falta estornar), data (padrão: hoje) e descrição (padrão: "Estorno: {descrição da compra}").
+- O estorno é uma movimentação nova, do tipo `REFUND`, na conta do cartão e com a categoria da compra. Ele soma ao saldo do cartão, diminuindo a dívida, e desconta o gasto da categoria no mês da data do estorno.
+- Vira um item negativo na fatura em que cairia uma compra naquela data (RN-93), ou na primeira seguinte sem pagamento. Se o estorno passar das compras, a fatura fica com crédito, e o crédito pode ser levado para a seguinte.
+- Pode ser parcial e mais de um, até o valor da compra. Cancelar o estorno devolve o valor à fatura. A compra com estorno ativo não pode ser cancelada.
+
+**Encargo (RN-114)**
+- Na fatura, "Lançar encargo" abre descrição (ex.: "Anuidade", "IOF", "Juros"), valor, categoria (sugestão: "Impostos e taxas") e data.
+- O encargo é uma despesa no cartão que entra **na fatura escolhida**, e não pela regra da data. Não entra em fatura paga.
+
+**Rotativo (RN-115 e RN-116)**
+- Na fatura fechada com saldo (restante a pagar ou crédito), o botão "Levar o saldo para a próxima fatura" abre juros e IOF (opcionais, só quando há restante a pagar).
+- O saldo sai desta fatura e entra na seguinte, como um par de itens "Saldo da fatura de março" (−X nesta e +X na próxima; com crédito, ao contrário). Não é gasto novo e não vira movimentação.
+- A fatura atual fica paga (ou, sem pagamento, com o lançamento cancelado). Os juros e o IOF viram encargos na fatura seguinte.
+
+**Resumo por categoria:** na tela da fatura, as categorias com o total de cada uma, em barras horizontais, com estornos e encargos no lugar certo.
+
+**Esboço da fatura** (360 px; no desktop, a mesma coluna de até 960 px)
+
+```
+Fatura de março · Nubank                 [Pagar fatura]
+Fechou 03/03 · vence 10/03 · Paga em parte
+Total R$ 1.240,00   Pago R$ 800,00   Restante R$ 440,00
+[Levar o saldo para a próxima fatura] [Lançar encargo]
+
+Por categoria
+Alimentação  ██████████████   R$ 620,00
+Transporte   ██████           R$ 280,00
+Impostos     ██               R$  40,00
+
+Itens
+02/02 Mercado Extra           Alimentação   R$ 312,45
+05/02 Estorno: Uber           Transporte   −R$  28,90
+10/02 Saldo da fatura de fev.               R$ 200,00
+12/02 Anuidade                Impostos      R$  40,00
+```
+
+**API**
+- `POST /api/v1/transactions/{id}/refunds` `{amount, date, description}` → a movimentação de estorno (201).
+- `POST /api/v1/credit-cards/{id}/invoices/{month}/charges` `{description, amount, categoryId, date}` → a fatura (201).
+- `POST /api/v1/credit-cards/{id}/invoices/{month}/carry-over` `{interest, iof}` → a fatura (200).
+- A fatura com itens ganha, em cada item, `kind` (`PURCHASE`, `REFUND`, `CHARGE`, `CARRYOVER`), a descrição e a categoria, e o bloco `byCategory`.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1174,3 +1221,11 @@ Decisões da paleta do Wise (2026-12-09; o pedido é do usuário, os detalhes s�
 117. Verde e vermelho continuam só como cor de valor positivo e negativo, sempre com sinal ou seta: o Wise não tem cor de situação, e o app precisa dela.
 118. O foco do teclado usa a tinta de destaque (amarelo no escuro e carvão no claro) no lugar do azul.
 119. O cartão de destaque e o acento passam a ser o mesmo amarelo: o limão da decisão 97 vira o amarelo do Wise.
+
+Decisões da fase 9 (2026-12-10; o pedido é do usuário, o escopo e os detalhes são do implementador; revisar no PR):
+
+120. O estorno é um tipo novo de movimentação (`REFUND`), e não uma receita: receita inflaria o "entrou no mês", e o estorno precisa descontar o gasto da categoria da compra.
+121. O estorno cai na fatura pela data, como uma compra, e a fatura pode ficar com crédito (total negativo), como nos bancos. Levar o crédito sozinho para a fatura seguinte entraria em cadeia sem fim quando não há compras futuras; quem leva é o usuário, pelo mesmo botão do rotativo.
+122. O rotativo é pedido pelo usuário ("Levar o saldo…"), e não automático no vencimento: o app não sabe se a pessoa pagou fora dele, e mover dívida sem pedir confundiria a agenda.
+123. Juros e IOF do rotativo são informados pelo usuário (o valor vem na fatura do banco), e não calculados: cada banco calcula de um jeito.
+124. O par de itens "Saldo da fatura de março" (−X e +X) mantém a soma dos itens igual ao total em todas as faturas, sem movimentação nova: a dívida já está no saldo do cartão.

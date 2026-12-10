@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -21,6 +22,7 @@ import tech.brunobrito.gestorpessoal.account.application.AccountService;
 import tech.brunobrito.gestorpessoal.card.domain.CreditCard;
 import tech.brunobrito.gestorpessoal.card.domain.Invoice;
 import tech.brunobrito.gestorpessoal.card.domain.InvoiceItem;
+import tech.brunobrito.gestorpessoal.card.domain.InvoiceItemKind;
 import tech.brunobrito.gestorpessoal.card.infrastructure.CreditCardRepository;
 import tech.brunobrito.gestorpessoal.card.infrastructure.InvoiceItemRepository;
 import tech.brunobrito.gestorpessoal.card.infrastructure.InvoiceRepository;
@@ -122,13 +124,41 @@ class CardPurchaseBook implements CardPurchases {
         follow(userId, card, totals);
     }
 
+    /**
+     * O estorno vira item negativo na fatura em que cairia uma compra na data dele; se ela já tem algum pagamento, na
+     * primeira seguinte sem pagamento (RN-112). A fatura pode ficar com crédito (total negativo).
+     */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void refunded(UUID userId, RefundRecord refund) {
+        UUID tenantId = TenantContextHolder.require();
+        CreditCard card = cards.findByAccountIdForUpdate(refund.accountId())
+                .orElseThrow(() -> new IllegalStateException("Conta sem cartão: " + refund.accountId()));
+        YearMonth month = book.monthFor(card, refund.date());
+        Invoice target = invoicesFor(tenantId, card, List.of(month)).getFirst();
+        while (hasPayment(target)) {
+            month = month.plusMonths(1);
+            target = invoicesFor(tenantId, card, List.of(month)).getFirst();
+        }
+        items.save(InvoiceItem.refund(tenantId, target.getId(), refund.refundId(), refund.amount()));
+        items.flush();
+        follow(userId, card, totals(List.of(target)));
+    }
+
+    private boolean hasPayment(Invoice invoice) {
+        InvoiceEntries.InvoicePayment payment = entries.paymentsOf(List.of(invoice.getId())).get(invoice.getId());
+        return payment != null && payment.paid().signum() > 0;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Map<UUID, PurchaseInfo> purchasesOf(Collection<UUID> transactionIds) {
         if (transactionIds.isEmpty()) {
             return Map.of();
         }
-        List<InvoiceItem> found = items.findByTransactionIdIn(transactionIds);
+        List<InvoiceItem> found = items.findByTransactionIdIn(transactionIds).stream()
+                .filter(item -> item.getKind() == InvoiceItemKind.PURCHASE || item.getKind() == InvoiceItemKind.CHARGE)
+                .toList();
         if (found.isEmpty()) {
             return Map.of();
         }
@@ -148,7 +178,7 @@ class CardPurchaseBook implements CardPurchases {
      * As faturas dos meses, na ordem dos meses: as que existem são travadas (em ordem de id); as que faltam são
      * criadas com os dias atuais do cartão (decisão 80).
      */
-    private List<Invoice> invoicesFor(UUID tenantId, CreditCard card, List<YearMonth> months) {
+    List<Invoice> invoicesFor(UUID tenantId, CreditCard card, List<YearMonth> months) {
         List<Invoice> existing = invoices.findByCreditCardIdAndReferenceMonthIn(card.getId(),
                 months.stream().map(month -> month.atDay(1)).toList());
         Map<YearMonth, Invoice> byMonth = new HashMap<>();
@@ -187,9 +217,10 @@ class CardPurchaseBook implements CardPurchases {
     Map<Invoice, BigDecimal> totals(Collection<Invoice> list) {
         List<InvoiceItem> found = items.findByInvoiceIdIn(list.stream().map(Invoice::getId).toList());
         Set<UUID> posted = transactions.postedAmong(found.stream().map(InvoiceItem::getTransactionId)
-                .collect(Collectors.toSet()));
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<UUID, BigDecimal> sums = new HashMap<>();
-        found.stream().filter(item -> posted.contains(item.getTransactionId()))
+        // O saldo levado (sem movimentação) conta sempre; os outros, enquanto a movimentação não for cancelada.
+        found.stream().filter(item -> item.getTransactionId() == null || posted.contains(item.getTransactionId()))
                 .forEach(item -> sums.merge(item.getInvoiceId(), item.getAmount(), BigDecimal::add));
         Map<Invoice, BigDecimal> totals = new LinkedHashMap<>();
         list.stream().sorted(Comparator.comparing(Invoice::getReferenceMonth))
@@ -198,7 +229,7 @@ class CardPurchaseBook implements CardPurchases {
     }
 
     /** Grava os totais e faz o lançamento de cada fatura acompanhar o dela (RN-94). */
-    private void follow(UUID userId, CreditCard card, Map<Invoice, BigDecimal> totals) {
+    void follow(UUID userId, CreditCard card, Map<Invoice, BigDecimal> totals) {
         String name = accounts.getAccount(card.getAccountId()).name();
         totals.forEach((invoice, total) -> {
             invoice.setTotal(total);

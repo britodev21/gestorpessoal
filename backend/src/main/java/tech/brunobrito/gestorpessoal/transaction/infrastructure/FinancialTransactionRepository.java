@@ -49,6 +49,13 @@ public interface FinancialTransactionRepository
     List<FinancialTransaction> findPostedTouching(@Param("accountId") UUID accountId, @Param("from") LocalDate from,
                                                   @Param("to") LocalDate to);
 
+    /** Soma dos estornos não cancelados de cada compra pedida (RN-111): linhas [compra, soma]. */
+    @Query("select t.refundedTransactionId, sum(t.amount) from FinancialTransaction t "
+            + "where t.refundedTransactionId in :purchaseIds "
+            + "and t.status = tech.brunobrito.gestorpessoal.transaction.domain.TransactionStatus.POSTED "
+            + "group by t.refundedTransactionId")
+    List<Object[]> sumPostedRefunds(@Param("purchaseIds") Collection<UUID> purchaseIds);
+
     /** Receitas e despesas com categoria, das mais novas às mais antigas, para sugerir a categoria na importação. */
     @Query("select t from FinancialTransaction t where t.categoryId is not null and t.type in "
             + "(tech.brunobrito.gestorpessoal.transaction.domain.TransactionType.INCOME, "
