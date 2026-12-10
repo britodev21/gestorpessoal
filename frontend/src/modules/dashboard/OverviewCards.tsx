@@ -28,7 +28,7 @@ export function OverviewCards({ dashboard, categories }: { dashboard: Dashboard;
   return (
     <div className={styles.grid}>
       <BalanceCard dashboard={dashboard} />
-      <Card title="Despesas do mês" icon={PieChart} tone="highlight">
+      <Card title="Despesas do mês" icon={PieChart} tone="highlight" action={<SummaryArrow />}>
         <Headline value={dashboard.expense}>
           <TrendBadge trend={trend(dashboard.expense, previous?.expense, previous?.month)} upIsGood={false} />
         </Headline>
@@ -37,7 +37,7 @@ export function OverviewCards({ dashboard, categories }: { dashboard: Dashboard;
         </div>
       </Card>
       <NextDaysCard dashboard={dashboard} />
-      <Card title="Receitas do mês" icon={TrendingUp}>
+      <Card title="Receitas do mês" icon={TrendingUp} action={<SummaryArrow />}>
         <Headline value={dashboard.income}>
           <TrendBadge trend={trend(dashboard.income, previous?.income, previous?.month)} upIsGood />
         </Headline>
@@ -46,7 +46,7 @@ export function OverviewCards({ dashboard, categories }: { dashboard: Dashboard;
         </div>
       </Card>
       <InvoicesCard dashboard={dashboard} />
-      <Card title="Fluxo dos últimos 6 meses" icon={ChartColumn}>
+      <Card title="Fluxo dos últimos 6 meses" icon={ChartColumn} action={<SummaryArrow />}>
         <FlowChart flow={flow} />
       </Card>
     </div>
@@ -83,8 +83,15 @@ function Headline({ value, children }: { value: string; children?: ReactNode }) 
   )
 }
 
+/** A setinha dos cartões de gráfico, que leva ao Resumo do mês (§10.21, decisão 154). */
+function SummaryArrow() {
+  return (
+    <Link to="/resumo" className={styles.round} aria-label="Ver resumo do mês"><ArrowUpRight size={18} /></Link>
+  )
+}
+
 /** Receita que sobe é boa e despesa que sobe é ruim (decisão 94); a seta e o texto sempre dizem a direção. */
-function TrendBadge({ trend: value, upIsGood }: { trend: Trend | null; upIsGood: boolean }) {
+export function TrendBadge({ trend: value, upIsGood }: { trend: Trend | null; upIsGood: boolean }) {
   if (!value) return null
   const good = value.direction === 'same' ? null : (value.direction === 'up') === upIsGood
   const tone = good === null ? styles.same : good ? styles.good : styles.bad

@@ -1,0 +1,349 @@
+/* Resumo (§10.21): números em par, e gráfico e categorias lado a lado no computador. */
+
+/* Dia | Semana | Mês: controle segmentado, como o período de A pagar e receber. */
+.views {
+  display: flex;
+  align-self: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+}
+
+.view {
+  min-height: 36px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.view:hover:not([aria-selected='true']) {
+  color: var(--color-text);
+}
+
+.view:active {
+  transform: scale(0.97);
+}
+
+.view[aria-selected='true'] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+  color: var(--color-text);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.navLabel {
+  flex: 1;
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  letter-spacing: var(--tracking-snug);
+  text-align: center;
+}
+
+.navButton {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+
+.navButton:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-hover);
+}
+
+.navButton:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.navButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.numbers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pair {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* O valor encolhe com a largura do próprio bloco: no celular, "R$ 12.345,67" cabe inteiro em meia tela. */
+.tile {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  container-type: inline-size;
+}
+
+.tileLabel {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.tileValue {
+  font-size: clamp(18px, 13cqi, 30px);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.compared {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+.result {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.resultValue {
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  letter-spacing: var(--tracking-snug);
+}
+
+.panels {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  .panels {
+    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cardTitle {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+
+/* Gasto por dia: barras finas com 2 px de folga, pontas arredondadas e o eixo discreto (dataviz). */
+.daily {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.readout {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.readout strong {
+  color: var(--color-text);
+}
+
+.bars {
+  display: flex;
+  height: 140px;
+  gap: 2px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.column {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.column:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  max-width: 32px;
+  border-radius: 4px 4px 0 0;
+  background: var(--color-chart-expense);
+  opacity: 0.45;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.column:hover .bar,
+.column[aria-pressed='true'] .bar {
+  opacity: 1;
+}
+
+.axis {
+  display: flex;
+  gap: 2px;
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+.axis > span {
+  min-width: 0;
+  flex: 1;
+  overflow: visible;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.axis > .today {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.categories,
+.spent {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.categories {
+  gap: var(--space-4);
+}
+
+.category {
+  display: grid;
+  align-items: center;
+  column-gap: var(--space-3);
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  row-gap: var(--space-2);
+}
+
+.categoryIcon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radius-input);
+  color: #fff;
+}
+
+.category .categoryIcon {
+  grid-row: span 2;
+}
+
+.categoryName {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.categoryValue {
+  font-weight: 600;
+}
+
+.categoryShare {
+  min-width: 4ch;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  text-align: right;
+}
+
+.track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  grid-column: 2 / -1;
+}
+
+.track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.spentRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-3);
+  border-radius: var(--radius-input);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.spentRow:hover {
+  background: var(--color-surface-hover);
+}
+
+.spentInfo {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.spentName {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spentMeta {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.spentValue {
+  color: var(--color-negative);
+  font-weight: 700;
+  white-space: nowrap;
+}

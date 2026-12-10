@@ -1236,7 +1236,7 @@ O preço do Pro e os dias de teste vêm da configuração (`PRO_PRICE`, padrão 
   - As setas ‹ › andam um período. A › trava no período de hoje, porque não há futuro.
   - Na URL ficam `visao=dia` ou `visao=semana` (sem nada = mês) e `data=aaaa-mm-dd` (sem nada = hoje, no fuso do espaço).
 - **Semana:** vai de segunda a domingo.
-- **Números:** "Entrou" e "Saiu" lado a lado, cada um com o selo de variação contra o período anterior inteiro ("vs nov", "vs semana anterior" ou "vs dia anterior"). "Sobrou" (entrou − saiu) fica embaixo.
+- **Números:** "Entrou" e "Saiu" lado a lado, cada um com o selo curto da variação ("↑ 25%") contra o período anterior inteiro. A base vem numa legenda só, embaixo ("Comparado com novembro de 2026", "com a semana anterior" ou "com o dia anterior"), porque "vs semana anterior" em cada selo não cabe em meia tela de celular. "Sobrou" (entrou − saiu) fica embaixo, menor.
 - **Gasto por dia** (Mês e Semana): uma barra por dia, na cor das despesas. Tocar ou passar o mouse mostra o dia e o valor; sem toque, mostra o dia de maior gasto. Uma tabela escondida atende o leitor de tela.
 - **Dia:** no lugar das barras, aparece a lista das despesas do dia. É a mesma consulta de Movimentações (`/transactions?from&to&type=EXPENSE`).
 - **Onde foi o dinheiro:** as categorias da maior para a menor, cada uma com barra na cor dela, valor e porcentagem.

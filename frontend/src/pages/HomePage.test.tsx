@@ -30,6 +30,16 @@ describe('HomePage (visão geral no formato do Wise)', () => {
     expect(await screen.findByRole('link', { name: 'Nova movimentação' })).toHaveAttribute('href', '/movimentacoes/nova?tipo=EXPENSE')
   })
 
+  it('opens the summary from the arrow of each chart card', async () => {
+    renderApp('/', api())
+
+    await screen.findByRole('region', { name: 'Despesas do mês' })
+    for (const name of ['Despesas do mês', 'Receitas do mês', 'Fluxo dos últimos 6 meses']) {
+      expect(within(screen.getByRole('region', { name })).getByRole('link', { name: 'Ver resumo do mês' }))
+        .toHaveAttribute('href', '/resumo')
+    }
+  })
+
   it('shows the month expenses by category with the change against the previous month', async () => {
     renderApp('/', api())
 

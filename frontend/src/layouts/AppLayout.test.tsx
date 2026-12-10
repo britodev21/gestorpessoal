@@ -73,6 +73,7 @@ describe('AppLayout', () => {
     expect(await screen.findByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/contas')
     expect(screen.getByRole('link', { name: 'Categorias' })).toHaveAttribute('href', '/categorias')
     expect(screen.getByRole('link', { name: 'Movimentações' })).toHaveAttribute('href', '/movimentacoes')
+    expect(screen.getByRole('link', { name: 'Resumo' })).toHaveAttribute('href', '/resumo')
   })
 
   it('offers a button to record a new transaction', async () => {
@@ -94,6 +95,7 @@ describe('AppLayout', () => {
     const menu = screen.getByRole('dialog', { name: 'Mais' })
     expect(more).toHaveAttribute('aria-expanded', 'true')
     expect(within(menu).getByRole('link', { name: 'Categorias' })).toHaveFocus()
+    expect(within(menu).getByRole('link', { name: 'Resumo' })).toHaveAttribute('href', '/resumo')
     expect(within(menu).getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument()
     expect(within(menu).getByRole('button', { name: 'Sair' })).toBeInTheDocument()
     await user.keyboard('{Escape}')

@@ -1,5 +1,6 @@
 import {
-  ArrowLeftRight, Bell, CalendarClock, Gem, House, LogOut, type LucideIcon, Menu, Plus, Tags, Users, Wallet,
+  ArrowLeftRight, Bell, CalendarClock, ChartPie, Gem, House, LogOut, type LucideIcon, Menu, Plus, Tags, Users,
+  Wallet,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
@@ -31,6 +32,8 @@ const ITEMS: Item[] = [
   { to: '/movimentacoes', label: 'Movimentações', short: 'Movim.', icon: ArrowLeftRight },
   { to: '/previstos', label: 'A pagar e receber', short: 'A pagar', icon: CalendarClock },
   { to: '/contas', label: 'Contas', short: 'Contas', icon: Wallet, also: '/cartoes' },
+  // O Resumo é de uso eventual: no celular fica no "Mais" (decisão 154).
+  { to: '/resumo', label: 'Resumo', short: 'Resumo', icon: ChartPie, desktopOnly: true },
   { to: '/categorias', label: 'Categorias', short: 'Categorias', icon: Tags, desktopOnly: true },
   { to: '/compartilhar', label: 'Compartilhar', short: 'Compartilhar', icon: Users, desktopOnly: true },
   { to: '/notificacoes', label: 'Notificações', short: 'Avisos', icon: Bell, desktopOnly: true, unread: true },
@@ -279,6 +282,10 @@ function MoreMenu({ onLogout, logoutDisabled }: { onLogout: () => void; logoutDi
           <Link ref={firstRef} to="/categorias" className={styles.moreLink}>
             <Tags size={20} aria-hidden="true" />
             Categorias
+          </Link>
+          <Link to="/resumo" className={styles.moreLink}>
+            <ChartPie size={20} aria-hidden="true" />
+            Resumo
           </Link>
           <Link to="/compartilhar" className={styles.moreLink}>
             <Users size={20} aria-hidden="true" />
