@@ -67,6 +67,7 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
   color: var(--color-text);
+  container-type: inline-size;
 }
 
 /* O cartão de destaque, no amarelo do Wise (decisões 97 e 119). As cores de variação ficam mais escuras para ler sobre o amarelo. */
@@ -312,11 +313,11 @@
 }
 
 .splitValue {
-  font-size: clamp(20px, 2.4vw, 24px);
+  font-size: clamp(17px, 7.4cqi, 24px);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .splitLabel {
