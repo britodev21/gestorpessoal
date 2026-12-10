@@ -30,8 +30,12 @@ public class TransactionTotalsQuery {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<Tuple> query = cb.createTupleQuery();
         Root<FinancialTransaction> root = query.from(FinancialTransaction.class);
-        query.multiselect(cb.sum(amountWhen(cb, root, TransactionType.INCOME)),
-                cb.sum(amountWhen(cb, root, TransactionType.EXPENSE)));
+        // O estorno desconta da despesa (RN-110): a despesa do período é líquida dos estornos.
+        Expression<BigDecimal> netExpense = cb.<BigDecimal>selectCase()
+                .when(cb.equal(root.get("type"), TransactionType.EXPENSE), root.<BigDecimal>get("amount"))
+                .when(cb.equal(root.get("type"), TransactionType.REFUND), cb.neg(root.<BigDecimal>get("amount")))
+                .otherwise(BigDecimal.ZERO);
+        query.multiselect(cb.sum(amountWhen(cb, root, TransactionType.INCOME)), cb.sum(netExpense));
         query.where(specification.toPredicate(root, query, cb));
         Tuple result = entityManager.createQuery(query).getSingleResult();
         return new Sums(orZero(result.get(0, BigDecimal.class)), orZero(result.get(1, BigDecimal.class)));

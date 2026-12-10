@@ -55,7 +55,8 @@ public class InvoiceEntries {
         }
         ScheduledEntry entry = found.get();
         BigDecimal paid = balances.paidAmounts(List.of(entry.getId())).get(entry.getId());
-        if (total.compareTo(paid) < 0) {
+        // Sem pagamento, a fatura pode ficar com crédito (total negativo, RN-112): o lançamento é cancelado.
+        if (total.compareTo(paid) < 0 && paid.signum() > 0) {
             throw new IllegalStateException("O total da fatura ficaria abaixo do já pago: " + invoiceId);
         }
         entry.followInvoice(total, paid, clock.instant());

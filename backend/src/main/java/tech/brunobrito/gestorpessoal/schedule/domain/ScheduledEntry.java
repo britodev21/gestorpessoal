@@ -146,7 +146,7 @@ public class ScheduledEntry {
      * garante que o total não fica abaixo do quitado (RN-97).
      */
     public void followInvoice(BigDecimal total, BigDecimal paid, Instant now) {
-        if (total.signum() == 0) {
+        if (total.signum() <= 0) {
             if (status != EntryStatus.CANCELED) {
                 cancel(now, INVOICE_WITHOUT_ITEMS);
             }

@@ -41,6 +41,16 @@ public class TransactionException extends ApiException {
     }
 
     /** Erros de campo do corpo (conta, categoria, forma da transferência, data), todos de uma vez. */
+    static TransactionException notRefundable() {
+        return new TransactionException(HttpStatus.CONFLICT, "Não é uma compra no cartão",
+                "Só compras no cartão de crédito podem ser estornadas.", Map.of());
+    }
+
+    static TransactionException hasRefunds() {
+        return new TransactionException(HttpStatus.CONFLICT, "Compra com estornos",
+                "Esta compra tem estornos. Cancele os estornos antes de cancelar a compra.", Map.of());
+    }
+
     static TransactionException invalid(Map<String, String> fieldErrors) {
         return new TransactionException(HttpStatus.BAD_REQUEST, "Dados inválidos", "Verifique os campos destacados.",
                 fieldErrors);
