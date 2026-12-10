@@ -58,7 +58,7 @@ docker compose -f docker-compose.vps.yml exec -T db pg_restore -U postgres -d ge
 
 ## Limitações da prévia
 
-- **"Esqueci a senha":** ainda não manda e-mail (precisa de um servidor SMTP). O link aparece no log do backend.
+- **"Esqueci a senha":** manda o e-mail pela caixa `nao-responda@brunobrito.tech` (Hostinger, `smtp.hostinger.com:465`), com limite de 100 envios por dia. Sem `MAIL_HOST` no `.env`, o link aparece no log do backend.
 
 ## Endereço
 
