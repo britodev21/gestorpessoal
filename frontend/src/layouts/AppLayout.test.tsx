@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitForElementToBeRemoved, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { AuthProvider } from '../contexts/AuthContext'
 import { fakeApi, json, sessionResponse } from '../test/fakeApi'
 import { nubankCard } from '../modules/cards/cardFixtures'
 import { renderApp } from '../test/renderApp'
+import { announceLaunch } from '../services/launch'
 import { markUpdateReady, resetPwaState, startInstallWatch } from '../services/pwa'
 import { IPHONE, fakeWindow } from '../test/pwaFakes'
 import { AppLayout } from './AppLayout'
@@ -128,6 +129,31 @@ describe('AppLayout', () => {
     await user.click(within(screen.getByRole('dialog', { name: 'Mais' })).getByRole('button', { name: 'Sair' }))
 
     expect(await screen.findByText('tela de login')).toBeInTheDocument()
+  })
+
+  it('launches the + ball when a new entry is saved and clears it afterwards', async () => {
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+    await screen.findByRole('link', { name: 'Lançar movimentação' })
+    expect(screen.queryByTestId('lancamento')).not.toBeInTheDocument()
+
+    act(() => announceLaunch())
+
+    const ball = screen.getByTestId('lancamento')
+    expect(ball).toHaveAttribute('aria-hidden', 'true')
+    await waitForElementToBeRemoved(ball, { timeout: 3000 })
+  })
+
+  it('skips the launch when the system asks for less motion', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('reduce'), media: query, addEventListener: () => undefined,
+      removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined,
+    }))
+    renderLoggedIn(() => new Response(null, { status: 204 }))
+    await screen.findByRole('link', { name: 'Lançar movimentação' })
+
+    act(() => announceLaunch())
+
+    expect(screen.queryByTestId('lancamento')).not.toBeInTheDocument()
   })
 
   it('keeps Contas marked on the card pages', async () => {

@@ -14,6 +14,7 @@ import { createCategoryApi } from '../../services/categoryApi'
 import { createCreditCardApi } from '../../services/creditCardApi'
 import { createScheduleApi, type ScheduleApi } from '../../services/scheduleApi'
 import { formatDate, formatInstantDate, todayIn } from '../../services/dates'
+import { announceLaunch } from '../../services/launch'
 import { formatMoney, formatMoneyInput, parseMoneyInput, toCents, withSign } from '../../services/money'
 import { createTransactionApi, type TransactionApi } from '../../services/transactionApi'
 import type {
@@ -236,6 +237,7 @@ function TransactionForm({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    const form = event.currentTarget
     // O ref barra o segundo envio antes de o botão ser desabilitado na tela.
     if (submitting.current) return
     const errors: Record<string, string> = {}
@@ -285,6 +287,8 @@ function TransactionForm({
       } else {
         await transactionApi.createTransaction(input)
       }
+      // Lançamento novo (não a edição): a bolinha do "+" decola (§10.18).
+      if (!initial) announceLaunch(form.querySelector('button[type="submit"]'))
       navigate(listPathFor(date))
     } catch (error) {
       showError(error)
@@ -566,6 +570,7 @@ function OpeningBalanceForm({ initial, accounts, accountId, transactionApi }: Op
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    const form = event.currentTarget
     // O ref barra o segundo envio antes de o botão ser desabilitado na tela.
     if (submitting.current || !accountId) return
     const errors: Record<string, string> = {}
@@ -597,6 +602,7 @@ function OpeningBalanceForm({ initial, accounts, accountId, transactionApi }: Op
         navigate(listPathFor(date))
       } else {
         await transactionApi.createTransaction(input)
+        announceLaunch(form.querySelector('button[type="submit"]'))
         navigate('/contas')
       }
     } catch (error) {
