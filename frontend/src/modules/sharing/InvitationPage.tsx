@@ -68,7 +68,7 @@ export function InvitationPage() {
           </p>
           {acceptError && <FormAlert title={acceptError.title} detail={acceptError.detail} />}
           {state.preview.forYou ? (
-            <div className={ui.actions}>
+            <div className={`${ui.actions} ${styles.acceptRow}`}>
               <button type="button" className={ui.primary} onClick={accept} disabled={!online || busy}>
                 Aceitar convite
               </button>

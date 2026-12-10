@@ -132,3 +132,7 @@
   font-size: var(--font-size-lg);
   font-weight: 600;
 }
+
+.acceptRow {
+  align-items: center;
+}
