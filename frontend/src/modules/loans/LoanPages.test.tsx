@@ -50,7 +50,7 @@ describe('LoansPage (/previstos/emprestimos)', () => {
     const row = await screen.findByRole('link', { name: /Financiamento do carro/ })
     expect(row).toHaveAttribute('href', '/previstos/emprestimos/l1')
     expect(row).toHaveTextContent('Banco X')
-    expect(row).toHaveTextContent(/Saldo devedor R\$\s9\.232,77/)
+    expect(row).toHaveTextContent(/Saldo devedor\s*R\$\s9\.232,77/)
     expect(row).toHaveTextContent('1 de 12 pagas')
     expect(row).toHaveTextContent(/Próxima 10\/03\/2027 · R\$\s916,23/)
     expect(row).toHaveTextContent('Ativo')

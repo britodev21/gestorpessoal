@@ -12,6 +12,7 @@ import type { Loan } from '../../services/types'
 import { ScheduleNav } from '../schedule/ScheduleNav'
 import schedule from '../schedule/Schedule.module.css'
 import { LOAN_STATUS_LABELS } from './loanLabels'
+import styles from './Loans.module.css'
 
 /** /previstos/emprestimos: os contratos, com o saldo devedor e a próxima parcela (docs/architecture.md §10.13). */
 export function LoansPage() {
@@ -69,7 +70,10 @@ function LoanRow({ loan }: { loan: Loan }) {
           )}
         </span>
         <span className={schedule.values}>
-          <span className={schedule.amount}>Saldo devedor {formatMoney(loan.balance)}</span>
+          <span className={styles.owed}>
+            <span className={schedule.meta}>Saldo devedor</span>
+            <span className={schedule.amount}>{formatMoney(loan.balance)}</span>
+          </span>
           <span className={schedule.tag}>{LOAN_STATUS_LABELS[loan.status]}</span>
         </span>
       </Link>
