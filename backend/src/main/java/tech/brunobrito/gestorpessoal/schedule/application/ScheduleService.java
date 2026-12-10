@@ -162,6 +162,25 @@ public class ScheduleService {
                 .toList();
     }
 
+    /** Um lançamento a pagar em aberto, sem as faturas de cartão, com o que falta pagar (avisos, RN-131). */
+    public record PayableDue(UUID id, String description, LocalDate dueDate, BigDecimal remaining) {
+    }
+
+    /** Os lançamentos a pagar em aberto (pendentes e parciais, sem faturas) que vencem no período. */
+    @Transactional(readOnly = true)
+    public List<PayableDue> payablesDueBetween(LocalDate from, LocalDate to) {
+        List<ScheduledEntry> open = repository.findByDueDateBetweenAndStatusNotOrderByDueDateAscIdAsc(from, to,
+                        EntryStatus.CANCELED).stream()
+                .filter(entry -> OPEN.contains(entry.getStatus()) && entry.getDirection() == EntryDirection.OUT
+                        && entry.getSourceType() != EntrySourceType.INVOICE)
+                .toList();
+        Map<UUID, BigDecimal> paid = balances.paidAmounts(open.stream().map(ScheduledEntry::getId).toList());
+        return open.stream()
+                .map(entry -> new PayableDue(entry.getId(), entry.getDescription(), entry.getDueDate(),
+                        entry.getAmount().subtract(paid.get(entry.getId()))))
+                .toList();
+    }
+
     /** Os próximos lançamentos em aberto, a pagar e a receber, por vencimento (os atrasados primeiro). */
     @Transactional(readOnly = true)
     public List<EntryResponse> upcoming(int limit) {
