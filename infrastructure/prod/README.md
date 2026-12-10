@@ -60,6 +60,12 @@ docker compose -f docker-compose.vps.yml exec -T db pg_restore -U postgres -d ge
 
 - **"Esqueci a senha":** manda o e-mail pela caixa `nao-responda@brunobrito.tech` (Hostinger, `smtp.hostinger.com:465`), com limite de 100 envios por dia. Sem `MAIL_HOST` no `.env`, o link aparece no log do backend.
 
+## Planos e Mercado Pago (fase 13)
+
+- **Preço e teste:** `PRO_PRICE` (padrão `19.90`, por mês) e `TRIAL_DAYS` (padrão `14`) no `.env`. Mudar e rodar `vps_docker_update` basta.
+- **Ligar o pagamento:** pôr no `.env` o token de acesso de produção da conta do Mercado Pago (`MP_ACCESS_TOKEN`) e a chave secreta do webhook (`MP_WEBHOOK_SECRET`). Sem o token, "Assinar o Pro" responde 503 e a tela avisa que o pagamento ainda não está disponível.
+- **Webhook:** no painel do Mercado Pago (Suas integrações > Webhooks), cadastrar `https://gestor.brunobrito.tech/api/v1/webhooks/mercadopago` com o evento "Planos e assinaturas" (`subscription_preapproval`). A chave secreta mostrada ali é o `MP_WEBHOOK_SECRET`.
+
 ## Endereço
 
 - **Principal:** https://gestor.brunobrito.tech (`PUBLIC_HOST`). O registro A `gestor` aponta para o IP da VPS, no DNS da Hostinger.
