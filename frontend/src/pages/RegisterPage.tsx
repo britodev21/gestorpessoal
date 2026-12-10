@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { FormAlert } from '../components/FormAlert'
 import { FormField } from '../components/FormField'
 import { fieldErrorsOf, toFormError, type FormError } from '../components/apiErrors'
 import { useAuth } from '../contexts/useAuth'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { AuthLayout } from '../layouts/AuthLayout'
+import { returnQuery, returnTarget } from '../services/returnTo'
 import styles from './AuthForm.module.css'
 import { confirmationError, passwordError } from './passwordRules'
 
@@ -13,6 +14,8 @@ export function RegisterPage() {
   const { status, register } = useAuth()
   const online = useOnlineStatus()
   const navigate = useNavigate()
+  const [search] = useSearchParams()
+  const target = returnTarget(search)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -22,7 +25,7 @@ export function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   if (status === 'authenticated') {
-    return <Navigate to="/" replace />
+    return <Navigate to={target} replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -41,7 +44,7 @@ export function RegisterPage() {
     setSubmitting(true)
     try {
       await register(name, email, password)
-      navigate('/', { replace: true })
+      navigate(target, { replace: true })
     } catch (err) {
       setError(toFormError(err))
       setFieldErrors(fieldErrorsOf(err))
@@ -54,7 +57,7 @@ export function RegisterPage() {
     <AuthLayout
       title="Criar conta"
       subtitle="Seu espaço financeiro fica pronto em segundos."
-      footer={<>Já tem conta? <Link to="/entrar">Entrar</Link></>}
+      footer={<>Já tem conta? <Link to={`/entrar${returnQuery(target)}`}>Entrar</Link></>}
     >
       <form className={styles.form} noValidate onSubmit={handleSubmit}>
         {error && <FormAlert title={error.title} detail={error.detail} />}

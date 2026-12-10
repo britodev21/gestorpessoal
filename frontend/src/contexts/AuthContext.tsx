@@ -125,6 +125,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     selectTenant(tenantId) {
       applyTenant(tenants.find((tenant) => tenant.tenantId === tenantId) ?? null)
     },
+    async reloadTenants(tenantId) {
+      const memberships = await services.authApi.getMyTenants()
+      setTenants(memberships)
+      applyTenant(memberships.find((tenant) => tenant.tenantId === tenantId) ?? chooseTenant(memberships))
+    },
   }), [status, user, tenants, activeTenant, services, startSession, clearSession, applyTenant, restore])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

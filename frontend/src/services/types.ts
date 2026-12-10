@@ -597,3 +597,37 @@ export interface LoanInput {
   accountId: string | null
   notes: string | null
 }
+
+/** Uma pessoa do espaço (docs/architecture.md §10.14); {@code you} marca quem está logado. */
+export interface SharingPerson {
+  id: string
+  userId: string
+  name: string
+  email: string
+  role: TenantRole
+  you: boolean
+}
+
+export interface SharingInvitation {
+  id: string
+  email: string
+  role: TenantRole
+  expiresAt: string
+  expired: boolean
+}
+
+export interface SharingMembers {
+  yourRole: TenantRole
+  people: SharingPerson[]
+  /** Só para dono e administradores. */
+  pending: SharingInvitation[]
+}
+
+export interface InvitationPreview {
+  tenantName: string
+  inviterName: string
+  role: TenantRole
+  email: string
+  expiresAt: string
+  forYou: boolean
+}

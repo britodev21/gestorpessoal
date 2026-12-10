@@ -214,6 +214,15 @@ Status: **proposta para aprovação** — 2026-12-06
 - **RN-105** — **Situação:** `ACTIVE`; **quitado** quando todas as parcelas estão pagas (calculado, não gravado); `CANCELED` pelo usuário.
 - **RN-106** — **Cancelar o contrato** cancela as parcelas em aberto (com o motivo "Contrato cancelado: {motivo}") e o recebimento, se houver. As parcelas já pagas continuam, com as quitações.
 
+### Compartilhamento (fase 11, docs/architecture.md §10.14)
+
+- **RN-120** — **Convite:** só dono e administrador convidam, com e-mail e papel `ADMIN` ou `MEMBER`. Vale por 7 dias. O link leva um token aleatório de 32 bytes, guardado só pelo hash (SHA-256). Há no máximo um convite pendente por e-mail e espaço (convidar de novo substitui o anterior). Quem já é membro ativo não é convidado.
+- **RN-121** — **Aceitar:** só quem está logado com o mesmo e-mail do convite (sem diferenciar maiúsculas). A pessoa vira membro ativo com o papel do convite (quem tinha sido removido volta), e o convite fica aceito. Convite vencido, cancelado ou já usado é recusado.
+- **RN-122** — **Reenviar** gera token e prazo novos; o link anterior deixa de valer. **Cancelar** invalida o link.
+- **RN-123** — **Papéis:** o dono troca o papel de administradores e membros. Ninguém vira dono, e o dono não muda de papel.
+- **RN-124** — **Remover:** o dono remove qualquer pessoa, menos a si; o administrador remove só membros. **Sair:** qualquer um, menos o dono. Quem sai ou é removido perde o acesso na hora (o vínculo fica `REMOVED`).
+- **RN-125** — O e-mail do convite sai pelo SMTP. Sem SMTP, o link vai para o log, como o da senha esquecida.
+
 ### Cartão avançado (fase 9, docs/architecture.md §10.12)
 
 - **RN-110** — **Estorno** = movimentação `REFUND` na conta do cartão, ligada à compra (`refunded_transaction_id`), com a categoria da compra. Soma ao saldo da conta do cartão e desconta o gasto da categoria no mês da sua data.

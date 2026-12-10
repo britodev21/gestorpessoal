@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { InvitationPage } from './modules/sharing/InvitationPage'
+import { SharePage } from './modules/sharing/SharePage'
 import { AuthProvider } from './contexts/AuthContext'
 import { AppLayout } from './layouts/AppLayout'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
@@ -77,6 +79,8 @@ export function AppRoutes() {
           <Route path="cartoes/:id/faturas/:mes" element={<InvoicePage />} />
           <Route path="cartoes/:id/faturas/:mes/encargo" element={<ChargePage />} />
           <Route path="cartoes/:id/faturas/:mes/levar-saldo" element={<CarryOverPage />} />
+          <Route path="compartilhar" element={<SharePage />} />
+          <Route path="convites/:token" element={<InvitationPage />} />
           <Route path="categorias" element={<CategoriesPage />} />
           <Route path="categorias/nova" element={<CategoryFormPage />} />
           <Route path="categorias/:id" element={<CategoryFormPage />} />

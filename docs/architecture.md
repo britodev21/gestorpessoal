@@ -1082,6 +1082,36 @@ Cronograma
 
 **API:** `GET/POST /api/v1/loans`, `GET /api/v1/loans/{id}` (com o cronograma) e `POST /api/v1/loans/{id}/cancel`. Para a prévia do formulário, `POST /api/v1/loans/preview` devolve o cronograma sem gravar.
 
+### 10.14 Fase 11 — Compartilhamento do espaço (alinhada em 2026-12-10, aprovação delegada pelo usuário; revisar no PR)
+
+**O que entra:** convidar outra pessoa por e-mail para o espaço financeiro, com papel de administrador ou membro, e gerenciar quem tem acesso (RN-120 a RN-125). Todos os membros veem e lançam tudo do espaço; o RLS já isola por espaço, e a auditoria registra quem fez o quê.
+
+**Telas**
+
+| Rota | Conteúdo |
+|---|---|
+| `/compartilhar` ("Compartilhar" no menu lateral e no "Mais") | As pessoas do espaço: nome, e-mail, papel ("Dono", "Administrador", "Membro") e "Você" na própria linha. Para dono e administradores: "Convidar" (e-mail e papel), os convites pendentes com "Reenviar" e "Cancelar convite" e "Remover" nas pessoas. O dono troca o papel de quem não é dono. Quem não é dono vê "Sair do espaço" |
+| `/convites/:token` | "Fulano convidou você para o espaço X como membro", com "Aceitar convite". Sem login, o link leva ao login ou ao cadastro e volta para cá. Aceito, o espaço vira o ativo |
+
+**Esboço** (360 px; no desktop, a mesma coluna)
+
+```
+Compartilhar · Finanças de Ana
+Pessoas
+(AS) Ana Souza · ana@x.com        Dono · Você
+(BR) Bruno Lima · bruno@x.com     [Membro ▾] [Remover]
+Convites pendentes
+carla@x.com · Membro · vence 17/12  [Reenviar] [Cancelar]
+Convidar
+E-mail [            ]  Papel [Membro ▾]  [Convidar]
+```
+
+**API**
+- `GET /api/v1/members`: pessoas e convites pendentes do espaço ativo.
+- `POST /api/v1/invitations` `{email, role}`; `POST /api/v1/invitations/{id}/resend`; `POST /api/v1/invitations/{id}/revoke`.
+- `PATCH /api/v1/members/{id}` `{role}`; `POST /api/v1/members/{id}/remove`; `POST /api/v1/members/leave`.
+- Sem espaço ativo: `GET /api/v1/invitations/by-token/{token}` (dados do convite para quem está logado) e `POST /api/v1/invitations/accept` `{token}`.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1264,3 +1294,11 @@ Decisões da fase 10 (2026-12-10; propostas pelo implementador, aprovação dele
 126. O recebimento é um tipo próprio de movimentação (`LOAN_DISBURSEMENT`), e não receita nem transferência: receita inflaria o "entrou no mês", e transferência pediria uma conta de origem que não existe.
 127. A taxa é mensal, como os bancos mostram no contrato ("1,49% a.m."); a taxa anual fica para depois.
 128. A prévia do cronograma vem do servidor (`/loans/preview`), para a tela e o contrato gravado usarem exatamente a mesma conta.
+
+Decisões da fase 11 (2026-12-10; propostas pelo implementador, aprovação delegada; revisar no PR):
+
+129. Convite por e-mail com link, e não código: o mesmo caminho da senha esquecida, e o link já leva ao login ou ao cadastro.
+130. Só aceita quem está logado com o mesmo e-mail do convite: um link encaminhado não dá acesso a outra pessoa.
+131. Todo membro vê e lança tudo do espaço; não há permissão por conta ou categoria, porque o espaço é a unidade de isolamento (§1). Administrador e dono, além disso, gerenciam as pessoas.
+132. "Compartilhar" fica no menu lateral (desktop) e no "Mais" (celular), junto de Categorias.
+133. Compartilhar será do plano Pro na fase 13; até lá, fica liberado para todos.

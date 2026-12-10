@@ -704,6 +704,23 @@ UQ parcial `(transaction_id) WHERE installment_id IS NULL`. Itens nunca são apa
 
 RLS forçado. `installment_plans` ganha `loan_contract_id` (FK composta, UQ) e aceita `source_type = 'LOAN'`, com categoria obrigatória; `installments` ganha `principal_amount` e `interest_amount` (ambos ou nenhum, somando o valor da parcela); `transactions` aceita `LOAN_DISBURSEMENT`, sem categoria.
 
+#### `tenant_invitations` (fase 11, V16, §10.14)
+
+| Coluna | Tipo | Nulo | Regras |
+|---|---|---|---|
+| id | UUID | não | PK |
+| tenant_id | UUID | não | FK `tenants` |
+| email | VARCHAR(255) | não | já normalizado (minúsculas, sem espaços nas pontas) |
+| role | VARCHAR(30) | não | `ADMIN`, `MEMBER` |
+| token_hash | CHAR(64) | não | UQ; SHA-256 do token do link (o token não é guardado) |
+| status | VARCHAR(30) | não | `PENDING`, `ACCEPTED`, `REVOKED` |
+| invited_by | UUID | não | FK `users` |
+| expires_at | TIMESTAMPTZ | não | 7 dias depois do envio (ou do reenvio) |
+| accepted_by, accepted_at | | sim | juntos, só no aceito |
+| created_at, updated_at | TIMESTAMPTZ | não | |
+
+Índice único parcial `(tenant_id, email) WHERE status = 'PENDING'`: no máximo um convite pendente por e-mail e espaço (convidar de novo renova o pendente, RN-120). **Fora do RLS**, como `tenant_members`: o aceite acontece sem espaço ativo, e o serviço confere o papel de quem convida e o e-mail de quem aceita (`RlsCoverageTest` lista as duas exceções).
+
 #### `plans`, `subscriptions`, `notifications`
 
 | Tabela | Colunas |

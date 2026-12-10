@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, CalendarClock, House, LogOut, type LucideIcon, Menu, Plus, Tags, Wallet,
+  ArrowLeftRight, CalendarClock, House, LogOut, type LucideIcon, Menu, Plus, Tags, Users, Wallet,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
@@ -29,6 +29,7 @@ const ITEMS: Item[] = [
   { to: '/previstos', label: 'A pagar e receber', short: 'A pagar', icon: CalendarClock },
   { to: '/contas', label: 'Contas', short: 'Contas', icon: Wallet, also: '/cartoes' },
   { to: '/categorias', label: 'Categorias', short: 'Categorias', icon: Tags, desktopOnly: true },
+  { to: '/compartilhar', label: 'Compartilhar', short: 'Compartilhar', icon: Users, desktopOnly: true },
 ]
 
 /** "Ana Souza" → "AS": as iniciais do primeiro e do último nome, para o avatar do menu. */
@@ -192,6 +193,10 @@ function MoreMenu({ onLogout, logoutDisabled }: { onLogout: () => void; logoutDi
           <Link ref={firstRef} to="/categorias" className={styles.moreLink}>
             <Tags size={20} aria-hidden="true" />
             Categorias
+          </Link>
+          <Link to="/compartilhar" className={styles.moreLink}>
+            <Users size={20} aria-hidden="true" />
+            Compartilhar
           </Link>
           <ThemeSwitch />
           <InstallApp className={styles.logout} />

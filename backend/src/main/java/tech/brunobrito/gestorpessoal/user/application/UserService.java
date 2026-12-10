@@ -1,7 +1,11 @@
 package tech.brunobrito.gestorpessoal.user.application;
 
 import java.time.Clock;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -45,6 +49,19 @@ public class UserService {
     public UserView getUser(UUID id) {
         return repository.findById(id).map(UserService::toView)
                 .orElseThrow(() -> new IllegalStateException("Usuário inexistente: " + id));
+    }
+
+    /** Os usuários destes ids (os que existirem), para mostrar nomes e e-mails. */
+    @Transactional(readOnly = true)
+    public Map<UUID, UserView> findUsers(Collection<UUID> ids) {
+        return repository.findAllById(ids).stream().map(UserService::toView)
+                .collect(Collectors.toMap(UserView::id, Function.identity()));
+    }
+
+    /** Usuário com este e-mail (já normalizado), ativo ou não. */
+    @Transactional(readOnly = true)
+    public Optional<UserView> findByEmail(String normalizedEmail) {
+        return repository.findByEmail(normalizedEmail).map(UserService::toView);
     }
 
     /** Usuário ativo com este id; vazio se não existir ou estiver bloqueado. */

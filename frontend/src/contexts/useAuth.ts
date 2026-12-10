@@ -17,6 +17,11 @@ export interface AuthContextValue {
   /** Tenta restaurar a sessão de novo (status {@code unavailable}). */
   retry(): Promise<void>
   selectTenant(tenantId: string): void
+  /**
+   * Busca de novo os espaços (depois de aceitar um convite ou sair de um) e ativa {@code tenantId}, se vier, ou o
+   * guardado, ou o primeiro.
+   */
+  reloadTenants(tenantId?: string): Promise<void>
   api: ApiClient
 }
 

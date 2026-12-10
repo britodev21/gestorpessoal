@@ -12,4 +12,8 @@ public interface TenantMemberRepository extends JpaRepository<TenantMember, UUID
     List<TenantMember> findByUserIdAndStatus(UUID userId, MemberStatus status);
 
     Optional<TenantMember> findByTenantIdAndUserId(UUID tenantId, UUID userId);
+
+    Optional<TenantMember> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    List<TenantMember> findByTenantIdAndStatusOrderByCreatedAtAscIdAsc(UUID tenantId, MemberStatus status);
 }
