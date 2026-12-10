@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, CalendarClock, House, LogOut, type LucideIcon, Menu, Plus, Tags, Users, Wallet,
+  ArrowLeftRight, Bell, CalendarClock, House, LogOut, type LucideIcon, Menu, Plus, Tags, Users, Wallet,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
@@ -21,6 +21,8 @@ interface Item {
   also?: string
   /** Só no desktop: no celular fica no "Mais" (decisão 92). */
   desktopOnly?: boolean
+  /** Mostra o número de avisos não lidos (§10.15). */
+  unread?: boolean
 }
 
 const ITEMS: Item[] = [
@@ -30,7 +32,14 @@ const ITEMS: Item[] = [
   { to: '/contas', label: 'Contas', short: 'Contas', icon: Wallet, also: '/cartoes' },
   { to: '/categorias', label: 'Categorias', short: 'Categorias', icon: Tags, desktopOnly: true },
   { to: '/compartilhar', label: 'Compartilhar', short: 'Compartilhar', icon: Users, desktopOnly: true },
+  { to: '/notificacoes', label: 'Notificações', short: 'Avisos', icon: Bell, desktopOnly: true, unread: true },
 ]
+
+/** "Notificações, 2 não lidas": o nome do sino e do item do menu para quem usa leitor de tela. */
+function unreadLabel(count: number): string {
+  if (count === 0) return ''
+  return count === 1 ? ', 1 não lida' : `, ${count} não lidas`
+}
 
 /** "Ana Souza" → "AS": as iniciais do primeiro e do último nome, para o avatar do menu. */
 function initialsOf(name: string): string {
@@ -53,12 +62,25 @@ function isActive(item: Item, pathname: string): boolean {
  * topo traz Categorias, Tema e Sair.
  */
 export function AppLayout() {
-  const { user, tenants, activeTenant, selectTenant, logout } = useAuth()
+  const { user, tenants, activeTenant, selectTenant, logout, api } = useAuth()
   const navigate = useNavigate()
   const online = useOnlineStatus()
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const { pathname } = useLocation()
+  const [unread, setUnread] = useState(0)
+
+  // O número de avisos não lidos, a cada troca de tela ou de espaço; falha não aparece (o sino só fica sem número).
+  useEffect(() => {
+    if (!activeTenant) return
+    let cancelled = false
+    api.request<{ count: number }>('/notifications/unread-count', { tenant: true })
+      .then((result) => { if (!cancelled) setUnread(result.count) })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [api, activeTenant, pathname])
 
   async function handleLogout() {
     setLoggingOut(true)
@@ -83,6 +105,12 @@ export function AppLayout() {
         <Icon className={styles.linkIcon} size={20} aria-hidden="true" />
         <span className={styles.long}>{item.label}</span>
         <span className={styles.short} aria-hidden="true">{item.short}</span>
+        {item.unread && unread > 0 && (
+          <>
+            <span className={styles.badge} aria-hidden="true">{unread > 99 ? '99+' : unread}</span>
+            <span className="visually-hidden">{unreadLabel(unread)}</span>
+          </>
+        )}
       </Link>
     )
   })
@@ -112,6 +140,11 @@ export function AppLayout() {
         ) : (
           <p className={styles.tenantName}>{activeTenant?.name}</p>
         )}
+        <Link to="/notificacoes" className={styles.bell} aria-label={`Notificações${unreadLabel(unread)}`}
+          aria-current={pathname.startsWith('/notificacoes') ? 'page' : undefined}>
+          <Bell size={20} aria-hidden="true" />
+          {unread > 0 && <span className={styles.bellBadge} aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
+        </Link>
         <MoreMenu onLogout={handleLogout} logoutDisabled={!online || loggingOut} />
         <nav className={styles.nav} aria-label="Principal">
           {links.slice(0, 2)}
