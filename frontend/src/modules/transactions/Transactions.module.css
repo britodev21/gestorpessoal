@@ -227,15 +227,15 @@
   font-weight: 600;
 }
 
-/* O trilho das três opções: a marcada vira uma pílula clara por cima. */
+/* O trilho das três opções: a marcada vira uma pílula clara por cima. Cada opção tem a largura do próprio nome mais
+   uma parte igual da sobra, para "Transferência" caber inteira no celular (§10.23). */
 .typeTrack {
-  display: grid;
+  display: flex;
   padding: 4px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface-sunken);
   gap: 4px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .typeChoice:disabled .typeTrack {
@@ -246,6 +246,8 @@
   position: relative;
   display: flex;
   min-height: 40px;
+  flex: 1 1 auto;
+  padding: 0 var(--space-3);
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
@@ -294,10 +296,10 @@
   gap: var(--space-2) var(--space-3);
 }
 
-/* Em 360 px "Transferência" cabe na terça parte do trilho. */
+/* No celular as opções ficam com pouca folga lateral, e "Transferência" cabe inteira até em 320 px. */
 @media (max-width: 480px) {
   .typeOption {
-    padding: 0 2px;
+    padding: 0 var(--space-1);
     font-size: var(--font-size-sm);
   }
 

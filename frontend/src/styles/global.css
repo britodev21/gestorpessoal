@@ -93,11 +93,54 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * Grupo de campos sem a moldura do navegador (§10.23). O min-width: 0 deixa o grupo encolher com a tela: por padrão o
+ * navegador não deixa o fieldset ficar mais estreito que o conteúdo, e ele empurra os campos para fora do cartão.
+ */
+:where(fieldset) {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* Legenda de grupo com a cara do rótulo dos campos, sem o recuo do navegador. */
 :where(legend) {
+  margin-bottom: var(--space-2);
   padding: 0;
   font-size: var(--font-size-sm);
   font-weight: 600;
+}
+
+/* Nenhum campo fica mais largo que o lugar dele (§10.23). */
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+
+/*
+ * Campos de data no iPhone (§10.23, decisão 162). Com a aparência nativa, o Safari do iOS 26 soma o espaçamento por fora
+ * da largura de 100% e põe uma largura mínima do tamanho da data mais longa (WebKit bug 301648): o campo passa da margem
+ * do cartão. Sem a aparência nativa, ele segue o estilo dos outros campos e o seletor de data do sistema continua
+ * abrindo ao tocar.
+ */
+input[type='date'],
+input[type='month'],
+input[type='time'],
+input[type='datetime-local'],
+input[type='week'] {
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+}
+
+/* No iPhone o valor da data vem centralizado e some a altura quando o campo está vazio (WebKit bug 198959). */
+input::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  margin: 0;
+  text-align: left;
 }
 
 ::placeholder {
