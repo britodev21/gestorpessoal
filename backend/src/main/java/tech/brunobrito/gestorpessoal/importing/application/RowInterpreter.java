@@ -187,6 +187,9 @@ class RowInterpreter {
                 errors.add(text.isEmpty() ? "Valor vazio." : "Valor inválido: \"" + text + "\".");
             } else if (signed.signum() == 0) {
                 errors.add("O valor é zero.");
+            } else if (mapping.positiveIsOut()) {
+                // Fatura de cartão: o gasto vem positivo, e o estorno e o pagamento, negativos (decisão 164).
+                signed = signed.negate();
             }
         }
         ImportRow.Direction direction = signed == null || signed.signum() == 0 ? null

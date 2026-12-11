@@ -82,6 +82,45 @@ class ImportMappingTest extends ImportScenario {
                 .isEqualTo(List.of("Sem valor de débito nem de crédito."));
     }
 
+    /**
+     * Fatura de cartão: a compra vem positiva, e o estorno e o pagamento, negativos. Antes tudo entrava invertido
+     * (relato do usuário em 2026-12-10); o envio já sugere a convenção, e o mapeamento a aplica.
+     */
+    @Test
+    void readsPositiveOutflowsLikeACardStatement() {
+        Session s = newSession("Edu Mapa");
+        MvcTestResult upload = upload(s, s.bank(), "fatura.csv", csv("Data;Histórico;Valor",
+                "08/12/2026;Mercado Bom Preço;312,45", "09/12/2026;Estorno Loja X;-20,00",
+                "07/12/2026;Pagamento recebido;-500,00"));
+        assertThat(upload).bodyJson().extractingPath("$.mapping.positiveIsOut").isEqualTo(true);
+        Map<String, Object> body = mapping(0, 1, 2);
+        body.put("positiveIsOut", true);
+
+        MvcTestResult result = map(s, json(upload, "$.id"), body);
+
+        assertThat(result).bodyJson().extractingPath("$.mapping.positiveIsOut").isEqualTo(true);
+        assertThat(result).bodyJson().extractingPath("$.rows[0].amount").isEqualTo("312.45");
+        assertThat(result).bodyJson().extractingPath("$.rows[0].direction").isEqualTo("OUT");
+        assertThat(result).bodyJson().extractingPath("$.rows[0].rowType").isEqualTo("EXPENSE");
+        assertThat(result).bodyJson().extractingPath("$.rows[1].amount").isEqualTo("20.00");
+        assertThat(result).bodyJson().extractingPath("$.rows[1].direction").isEqualTo("IN");
+        assertThat(result).bodyJson().extractingPath("$.rows[1].rowType").isEqualTo("INCOME");
+        assertThat(result).bodyJson().extractingPath("$.rows[2].direction").isEqualTo("IN");
+    }
+
+    /** Débito e crédito separados: a coluna dá a direção, e a convenção de sinal não se aplica. */
+    @Test
+    void separateColumnsIgnoreTheSignConvention() {
+        Session s = newSession("Fabi Mapa");
+        String id = uploaded(s, "Data;Histórico;Débito;Crédito", "08/12/2026;Mercado;312,45;");
+
+        MvcTestResult result = map(s, id, Map.of("hasHeader", true, "dateColumn", 0, "descriptionColumn", 1,
+                "debitColumn", 2, "creditColumn", 3, "positiveIsOut", true));
+
+        assertThat(result).bodyJson().extractingPath("$.mapping.positiveIsOut").isEqualTo(false);
+        assertThat(result).bodyJson().extractingPath("$.rows[0].direction").isEqualTo("OUT");
+    }
+
     @Test
     void withoutHeaderTheFirstLineIsData() {
         Session s = newSession("Caio Mapa");

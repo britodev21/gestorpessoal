@@ -900,6 +900,15 @@ A entrada é o botão "Importar extrato" em Movimentações. O passo a passo ("1
   - com `.` e `,` juntos, o último separador é o decimal;
   - só com `.`, ele é decimal, a não ser que venham exatamente 3 dígitos depois dele (`1.234` = mil duzentos e trinta e quatro).
 - **Colunas de débito e crédito:** a que estiver preenchida dá a direção, e o sinal é ignorado.
+- **Como o arquivo mostra os gastos** (na coluna única com sinal; decisão 164, corrigido em 2026-12-10):
+  - No **extrato da conta**, o gasto vem negativo. É a regra de sempre.
+  - Na **fatura do cartão** (a do Nubank, por exemplo), é o contrário: a compra vem positiva, e o estorno e o "Pagamento recebido", negativos. Antes, esses arquivos entravam todos invertidos (relato do usuário).
+  - **Sugestão no envio:** o servidor olha todas as linhas.
+    - Primeiro, as descrições de dinheiro que entra ("estorno", "recebido", "salário", "rendimento", "reembolso"…). No extrato elas vêm positivas e na fatura, negativas.
+    - Sem essas pistas, a partir de 5 linhas, 80% ou mais positivas é fatura (são as compras).
+  - **No passo 2:** a pessoa confirma ou troca a escolha ("Gasto com sinal de menos (−), como no extrato da conta" ou "Gasto positivo, como na fatura do cartão").
+  - **Coluna "Entra como" na prévia:** vem primeiro, para ficar à vista no celular, e diz se cada linha vai entrar como despesa ou receita com as escolhas de agora. Ao lado da escolha, um resumo ("Na prévia: 2 despesas e 2 receitas") muda na hora ao trocar.
+  - **Na API:** o mapeamento leva `positiveIsOut`, que é sempre falso com débito e crédito separados.
 - **Sugestão de mapeamento:** pelo nome da coluna, sem acento e em minúsculas.
   - data: `data`, `date`, `dt`;
   - descrição: `descricao`, `historico`, `lancamento`, `detalhes`, `memo`, `estabelecimento`;
@@ -1551,3 +1560,4 @@ Decisões de nada fora da margem (§10.23, 2026-12-10; propostas pelo implementa
 
 162. Os campos de data perdem a aparência nativa do iPhone e ficam com a cara dos outros campos. É o contorno conhecido do erro do iOS 26 (WebKit bug 301648, ainda aberto no iOS 26.5), e o seletor de data do sistema continua abrindo.
 163. As partes de A pagar e receber quebram em linhas no lugar de rolar para o lado. Rolando, a aba da ponta ficava cortada ou fora da tela, e no celular não se via que havia mais partes.
+164. Na importação, a coluna única com sinal pode vir como extrato da conta (gasto negativo) ou como fatura de cartão (gasto positivo; estorno e pagamento negativos). O servidor sugere a convenção pelo arquivo (descrições de dinheiro que entra e, sem elas, a maioria dos sinais), e a pessoa confirma no passo 2 vendo na prévia como cada linha vai entrar. O padrão continua sendo o extrato da conta. A importação segue indo para contas que não são cartão (decisão 27): o arquivo da fatura entra na conta escolhida.

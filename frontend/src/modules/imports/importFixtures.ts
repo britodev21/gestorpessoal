@@ -17,7 +17,10 @@ export const uploadedBatch: ImportBatch = {
   ignoredRows: 0,
   importedRows: 0,
   columnCount: 3,
-  mapping: { hasHeader: true, dateColumn: 0, descriptionColumn: 1, amountColumn: 2, debitColumn: null, creditColumn: null },
+  mapping: {
+    hasHeader: true, dateColumn: 0, descriptionColumn: 1, amountColumn: 2, debitColumn: null, creditColumn: null,
+    positiveIsOut: false,
+  },
   sample: [
     ['Data', 'Histórico', 'Valor'],
     ['08/12/2026', 'Mercado Bom Preço', '-312,45'],
@@ -25,6 +28,19 @@ export const uploadedBatch: ImportBatch = {
     ['32/12/2026', 'Data errada', '10,00'],
   ],
   rows: [],
+}
+
+/** Uma fatura de cartão: a compra vem positiva, e o estorno e o pagamento, negativos (decisão 164). */
+export const uploadedCardBatch: ImportBatch = {
+  ...uploadedBatch,
+  fileName: 'fatura dezembro.csv',
+  mapping: { ...uploadedBatch.mapping, positiveIsOut: true },
+  sample: [
+    ['Data', 'Histórico', 'Valor'],
+    ['08/12/2026', 'Mercado Bom Preço', '312,45'],
+    ['09/12/2026', 'Estorno Loja X', '-20,00'],
+    ['07/12/2026', 'Pagamento recebido', '-500,00'],
+  ],
 }
 
 const row = (overrides: Partial<ImportRow>): ImportRow => ({
