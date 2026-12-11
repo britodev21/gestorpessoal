@@ -71,6 +71,48 @@
   max-width: 560px;
 }
 
+/*
+ * Telas de lista (§10.22, decisão 160): no computador, a lista é a coluna principal e os totais e filtros vão numa
+ * coluna ao lado, presa no alto ao rolar; no celular, tudo numa coluna, com a lista logo depois dos totais. As colunas
+ * seguem a largura da própria tela (container), porque o menu lateral muda de largura.
+ */
+.wide {
+  max-width: none;
+  container-type: inline-size;
+}
+
+.split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.aside,
+.listColumn {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.listColumn {
+  gap: var(--space-6);
+}
+
+@container (min-width: 860px) {
+  .split {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+  .aside {
+    position: sticky;
+    top: var(--space-6);
+    order: 2;
+  }
+}
+
 .headerRow {
   display: flex;
   flex-wrap: wrap;

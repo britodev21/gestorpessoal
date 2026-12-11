@@ -91,6 +91,20 @@ describe('TransactionsPage', () => {
     expect(transactionRequests(fetchMock).at(-1)).toContain('includeCanceled=true')
   })
 
+  it('recolhe os filtros atrás de um botão, que conta os filtros ativos', async () => {
+    renderApp('/movimentacoes?mes=2026-12&conta=a1&canceladas=1', api(() => pageOf([mercado])))
+    const user = userEvent.setup()
+
+    const toggle = await screen.findByRole('button', { name: /^Filtros/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent('2')
+    const filters = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+    expect(filters).toHaveAccessibleName('Filtros')
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('navega para o mês anterior', async () => {
     const fetchMock = renderApp('/movimentacoes?mes=2026-12', api(() => pageOf([])))
     const user = userEvent.setup()

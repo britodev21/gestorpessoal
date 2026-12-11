@@ -1,5 +1,5 @@
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Flag } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Flag, SlidersHorizontal } from 'lucide-react'
+import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toFormError, type FormError } from '../../components/apiErrors'
 import { FormAlert } from '../../components/FormAlert'
@@ -34,6 +34,10 @@ export function TransactionsPage() {
   const categoryId = searchParams.get('categoria') ?? ''
   const type = transactionTypeFromQuery(searchParams.get('tipo'))
   const includeCanceled = searchParams.get('canceladas') === '1'
+  // No celular, os filtros ficam atrás de um botão que conta os ativos (decisão 161); no computador, sempre à vista.
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersId = useId()
+  const activeFilters = [accountId, categoryId, type, includeCanceled].filter(Boolean).length
 
   const filters = useMemo<TransactionFilters>(() => ({
     ...monthRange(month),
@@ -91,7 +95,7 @@ export function TransactionsPage() {
   const error = state.status === 'error' ? state.error : references.status === 'error' ? references.error : null
 
   return (
-    <div className={ui.page}>
+    <div className={`${ui.page} ${ui.wide}`}>
       <header className={ui.headerRow}>
         <h1 className={ui.title}>Movimentações</h1>
         <div className={ui.actions}>
@@ -100,77 +104,90 @@ export function TransactionsPage() {
         </div>
       </header>
 
-      <div className={styles.monthNav}>
-        <button type="button" aria-label="Mês anterior" onClick={() => update({ mes: shiftMonth(month, -1) })}>
-          <ChevronLeft size={20} aria-hidden="true" />
-        </button>
-        <p className={styles.month} aria-live="polite">{formatMonth(month)}</p>
-        <button type="button" aria-label="Próximo mês" disabled={month >= currentMonth}
-          onClick={() => update({ mes: shiftMonth(month, 1) })}>
-          <ChevronRight size={20} aria-hidden="true" />
-        </button>
+      <div className={ui.split}>
+        <div className={ui.aside}>
+          <div className={styles.monthNav}>
+            <button type="button" aria-label="Mês anterior" onClick={() => update({ mes: shiftMonth(month, -1) })}>
+              <ChevronLeft size={20} aria-hidden="true" />
+            </button>
+            <p className={styles.month} aria-live="polite">{formatMonth(month)}</p>
+            <button type="button" aria-label="Próximo mês" disabled={month >= currentMonth}
+              onClick={() => update({ mes: shiftMonth(month, 1) })}>
+              <ChevronRight size={20} aria-hidden="true" />
+            </button>
+          </div>
+
+          {firstPage && <Summary totals={firstPage.totals} />}
+
+          <button type="button" className={styles.filtersToggle} aria-expanded={filtersOpen} aria-controls={filtersId}
+            onClick={() => setFiltersOpen((open) => !open)}>
+            <SlidersHorizontal size={18} aria-hidden="true" />
+            Filtros
+            {activeFilters > 0 && <span className={styles.filtersCount}>{activeFilters}</span>}
+          </button>
+          <section id={filtersId} aria-label="Filtros"
+            className={`${ui.card} ${styles.filters} ${filtersOpen ? '' : styles.filtersClosed}`}>
+            <SelectField label="Conta" value={accountId} onChange={(event) => update({ conta: event.target.value })}>
+              <option value="">Todas</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>{account.active ? account.name : `${account.name} (arquivada)`}</option>
+              ))}
+            </SelectField>
+            <SelectField label="Categoria" value={categoryId} onChange={(event) => update({ categoria: event.target.value })}>
+              <option value="">Todas</option>
+              <optgroup label="Despesas">
+                {categories.filter((category) => category.type === 'EXPENSE').map((category) => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+              </optgroup>
+              <optgroup label="Receitas">
+                {categories.filter((category) => category.type === 'INCOME').map((category) => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+              </optgroup>
+            </SelectField>
+            <SelectField label="Tipo" value={type ?? ''} onChange={(event) => update({ tipo: event.target.value })}>
+              <option value="">Todos</option>
+              {FILTER_TYPES.map((option) => (
+                <option key={option} value={option}>{TRANSACTION_TYPE_LABELS[option]}</option>
+              ))}
+            </SelectField>
+            <label className={ui.checkbox}>
+              <input type="checkbox" checked={includeCanceled}
+                onChange={(event) => update({ canceladas: event.target.checked ? '1' : null })} />
+              Mostrar canceladas
+            </label>
+          </section>
+        </div>
+
+        <div className={ui.listColumn}>
+          {!ready && !error && <p className={ui.loading} role="status">Carregando movimentações…</p>}
+          {error && <FormAlert {...error} />}
+
+          {ready && items.length === 0 && (
+            <section className={`${ui.card} ${ui.empty}`}>
+              <p className={ui.muted}>Nenhuma movimentação neste mês.</p>
+            </section>
+          )}
+
+          {ready && items.length > 0 && (
+            <section className={ui.card}>
+              <ul className={styles.list} aria-label="Movimentações do mês">
+                {items.map((transaction) => (
+                  <TransactionRow key={transaction.id} transaction={transaction} accounts={accounts} categories={categories} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {moreError && <FormAlert {...moreError} />}
+          {ready && lastPage && lastPage.page + 1 < lastPage.totalPages && (
+            <button type="button" className={`${ui.secondary} ${styles.more}`} disabled={busy} onClick={() => loadMore(lastPage)}>
+              Carregar mais
+            </button>
+          )}
+        </div>
       </div>
-
-      {firstPage && <Summary totals={firstPage.totals} />}
-
-      <section className={`${ui.card} ${styles.filters}`} aria-label="Filtros">
-        <SelectField label="Conta" value={accountId} onChange={(event) => update({ conta: event.target.value })}>
-          <option value="">Todas</option>
-          {accounts.map((account) => (
-            <option key={account.id} value={account.id}>{account.active ? account.name : `${account.name} (arquivada)`}</option>
-          ))}
-        </SelectField>
-        <SelectField label="Categoria" value={categoryId} onChange={(event) => update({ categoria: event.target.value })}>
-          <option value="">Todas</option>
-          <optgroup label="Despesas">
-            {categories.filter((category) => category.type === 'EXPENSE').map((category) => (
-              <option key={category.id} value={category.id}>{category.name}</option>
-            ))}
-          </optgroup>
-          <optgroup label="Receitas">
-            {categories.filter((category) => category.type === 'INCOME').map((category) => (
-              <option key={category.id} value={category.id}>{category.name}</option>
-            ))}
-          </optgroup>
-        </SelectField>
-        <SelectField label="Tipo" value={type ?? ''} onChange={(event) => update({ tipo: event.target.value })}>
-          <option value="">Todos</option>
-          {FILTER_TYPES.map((option) => (
-            <option key={option} value={option}>{TRANSACTION_TYPE_LABELS[option]}</option>
-          ))}
-        </SelectField>
-        <label className={ui.checkbox}>
-          <input type="checkbox" checked={includeCanceled}
-            onChange={(event) => update({ canceladas: event.target.checked ? '1' : null })} />
-          Mostrar canceladas
-        </label>
-      </section>
-
-      {!ready && !error && <p className={ui.loading} role="status">Carregando movimentações…</p>}
-      {error && <FormAlert {...error} />}
-
-      {ready && items.length === 0 && (
-        <section className={`${ui.card} ${ui.empty}`}>
-          <p className={ui.muted}>Nenhuma movimentação neste mês.</p>
-        </section>
-      )}
-
-      {ready && items.length > 0 && (
-        <section className={ui.card}>
-          <ul className={styles.list} aria-label="Movimentações do mês">
-            {items.map((transaction) => (
-              <TransactionRow key={transaction.id} transaction={transaction} accounts={accounts} categories={categories} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {moreError && <FormAlert {...moreError} />}
-      {ready && lastPage && lastPage.page + 1 < lastPage.totalPages && (
-        <button type="button" className={`${ui.secondary} ${styles.more}`} disabled={busy} onClick={() => loadMore(lastPage)}>
-          Carregar mais
-        </button>
-      )}
     </div>
   )
 }
