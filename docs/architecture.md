@@ -1265,6 +1265,28 @@ O preço do Pro e os dias de teste vêm da configuração (`PRO_PRICE`, padrão 
 - `period` ou `date` inválidos dão 400, com o campo em `errors`.
 - Os dados são do espaço ativo (RLS).
 
+### 10.22 Cartões lado a lado (pedido e aprovado pelo usuário em 2026-12-10)
+
+**Por quê:** todas as telas eram "um quadrado em cima do outro". No celular, a visão geral tinha 6 cartões grandes e cerca de 1.860 px de rolagem. O problema não era empilhar: era tudo ter o mesmo tamanho e o mesmo peso. A solução é hierarquia: um destaque, números compactos em pares e gráficos com a largura de que precisam.
+
+**Visão geral:**
+- O **Saldo nas contas** fica sozinho no alto. No computador, o previsto vai ao lado do número.
+- Logo abaixo vêm os **quatro números em par**: Receitas e Despesas (o que entrou e o que saiu), A pagar e Faturas (o que vem pela frente).
+  - No celular, eles ficam 2 a 2; no computador, os quatro numa linha.
+  - São cartões compactos, sem o ícone, com títulos curtos ("Receitas", "Despesas", "A pagar", "Faturas"), porque o mês já está no subtítulo da tela.
+  - Despesas mostra a categoria de maior gasto ("Mais em Moradia").
+  - A pagar mantém o 7/30 dias. O "a receber" fica embaixo do "a pagar", e o aviso de atrasados mostra só a contagem.
+  - Faturas mostra a próxima fatura e o "Pagar".
+- Por fim, os **gráficos** com a largura que precisam: "Onde foi o dinheiro" (a rosca, que saiu do cartão de Despesas) e o Fluxo dos 6 meses. Ficam lado a lado no computador e com a largura toda no celular, os dois com a setinha para o Resumo.
+- As colunas seguem a largura da própria visão geral (container query), não a da janela, porque o menu lateral muda de largura.
+
+**Listas** (Movimentações e A pagar e receber):
+- No computador, a lista é a coluna principal. Os totais e os filtros (o mês, a situação, o período) vão numa coluna de 300 px ao lado, presa no alto ao rolar.
+- No celular, tudo fica numa coluna. Em Movimentações, os filtros ficam atrás do botão "Filtros", que mostra quantos estão ativos, e a lista sobe para logo depois dos totais.
+
+**Formulários:** continuam numa coluna só, que é o certo para preencher.
+
+## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
 
@@ -1500,3 +1522,9 @@ Decisões do Resumo (§10.21, 2026-12-10; 154 é do usuário, as outras são pro
 156. A semana vai de segunda a domingo.
 157. O Resumo tem uma consulta própria no servidor (`/summary`). Somar por dia e por categoria no navegador exigiria baixar todas as movimentações do período.
 158. O Dia reaproveita a lista de Movimentações para mostrar o que foi gasto, sem consulta nova.
+
+Decisões dos cartões lado a lado (§10.22, 2026-12-10; disposição aprovada pelo usuário, os detalhes são do implementador):
+
+159. A visão geral tem três faixas: o saldo, os quatro números em par e os gráficos. Receitas fica ao lado de Despesas, e não Faturas ao lado de Despesas, como o usuário sugeriu primeiro. Entrou contra saiu é a leitura natural do mês; Faturas faz par com A pagar, porque os dois são o que vem pela frente.
+160. As colunas das listas e da visão geral seguem a largura da área de conteúdo (container query), não a da janela. Com o menu lateral, a mesma janela tem áreas de larguras diferentes.
+161. Em Movimentações, os filtros ficam recolhidos no celular atrás de um botão com o número dos ativos. Em A pagar e receber, a situação e o período já são compactos e continuam à vista.

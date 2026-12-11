@@ -95,7 +95,7 @@ export function ScheduledEntriesPage() {
   const verb = SETTLE_VERB[direction]
 
   return (
-    <div className={ui.page}>
+    <div className={`${ui.page} ${ui.wide}`}>
       <header className={ui.headerRow}>
         <h1 className={ui.title}>A pagar e receber</h1>
         <Link to={`/previstos/novo?direcao=${direction}`} className={ui.primary}>
@@ -114,76 +114,82 @@ export function ScheduledEntriesPage() {
         ))}
       </div>
 
-      {firstPage && (
-        <section className={`${ui.card} ${styles.summary}`} aria-label="Totais">
-          <p className={ui.total}>
-            <span className={ui.totalLabel}>Em aberto</span>
-            <span className={ui.totalValue}>{formatMoney(firstPage.totals.open)}</span>
-          </p>
-          <p className={ui.total}>
-            <span className={ui.totalLabel}>Atrasado</span>
-            <span className={`${ui.totalValue} ${firstPage.totals.overdue !== '0.00' ? ui.negative : ''}`}>
-              {formatMoney(firstPage.totals.overdue)}
-            </span>
-          </p>
-        </section>
-      )}
+      <div className={ui.split}>
+        <div className={ui.aside}>
+          {firstPage && (
+            <section className={`${ui.card} ${styles.summary}`} aria-label="Totais">
+              <p className={ui.total}>
+                <span className={ui.totalLabel}>Em aberto</span>
+                <span className={ui.totalValue}>{formatMoney(firstPage.totals.open)}</span>
+              </p>
+              <p className={ui.total}>
+                <span className={ui.totalLabel}>Atrasado</span>
+                <span className={`${ui.totalValue} ${firstPage.totals.overdue !== '0.00' ? ui.negative : ''}`}>
+                  {formatMoney(firstPage.totals.overdue)}
+                </span>
+              </p>
+            </section>
+          )}
 
-      <div className={styles.toolbar}>
-        <div className={styles.filters}>
-          <SelectField label="Situação" value={SITUATIONS.find((option) => option.situation === situation)?.query ?? ''}
-            onChange={(event) => update({ situacao: event.target.value || null })}>
-            {SITUATIONS.map((option) => <option key={option.situation} value={option.query}>{option.label}</option>)}
-          </SelectField>
-          {situation === 'OPEN' && (
-            <div className={styles.periods} role="group" aria-label="Período">
-              {PERIODS.map((option) => (
-                <button key={option.label} type="button" className={styles.period} aria-pressed={period === option.period}
-                  onClick={() => update({ periodo: option.query || null })}>
-                  {option.label}
-                </button>
-              ))}
+          <div className={styles.toolbar}>
+            <div className={styles.filters}>
+              <SelectField label="Situação" value={SITUATIONS.find((option) => option.situation === situation)?.query ?? ''}
+                onChange={(event) => update({ situacao: event.target.value || null })}>
+                {SITUATIONS.map((option) => <option key={option.situation} value={option.query}>{option.label}</option>)}
+              </SelectField>
+              {situation === 'OPEN' && (
+                <div className={styles.periods} role="group" aria-label="Período">
+                  {PERIODS.map((option) => (
+                    <button key={option.label} type="button" className={styles.period} aria-pressed={period === option.period}
+                      onClick={() => update({ periodo: option.query || null })}>
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+            {selectedInOrder.length > 0 && (
+              <Link to={`/previstos/quitar?ids=${selectedInOrder.join(',')}`} className={ui.primary}>{verb.selected}</Link>
+            )}
+          </div>
+        </div>
+
+        <div className={ui.listColumn}>
+          {!ready && !error && <p className={ui.loading} role="status">Carregando lançamentos…</p>}
+          {error && <FormAlert {...error} />}
+
+          {ready && items.length === 0 && (
+            <section className={`${ui.card} ${ui.empty}`}>
+              {to ? (
+                <>
+                  <p className={ui.muted}>{`Nada vence nos próximos ${period} dias.`}</p>
+                  <button type="button" className={ui.secondary} onClick={() => update({ periodo: 'tudo' })}>Ver tudo</button>
+                </>
+              ) : (
+                <p className={ui.muted}>Nada por aqui.</p>
+              )}
+            </section>
+          )}
+
+          {ready && items.length > 0 && (
+            <section className={ui.card}>
+              <ul className={styles.list} aria-label="Lançamentos">
+                {items.map((entry) => (
+                  <EntryRow key={entry.id} entry={entry} categories={categories} selected={selected.includes(entry.id)}
+                    onToggle={() => toggle(entry.id)} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {moreError && <FormAlert {...moreError} />}
+          {ready && lastPage && lastPage.page + 1 < lastPage.totalPages && (
+            <button type="button" className={`${ui.secondary} ${styles.more}`} disabled={busy} onClick={() => loadMore(lastPage)}>
+              Carregar mais
+            </button>
           )}
         </div>
-        {selectedInOrder.length > 0 && (
-          <Link to={`/previstos/quitar?ids=${selectedInOrder.join(',')}`} className={ui.primary}>{verb.selected}</Link>
-        )}
       </div>
-
-      {!ready && !error && <p className={ui.loading} role="status">Carregando lançamentos…</p>}
-      {error && <FormAlert {...error} />}
-
-      {ready && items.length === 0 && (
-        <section className={`${ui.card} ${ui.empty}`}>
-          {to ? (
-            <>
-              <p className={ui.muted}>{`Nada vence nos próximos ${period} dias.`}</p>
-              <button type="button" className={ui.secondary} onClick={() => update({ periodo: 'tudo' })}>Ver tudo</button>
-            </>
-          ) : (
-            <p className={ui.muted}>Nada por aqui.</p>
-          )}
-        </section>
-      )}
-
-      {ready && items.length > 0 && (
-        <section className={ui.card}>
-          <ul className={styles.list} aria-label="Lançamentos">
-            {items.map((entry) => (
-              <EntryRow key={entry.id} entry={entry} categories={categories} selected={selected.includes(entry.id)}
-                onToggle={() => toggle(entry.id)} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {moreError && <FormAlert {...moreError} />}
-      {ready && lastPage && lastPage.page + 1 < lastPage.totalPages && (
-        <button type="button" className={`${ui.secondary} ${styles.more}`} disabled={busy} onClick={() => loadMore(lastPage)}>
-          Carregar mais
-        </button>
-      )}
     </div>
   )
 }

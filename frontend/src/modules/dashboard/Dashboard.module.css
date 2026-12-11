@@ -1,21 +1,38 @@
-/* Visão geral no formato do Wise (§10.8, decisões 96 e 97): 6 cartões grandes, um número grande em cada. */
+/*
+ * Visão geral no formato do Wise (§10.8 e §10.22, decisão 159): o saldo sozinho em destaque, os quatro números em
+ * pares e os dois gráficos. As colunas seguem a largura da própria visão geral (container), não a da janela, porque
+ * o menu lateral muda de largura.
+ */
 
-.grid {
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  container-type: inline-size;
+}
+
+.tiles {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.charts {
   display: grid;
   gap: var(--space-4);
   grid-template-columns: minmax(0, 1fr);
 }
 
-@media (min-width: 720px) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@container (min-width: 640px) {
+  .tiles {
+    gap: var(--space-4);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1180px) {
-  .grid {
-    gap: var(--space-5);
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@container (min-width: 720px) {
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -31,34 +48,40 @@
   }
 }
 
-.grid > * {
+/* Os cartões entram em cascata, de cima para baixo: o saldo, os quatro números e os gráficos. */
+.layout > .card,
+.tiles > *,
+.charts > * {
   animation: card-in var(--duration-slow) var(--ease-out) backwards;
 }
 
-.grid > :nth-child(2) {
+.tiles > :nth-child(1) {
   animation-delay: 40ms;
 }
 
-.grid > :nth-child(3) {
+.tiles > :nth-child(2) {
   animation-delay: 80ms;
 }
 
-.grid > :nth-child(4) {
+.tiles > :nth-child(3) {
   animation-delay: 120ms;
 }
 
-.grid > :nth-child(5) {
+.tiles > :nth-child(4) {
   animation-delay: 160ms;
 }
 
-.grid > :nth-child(6) {
+.charts > :nth-child(1) {
   animation-delay: 200ms;
+}
+
+.charts > :nth-child(2) {
+  animation-delay: 240ms;
 }
 
 .card {
   display: flex;
   min-width: 0;
-  min-height: 252px;
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-5);
@@ -104,6 +127,67 @@
     radial-gradient(circle at 70% 120%, var(--color-art-glow) 0 90px, transparent 91px),
     linear-gradient(135deg, var(--color-art-start), var(--color-art-end));
   color: var(--color-on-art);
+}
+
+/* O saldo em destaque: no computador, o número de um lado e o previsto do outro, sem altura sobrando. */
+.heroBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+@container (min-width: 560px) {
+  .heroBody {
+    display: grid;
+    align-items: end;
+    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  }
+
+  .heroBody .bottom {
+    margin-top: 0;
+  }
+}
+
+/* Os números em par: compactos, sem o ícone, com o título e a setinha menores. */
+.tile {
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: 20px;
+}
+
+.tile .cardHeader {
+  gap: var(--space-2);
+}
+
+.tile .cardTitle {
+  font-size: var(--font-size-sm);
+}
+
+.tile .round {
+  width: 32px;
+  height: 32px;
+}
+
+.mid {
+  font-size: clamp(19px, 12cqi, 28px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.tileNote {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* A cor do próprio cartão: no amarelo de Despesas, o texto escuro em qualquer tema. */
+.tileNote strong {
+  color: inherit;
+  font-weight: 600;
 }
 
 .cardHeader {
@@ -293,6 +377,17 @@
   outline-offset: 2px;
 }
 
+.tile .pills {
+  gap: var(--space-1);
+}
+
+.tile .pill span {
+  min-width: 0;
+  padding: 4px var(--space-2);
+  border-radius: 10px;
+  font-size: var(--font-size-xs);
+}
+
 .split {
   display: grid;
   gap: var(--space-4);
@@ -323,6 +418,30 @@
 .splitLabel {
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+}
+
+/* Em meia tela, "a receber" desce para baixo do "a pagar", menor. */
+@container (max-width: 279px) {
+  .split {
+    gap: var(--space-2);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .splitItem + .splitItem {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .splitItem + .splitItem .splitValue {
+    font-size: var(--font-size-sm);
+  }
+
+  .lateDetail {
+    display: none;
+  }
 }
 
 .late {
@@ -366,8 +485,24 @@
 }
 
 .invoiceName {
+  overflow: hidden;
   color: var(--color-on-art);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Em meia tela, o "Pagar" desce para baixo do nome da fatura. */
+@container (max-width: 279px) {
+  .invoice {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .invoice .pay {
+    justify-content: center;
+    min-height: 36px;
+  }
 }
 
 .pay {
@@ -402,7 +537,6 @@
 
 @media (max-width: 719px) {
   .card {
-    min-height: 0;
     padding: var(--space-4);
     border-radius: 20px;
   }

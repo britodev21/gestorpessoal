@@ -17,54 +17,73 @@ import styles from './Dashboard.module.css'
 type Tone = 'highlight' | 'inverse' | 'art'
 
 /**
- * A visão geral no formato do Wise (§10.8, decisão 96): 6 cartões grandes, cada um com uma ideia e um número grande.
- * 3 colunas no desktop, 2 no tablet e 1 no celular.
+ * A visão geral (§10.8 e §10.22): o saldo sozinho em destaque; logo abaixo, os quatro números do dia a dia em pares
+ * (Receitas e Despesas, o que entrou e saiu; A pagar e Faturas, o que vem pela frente); por fim, os dois gráficos com
+ * a largura que precisam. No celular, os pares ficam lado a lado; no computador, os quatro numa linha e os gráficos
+ * lado a lado (decisão 159).
  */
 export function OverviewCards({ dashboard, categories }: { dashboard: Dashboard; categories: Category[] }) {
   const flow = dashboard.monthlyFlow
   const index = flow.findIndex((month) => month.month === dashboard.month)
   const previous = index > 0 ? flow[index - 1] : undefined
+  const top = dashboard.expensesByCategory[0]
+  const topCategory = top && categories.find((category) => category.id === top.categoryId)
 
   return (
-    <div className={styles.grid}>
+    <div className={styles.layout}>
       <BalanceCard dashboard={dashboard} />
-      <Card title="Despesas do mês" icon={PieChart} tone="highlight" action={<SummaryArrow />}>
-        <Headline value={dashboard.expense}>
-          <TrendBadge trend={trend(dashboard.expense, previous?.expense, previous?.month)} upIsGood={false} />
-        </Headline>
-        <div className={styles.bottom}>
+      <div className={styles.tiles}>
+        <Card title="Receitas" icon={TrendingUp} tile action={<SummaryArrow />}>
+          <Headline value={dashboard.income} tile>
+            <TrendBadge trend={trend(dashboard.income, previous?.income, previous?.month)} upIsGood />
+          </Headline>
+          <div className={styles.bottom}>
+            <Sparkline values={flow.map((month) => month.income)} />
+          </div>
+        </Card>
+        <Card title="Despesas" icon={PieChart} tone="highlight" tile action={<SummaryArrow />}>
+          <Headline value={dashboard.expense} tile>
+            <TrendBadge trend={trend(dashboard.expense, previous?.expense, previous?.month)} upIsGood={false} />
+          </Headline>
+          {topCategory && (
+            <p className={`${styles.bottom} ${styles.tileNote}`}>Mais em <strong>{topCategory.name}</strong></p>
+          )}
+        </Card>
+        <NextDaysCard dashboard={dashboard} />
+        <InvoicesCard dashboard={dashboard} />
+      </div>
+      <div className={styles.charts}>
+        <Card title="Onde foi o dinheiro" icon={PieChart} action={<SummaryArrow />}>
           <CategoryDonut items={dashboard.expensesByCategory} categories={categories} />
-        </div>
-      </Card>
-      <NextDaysCard dashboard={dashboard} />
-      <Card title="Receitas do mês" icon={TrendingUp} action={<SummaryArrow />}>
-        <Headline value={dashboard.income}>
-          <TrendBadge trend={trend(dashboard.income, previous?.income, previous?.month)} upIsGood />
-        </Headline>
-        <div className={styles.bottom}>
-          <Sparkline values={flow.map((month) => month.income)} />
-        </div>
-      </Card>
-      <InvoicesCard dashboard={dashboard} />
-      <Card title="Fluxo dos últimos 6 meses" icon={ChartColumn} action={<SummaryArrow />}>
-        <FlowChart flow={flow} />
-      </Card>
+        </Card>
+        <Card title="Fluxo dos últimos 6 meses" icon={ChartColumn} action={<SummaryArrow />}>
+          <FlowChart flow={flow} />
+        </Card>
+      </div>
     </div>
   )
 }
 
-function Card({ title, icon: Icon, tone, action, children }: {
+/**
+ * Um cartão da visão geral. O {@code tile} é o cartão compacto dos números em par: sem o ícone, para o título e a
+ * setinha caberem em meia tela de celular.
+ */
+function Card({ title, icon: Icon, tone, tile = false, hero = false, action, children }: {
   title: string
   icon: LucideIcon
   tone?: Tone
+  tile?: boolean
+  hero?: boolean
   action?: ReactNode
   children: ReactNode
 }) {
   const id = useId()
+  const className = [styles.card, tone ? styles[tone] : '', tile ? styles.tile : '', hero ? styles.hero : '']
+    .filter(Boolean).join(' ')
   return (
-    <section className={tone ? `${styles.card} ${styles[tone]}` : styles.card} aria-labelledby={id}>
+    <section className={className} aria-labelledby={id}>
       <div className={styles.cardHeader}>
-        <span className={styles.chip} aria-hidden="true"><Icon size={18} /></span>
+        {!tile && <span className={styles.chip} aria-hidden="true"><Icon size={18} /></span>}
         <h2 id={id} className={styles.cardTitle}>{title}</h2>
         {action && <div className={styles.cardAction}>{action}</div>}
       </div>
@@ -73,11 +92,11 @@ function Card({ title, icon: Icon, tone, action, children }: {
   )
 }
 
-/** O número grande do cartão, com o selo logo abaixo (como o "23% | −10%" do Wise). */
-function Headline({ value, children }: { value: string; children?: ReactNode }) {
+/** O número grande do cartão, com o selo logo abaixo (como o "23% | −10%" do Wise); menor nos cartões em par. */
+function Headline({ value, tile = false, children }: { value: string; tile?: boolean; children?: ReactNode }) {
   return (
     <div className={styles.headline}>
-      <Money value={value} className={styles.big} />
+      <Money value={value} className={tile ? styles.mid : styles.big} />
       {children}
     </div>
   )
@@ -114,18 +133,21 @@ function ProjectionBadge({ dashboard }: { dashboard: Dashboard }) {
   )
 }
 
+/** O saldo, sozinho no alto (decisão 159): no computador, o previsto vai ao lado do número, não embaixo. */
 function BalanceCard({ dashboard }: { dashboard: Dashboard }) {
   return (
-    <Card title="Saldo nas contas" icon={Wallet}
+    <Card title="Saldo nas contas" icon={Wallet} hero
       action={<Link to="/contas" className={styles.round} aria-label="Ver contas"><ArrowUpRight size={18} /></Link>}>
-      <Headline value={dashboard.balance}>
-        <ProjectionBadge dashboard={dashboard} />
-      </Headline>
-      <div className={styles.bottom}>
-        <p className={styles.line}>
-          <span>Previsto em {formatDate(dashboard.projectedDate).slice(0, 5)}</span>
-          <span className={styles.lineValue}>{formatMoney(dashboard.projectedBalance)}</span>
-        </p>
+      <div className={styles.heroBody}>
+        <Headline value={dashboard.balance}>
+          <ProjectionBadge dashboard={dashboard} />
+        </Headline>
+        <div className={styles.bottom}>
+          <p className={styles.line}>
+            <span>Previsto em {formatDate(dashboard.projectedDate).slice(0, 5)}</span>
+            <span className={styles.lineValue}>{formatMoney(dashboard.projectedBalance)}</span>
+          </p>
+        </div>
       </div>
     </Card>
   )
@@ -141,7 +163,7 @@ function NextDaysCard({ dashboard }: { dashboard: Dashboard }) {
   const lateTo = payable.count > 0 ? '/previstos?situacao=atrasados' : '/previstos?direcao=IN&situacao=atrasados'
 
   return (
-    <Card title="Próximos dias" icon={CalendarClock} tone="inverse"
+    <Card title="A pagar" icon={CalendarClock} tone="inverse" tile
       action={<Link to="/previstos/agenda" className={styles.round} aria-label="Abrir Agenda"><ArrowUpRight size={18} /></Link>}>
       <div role="radiogroup" aria-label="Período" className={styles.pills}>
         {([7, 30] as const).map((option) => (
@@ -166,8 +188,10 @@ function NextDaysCard({ dashboard }: { dashboard: Dashboard }) {
           <TriangleAlert size={16} aria-hidden="true" />
           <span>
             {late} {late === 1 ? 'atrasado' : 'atrasados'}
-            {payable.count > 0 && ` · ${formatMoney(payable.amount)} a pagar`}
-            {receivable.count > 0 && ` · ${formatMoney(receivable.amount)} a receber`}
+            <span className={styles.lateDetail}>
+              {payable.count > 0 && ` · ${formatMoney(payable.amount)} a pagar`}
+              {receivable.count > 0 && ` · ${formatMoney(receivable.amount)} a receber`}
+            </span>
           </span>
         </Link>
       )}
@@ -186,14 +210,14 @@ function InvoicesCard({ dashboard }: { dashboard: Dashboard }) {
   const none = toCents(dashboard.openInvoices) === 0n
 
   return (
-    <Card title="Faturas em aberto" icon={CreditCard} tone="art">
-      <Money value={dashboard.openInvoices} className={styles.big} />
+    <Card title="Faturas" icon={CreditCard} tone="art" tile>
+      <Money value={dashboard.openInvoices} className={styles.mid} />
       <div className={styles.bottom}>
         {next ? (
           <div className={styles.invoice}>
             <p className={styles.invoiceText}>
               <span className={styles.invoiceName}>{next.description}</span>
-              <span>Vence {formatDate(next.dueDate).slice(0, 5)} · {formatMoney(next.remainingAmount)}</span>
+              <span>Vence {formatDate(next.dueDate).slice(0, 5)}</span>
             </p>
             <Link to={`/previstos/quitar?ids=${next.id}`} className={styles.pay} aria-label={`Pagar ${next.description}`}>
               Pagar

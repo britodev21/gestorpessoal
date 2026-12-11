@@ -30,11 +30,21 @@ describe('HomePage (visão geral no formato do Wise)', () => {
     expect(await screen.findByRole('link', { name: 'Nova movimentação' })).toHaveAttribute('href', '/movimentacoes/nova?tipo=EXPENSE')
   })
 
+  it('puts the balance alone first, then the four numbers in pairs, then the charts', async () => {
+    renderApp('/', api())
+
+    await screen.findByRole('region', { name: 'Saldo nas contas' })
+    const names = screen.getAllByRole('region').map((region) => region.getAttribute('aria-labelledby'))
+      .map((id) => document.getElementById(id ?? '')?.textContent)
+    expect(names).toEqual(['Saldo nas contas', 'Receitas', 'Despesas', 'A pagar', 'Faturas', 'Onde foi o dinheiro',
+      'Fluxo dos últimos 6 meses'])
+  })
+
   it('opens the summary from the arrow of each chart card', async () => {
     renderApp('/', api())
 
-    await screen.findByRole('region', { name: 'Despesas do mês' })
-    for (const name of ['Despesas do mês', 'Receitas do mês', 'Fluxo dos últimos 6 meses']) {
+    await screen.findByRole('region', { name: 'Despesas' })
+    for (const name of ['Despesas', 'Receitas', 'Onde foi o dinheiro', 'Fluxo dos últimos 6 meses']) {
       expect(within(screen.getByRole('region', { name })).getByRole('link', { name: 'Ver resumo do mês' }))
         .toHaveAttribute('href', '/resumo')
     }
@@ -43,10 +53,11 @@ describe('HomePage (visão geral no formato do Wise)', () => {
   it('shows the month expenses by category with the change against the previous month', async () => {
     renderApp('/', api())
 
-    const card = await screen.findByRole('region', { name: 'Despesas do mês' })
+    const card = await screen.findByRole('region', { name: 'Despesas' })
     expect(card).toHaveTextContent(/R\$\s580,00/)
-    expect(within(card).getByRole('list', { name: 'Despesas por categoria' })).toHaveTextContent(/Moradia/)
     expect(card).toHaveTextContent('↓ 86% vs dez')
+    expect(within(screen.getByRole('region', { name: 'Onde foi o dinheiro' }))
+      .getByRole('list', { name: 'Despesas por categoria' })).toHaveTextContent(/Moradia/)
   })
 
   it('shows the balance with the projection and a link to the accounts', async () => {
@@ -70,7 +81,7 @@ describe('HomePage (visão geral no formato do Wise)', () => {
     renderApp('/', api(undefined, { ...dashboard, expensesByCategory: [
       { categoryId: 'c1', amount: '300.00' }, { categoryId: 'c9', amount: '100.00' }] }))
 
-    const card = await screen.findByRole('region', { name: 'Despesas do mês' })
+    const card = await screen.findByRole('region', { name: 'Onde foi o dinheiro' })
     expect(within(card).getByText('maior gasto').parentElement).toHaveTextContent(/75%.*Moradia/)
   })
 
@@ -78,7 +89,7 @@ describe('HomePage (visão geral no formato do Wise)', () => {
     renderApp('/', api())
     const user = userEvent.setup()
 
-    const card = await screen.findByRole('region', { name: 'Próximos dias' })
+    const card = await screen.findByRole('region', { name: 'A pagar' })
     expect(within(card).getByText('a pagar').parentElement).toHaveTextContent(/R\$\s100,00/)
     await user.click(within(card).getByRole('radio', { name: '30 dias' }))
     expect(within(card).getByText('a pagar').parentElement).toHaveTextContent(/R\$\s400,00/)
@@ -90,14 +101,14 @@ describe('HomePage (visão geral no formato do Wise)', () => {
   it('hides the overdue warning when nothing is late', async () => {
     renderApp('/', api(undefined, calmDashboard))
 
-    const card = await screen.findByRole('region', { name: 'Próximos dias' })
+    const card = await screen.findByRole('region', { name: 'A pagar' })
     expect(within(card).queryByRole('link', { name: /atrasado/ })).not.toBeInTheDocument()
   })
 
   it('shows the month income with its change', async () => {
     renderApp('/', api())
 
-    const card = await screen.findByRole('region', { name: 'Receitas do mês' })
+    const card = await screen.findByRole('region', { name: 'Receitas' })
     expect(card).toHaveTextContent(/R\$\s5\.000,00/)
     expect(card).toHaveTextContent('↓ 19% vs dez')
   })
@@ -105,7 +116,7 @@ describe('HomePage (visão geral no formato do Wise)', () => {
   it('shows the open invoices with the nearest one to pay', async () => {
     renderApp('/', api())
 
-    const card = await screen.findByRole('region', { name: 'Faturas em aberto' })
+    const card = await screen.findByRole('region', { name: 'Faturas' })
     expect(card).toHaveTextContent(/R\$\s300,00/)
     expect(await within(card).findByText(/Fatura Nubank — fevereiro\/2027/)).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: /Pagar/ })).toHaveAttribute('href', '/previstos/quitar?ids=e9')
