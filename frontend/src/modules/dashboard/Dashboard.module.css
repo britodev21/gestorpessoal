@@ -386,6 +386,7 @@
   padding: 4px var(--space-2);
   border-radius: 10px;
   font-size: var(--font-size-xs);
+  white-space: nowrap;
 }
 
 .split {
@@ -439,8 +440,33 @@
     font-size: var(--font-size-sm);
   }
 
+  .splitItem + .splitItem .splitLabel {
+    white-space: nowrap;
+  }
+
   .lateDetail {
     display: none;
+  }
+
+  .late {
+    max-width: 100%;
+  }
+}
+
+/* No iPhone pequeno (320 px): o aviso fica só com o texto, sem o ícone; "7 dias · 30 dias" e "a receber" encolhem um
+   pouco para caber numa linha, sem passar da margem do cartão (§10.23). */
+@container (max-width: 120px) {
+  .late svg {
+    display: none;
+  }
+
+  .tile .pill span {
+    padding: 4px 6px;
+  }
+
+  .splitItem + .splitItem .splitValue,
+  .splitItem + .splitItem .splitLabel {
+    font-size: var(--font-size-xs);
   }
 }
 

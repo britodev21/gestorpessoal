@@ -1286,6 +1286,24 @@ O preço do Pro e os dias de teste vêm da configuração (`PRO_PRICE`, padrão 
 
 **Formulários:** continuam numa coluna só, que é o certo para preencher.
 
+### 10.23 Nada fora da margem (pedido pelo usuário em 2026-12-10)
+
+**Por quê:** no iPhone, alguns campos e botões passavam da margem do cartão ou da tela, principalmente o calendário (campo de data).
+
+**Como foi achado:** uma varredura automática abre todas as telas e formulários no WebKit (o motor do Safari), em 390 e 320 px, e no Chromium, em 360 px. Ela mede cada campo e botão contra a área útil do cartão e da tela, e procura texto cortado e faixas que rolam para o lado.
+
+**Correções:**
+- **Campo de data:**
+  - O problema: com a aparência nativa, o Safari do iOS 26 soma o espaçamento por fora da largura de 100% e impõe uma largura mínima do tamanho da data mais longa (WebKit bug 301648). Isso não aparece no WebKit de teste, só no iPhone.
+  - A correção: os campos de data, mês e hora ficam sem a aparência nativa (`appearance: none`). Eles seguem o estilo dos outros campos, o valor fica à esquerda, e o seletor de data do sistema continua abrindo ao tocar.
+- **Grupos de campos** (`fieldset`): perdem a moldura padrão do navegador, que aparecia em "Direção" e na quitação, e ganham `min-width: 0`. Por padrão, o fieldset não encolhe abaixo do conteúdo e empurra os campos para fora do cartão.
+- **Partes de A pagar e receber** (Lançamentos, Recorrências, Parcelamentos, Empréstimos, Agenda): antes rolavam para o lado e deixavam abas fora da tela. Agora quebram em duas linhas no celular, e cada linha ocupa a largura toda.
+- **Tipo da movimentação:** cada opção tem a largura do próprio nome. "Transferência" cabe inteira até em 320 px; antes, as três tinham a mesma largura e ela encostava na borda.
+- **Visão geral, cartão A pagar, em 320 px:** "7 dias · 30 dias", "a receber" e o aviso de atrasados encolhem para caber numa linha.
+- **Todo campo:** fica com `max-width: 100%`.
+
+**Fica como está:** a prévia do arquivo na importação rola para o lado de propósito. É uma planilha com as colunas do extrato.
+
 ## 11. Em aberto
 
 Nada no momento. As duas questões abertas (receitas previstas e cartão no MVP) foram decididas pelo usuário em 2026-12-06 (§4.4 e §4.5). O fuso padrão dos espaços (`America/Campo_Grande`) foi decidido pelo usuário em 2026-12-07 (§10.3).
@@ -1528,3 +1546,8 @@ Decisões dos cartões lado a lado (§10.22, 2026-12-10; disposição aprovada p
 159. A visão geral tem três faixas: o saldo, os quatro números em par e os gráficos. Receitas fica ao lado de Despesas, e não Faturas ao lado de Despesas, como o usuário sugeriu primeiro. Entrou contra saiu é a leitura natural do mês; Faturas faz par com A pagar, porque os dois são o que vem pela frente.
 160. As colunas das listas e da visão geral seguem a largura da área de conteúdo (container query), não a da janela. Com o menu lateral, a mesma janela tem áreas de larguras diferentes.
 161. Em Movimentações, os filtros ficam recolhidos no celular atrás de um botão com o número dos ativos. Em A pagar e receber, a situação e o período já são compactos e continuam à vista.
+
+Decisões de nada fora da margem (§10.23, 2026-12-10; propostas pelo implementador; revisar no PR):
+
+162. Os campos de data perdem a aparência nativa do iPhone e ficam com a cara dos outros campos. É o contorno conhecido do erro do iOS 26 (WebKit bug 301648, ainda aberto no iOS 26.5), e o seletor de data do sistema continua abrindo.
+163. As partes de A pagar e receber quebram em linhas no lugar de rolar para o lado. Rolando, a aba da ponta ficava cortada ou fora da tela, e no celular não se via que havia mais partes.
