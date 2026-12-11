@@ -169,7 +169,7 @@ Status: **proposta para aprovação** — 2026-12-06
 
 - **RN-50** — Fluxo: envio do arquivo → leitura → linhas em `import_rows` → revisão pelo usuário → confirmação → criação das transações. **Nada é gravado em `transactions` antes da confirmação.**
 - **RN-51** — Formatos: CSV (separador `;` ou `,`, codificação UTF-8 ou ISO-8859-1) e XLSX. Limite de 5 MB e 5.000 linhas por arquivo. Cada importação é feita para uma conta `BANK`, `WALLET` ou `CASH` escolhida pelo usuário (fatura de cartão fica fora do MVP). O usuário mapeia as colunas: data, descrição e valor (único com sinal, ou colunas separadas de débito e crédito).
-- **RN-52** — Validação por linha: data válida e não futura; valor numérico (aceita formato brasileiro `1.234,56`) e diferente de zero; descrição não vazia. Valor negativo ou de débito → direção `OUT`; positivo ou de crédito → `IN`. Linhas com erro ficam `INVALID`, com as mensagens em `errors`.
+- **RN-52** — Validação por linha: data válida e não futura; valor numérico (aceita formato brasileiro `1.234,56`) e diferente de zero; descrição não vazia. Valor negativo ou de débito → direção `OUT`; positivo ou de crédito → `IN`. Na fatura de cartão, em que o gasto vem positivo (escolha do passo 2, sugerida pelo arquivo), a coluna única com sinal vale ao contrário: positivo → `OUT` e negativo → `IN`. Linhas com erro ficam `INVALID`, com as mensagens em `errors`.
 - **RN-52a** — **Tipo de cada linha** (`row_type`), sugerido pela direção e ajustável na revisão:
 
   | Tipo | Direção | O usuário informa | Ao confirmar, cria |

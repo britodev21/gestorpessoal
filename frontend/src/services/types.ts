@@ -336,6 +336,8 @@ export interface ColumnMapping {
   amountColumn: number | null
   debitColumn: number | null
   creditColumn: number | null
+  /** Na coluna única com sinal, o gasto vem positivo (fatura de cartão); senão, negativo (extrato da conta). */
+  positiveIsOut: boolean
 }
 
 export type ImportBatchStatus = 'PROCESSING' | 'READY' | 'CONFIRMED' | 'CANCELED' | 'FAILED'

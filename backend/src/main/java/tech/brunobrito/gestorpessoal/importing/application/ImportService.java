@@ -127,7 +127,7 @@ public class ImportService {
             throw ImportException.alreadySent();
         }
         int columns = sheet.rows().stream().mapToInt(List::size).max().orElse(0);
-        ColumnMapping suggested = ColumnGuess.guess(sheet.rows().subList(0, Math.min(2, sheet.rows().size())));
+        ColumnMapping suggested = ColumnGuess.guess(sheet.rows());
         ImportBatch batch = ImportBatch.create(tenantId, userId, account.id(), cleanName(fileName), type, sha,
                 json.writeValueAsString(new StoredMapping(columns, suggested)), sheet.rows().size());
         try {
@@ -337,7 +337,8 @@ public class ImportService {
         }
         return new ColumnMapping(command.hasHeader() == null || command.hasHeader(), command.dateColumn(),
                 command.descriptionColumn(), split ? null : command.amountColumn(),
-                split ? command.debitColumn() : null, split ? command.creditColumn() : null);
+                split ? command.debitColumn() : null, split ? command.creditColumn() : null,
+                !split && Boolean.TRUE.equals(command.positiveIsOut()));
     }
 
     StoredMapping storedMapping(ImportBatch batch) {

@@ -107,6 +107,27 @@
   border: 0;
 }
 
+/* A coluna "Entra como" da prévia: como cada linha vai entrar com as escolhas de agora (decisão 164). */
+.kindHead,
+.kind,
+.kindIn,
+.kindOut {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.kind {
+  color: var(--color-muted);
+}
+
+.kindIn {
+  color: var(--color-positive);
+}
+
+.kindOut {
+  color: var(--color-negative);
+}
+
 .amountMode legend {
   margin-bottom: var(--space-2);
   font-weight: 600;
